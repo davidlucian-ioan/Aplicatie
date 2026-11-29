@@ -262,3 +262,35 @@ PR #29 este înlocuit de PR #32 după integrarea PR #30. PR #32 păstrează guar
 5. Configure staging Supabase/Cloud API/RevenueCat/OpenAI and complete sandbox purchase/restore/refund/expiry tests before production keys/deploy.
 6. Produce signed Android/iOS store artifacts, publish reviewed privacy/terms/support URLs, and complete store data-safety declarations.
 7. Keep PR #55 draft; no merge, production deployment, real billing or public store release without explicit approval.
+
+
+## Continuation checkpoint — 2026-11-29 (local-erasure verification batch)
+
+**PR #55 HEAD:** `ae71a7cf5add522862e2c61f62b766d76b0f660b` (CI queued/pending at checkpoint; do not mark green yet).
+
+### Audit correction
+- The full local-data erase flow was already implemented before this batch; do not recreate it. `app.js` requires two explicit confirmations, blocks while recording is active, drains mutation/audio queues, aborts voice capture, discards pending native recorder data, clears audio stores/checkpoints, cancels reminders with `discardPendingCoreEvents:true`, clears StorageAdapter data, resets in-memory state and renders the result. The UI explicitly states cloud account/session and store subscription remain unaffected.
+- Existing coverage included reminder cancellation behavior and static UI wiring, but storage/audio erasure did not consistently verify read-after-delete.
+
+### Implemented in this batch
+- StorageAdapter Web and SQLite erasure now verify residual Collector keys and throw rather than report success if data remains.
+- Added `verifyCollectorDataCleared()` to adapters for diagnostic readback.
+- Added regression tests for Web Storage removal failure and SQLite DELETE that leaves residual rows.
+- Native audio erasure now verifies the audio index, legacy recordings, interrupted sessions, and managed audio files are absent after deletion.
+- Added native audio regression test for file deletion failure and successful retry.
+
+### Commits
+- `ff256b21bb18094af202b527dd1b1a1f75258e66` — storage erasure verification.
+- `6c3fdefa064c21109cbf247bb6985311d7ffa7e0` — Web erasure failure regression.
+- `39f074cc14c919ba6deedb82be7b80bfd67e074f` — SQLite residual-row regression.
+- `671acf9ef3f48363d1b464384f8ee0b6eaaee557` — native audio post-delete verification.
+- `ae71a7cf5add522862e2c61f62b766d76b0f660b` — native audio failure/retry regression.
+
+### Validation
+- No local execution is claimed. GitHub Actions for exact HEAD are queued/pending: Quality Suite run #2680, Mobile Build #1780, Cloud API #1030. Recheck all three on the same SHA and inspect failures before proceeding.
+
+### Next tasks
+1. Add end-to-end UI coverage for the full erase flow and verify second confirmation, active-recording refusal, status text, and repeatable retry after partial failure.
+2. Audit audio-processing lifecycle/transcript checkpoints for separate IndexedDB namespaces not covered by StorageAdapter.
+3. Confirm native notification cancellation and erasure on device; the automated plugin tests are not physical-device validation.
+4. Continue SQLite encryption Stage B review, with the gate OFF until backup/recovery and physical Android/iOS validation pass.
