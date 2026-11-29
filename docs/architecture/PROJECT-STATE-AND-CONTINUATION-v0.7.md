@@ -294,3 +294,32 @@ PR #29 este înlocuit de PR #32 după integrarea PR #30. PR #32 păstrează guar
 2. Audit audio-processing lifecycle/transcript checkpoints for separate IndexedDB namespaces not covered by StorageAdapter.
 3. Confirm native notification cancellation and erasure on device; the automated plugin tests are not physical-device validation.
 4. Continue SQLite encryption Stage B review, with the gate OFF until backup/recovery and physical Android/iOS validation pass.
+
+
+## Continuation checkpoint — 2026-11-29 (CI failure triage + fail-closed reminder erasure)
+
+**Latest HEAD:** `ffcf94cd0779c4e0a72350fa9ab5695ee93b738` · PR #55 draft.
+
+### CI triage
+- Quality run #2685 on `feceb0e32d00f2012332d0baa689b158366a8dbd` failed with **1/507 tests**; Cloud API run #1035 passed; Mobile Build #1785 was still running when checked.
+- Failure was a stale static assertion in `test-mobile-build.js`: it expected the old optional reminder deletion expression. The production change is intentional fail-closed behavior. Updated assertion to require the new explicit service availability guard and direct awaited `clearAll` call.
+- Fix commit: `ffcf94cd0779c4e0a72350fa9ab5695ee93b738`.
+- CI for this exact SHA must still be confirmed. GitHub API had not returned workflow runs/statuses immediately after push; do not mark green based on absence of runs.
+
+### Implemented since prior checkpoint
+- Reminder cleanup now fails closed if the reminder service is missing; incomplete deletion cannot be reported as success.
+- Added full local-erasure E2E test covering entity + Work draft, two confirmations, status, storage absence and reload persistence.
+- Added transcript-checkpoint erasure integration test; confirms transcript namespace is removed while `collector_cloud_opt_out` is preserved.
+- Lifecycle checkpoint namespace is covered by the same Collector-key sweep and index removal; separate transcript checkpoint namespace likewise.
+
+### Current CI evidence
+- Quality: failure on previous SHA due to stale test assertion, targeted fix committed.
+- Cloud API: success on previous SHA.
+- Mobile Build: in progress on previous SHA at last check.
+- Latest SHA has no workflow run/status returned yet; wait/recheck and inspect the exact commit.
+
+### Next
+1. Verify quality/mobile/cloud workflows on latest SHA; inspect any new failures and repair.
+2. Validate new E2E selectors and dialog behavior in browser CI.
+3. Review erase-flow partial failure behavior: the current sequence is intentionally fail-stop and retryable, but verify that a second attempt is safe after audio succeeds and reminder cleanup/storage deletion partially fails.
+4. Continue lifecycle races, native notification cancellation, and SQLite encryption review; encryption remains gated OFF.
