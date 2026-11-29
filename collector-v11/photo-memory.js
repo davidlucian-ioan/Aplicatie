@@ -1,0 +1,11 @@
+'use strict';
+(function(root){
+ const DB='collector-photo-memory',STORE='photos',VERSION=1;
+ function open(){return new Promise((resolve,reject)=>{if(!root.indexedDB)return reject(new Error('IndexedDB unavailable'));const req=root.indexedDB.open(DB,VERSION);req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains(STORE)){const s=db.createObjectStore(STORE,{keyPath:'id'});s.createIndex('entityId','entityId',{unique:false});s.createIndex('photoEntityId','photoEntityId',{unique:true})}};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error('Photo database open failed'))})}
+ async function add(record){if(!record||!record.id||!record.entityId||!record.photoEntityId||!record.blob)throw new TypeError('Photo record missing required fields');const db=await open();return new Promise((resolve,reject)=>{const tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).add({...record,createdAt:record.createdAt||new Date().toISOString()});tx.oncomplete=()=>{db.close();resolve(record)};tx.onerror=()=>{db.close();reject(tx.error||new Error('Photo save failed'))};tx.onabort=()=>{db.close();reject(tx.error||new Error('Photo save aborted'))}})}
+ async function list(entityId){const db=await open();return new Promise((resolve,reject)=>{const tx=db.transaction(STORE,'readonly'),req=tx.objectStore(STORE).index('entityId').getAll(entityId);req.onsuccess=()=>{db.close();resolve(req.result||[])};req.onerror=()=>{db.close();reject(req.error)}})}
+ async function get(id){const db=await open();return new Promise((resolve,reject)=>{const tx=db.transaction(STORE,'readonly'),req=tx.objectStore(STORE).get(id);req.onsuccess=()=>{db.close();resolve(req.result||null)};req.onerror=()=>{db.close();reject(req.error)}})}
+ async function remove(id){const db=await open();return new Promise((resolve,reject)=>{const tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).delete(id);tx.oncomplete=()=>{db.close();resolve(true)};tx.onerror=()=>{db.close();reject(tx.error)}})}
+ root.CollectorPhotoMemory={add,list,get,remove};
+ if(typeof module!=='undefined'&&module.exports)module.exports={add,list,get,remove};
+})(typeof window!=='undefined'?window:globalThis);
