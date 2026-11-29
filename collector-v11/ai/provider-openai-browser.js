@@ -63,7 +63,7 @@
     if(!body.analysis||typeof body.analysis.summary!=='string')throw new Error('Răspuns Vision invalid.');
     return body;
   }
-  async comparePhotos(beforeBlob,afterBlob,entity){
+  async function comparePhotos(beforeBlob,afterBlob,entity){
     for(const blob of [beforeBlob,afterBlob])if(!(blob instanceof Blob)||!blob.size||blob.size>8*1024*1024)throw new Error('Fiecare fotografie trebuie să fie disponibilă și sub 8 MB.');
     const auth=await authHeaders();if(!auth)throw new Error('Autentificarea cloud nu este configurată.');
     const toDataUrl=blob=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error('Nu pot citi fotografia.'));reader.readAsDataURL(blob)});
