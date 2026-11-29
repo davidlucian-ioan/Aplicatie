@@ -486,3 +486,42 @@ test('recall sanitizer forwards relation certainty, temporal lifecycle, and attr
   assert.equal(Object.hasOwn(received.context.recallEvidence[0],'transcript'),false);assert.equal(Object.hasOwn(received.context.recallEvidence[1],'rawAudio'),false);
  });
 });
+
+test('Vision endpoint authenticates, reserves Pro budget, analyzes and settles actual usage',async()=>{
+ let reserved=null,settled=null,received=null,providerCalls=0;
+ const billingService={configured:true,reserve:async v=>{reserved=v;return {allowed:true}},settle:async v=>{settled=v;return {used_microusd:v.actualMicrousd}}};
+ const analysis={summary:'Frunză nouă vizibilă',observations:[{category:'growth',label:'frunză',value:'frunză nouă',detail:'Vizibilă în centru',confidence:.9}],keywords:['plantă'],uncertainty:[]};
+ await withServer({env:{...baseEnv,OPENAI_VISION_MAX_REQUEST_USD:'0.05'},fetchImpl:authFetch(),billingService,
+  visionProviderFactory:()=>({model:'vision-test',analyze:async value=>{providerCalls++;received=value;return Object.assign({},analysis,{usage:{inputTokens:100,outputTokens:40}})}})},async base=>{
+  const imageDataUrl='data:image/jpeg;base64,YWJj';
+  const response=await fetch(base+'/api/ai/vision',{method:'POST',headers:{Authorization:'Bearer valid-token','Content-Type':'application/json'},body:JSON.stringify({imageDataUrl,entity:{name:'Monstera',type:'plant'},extra:'discard'})});
+  assert.equal(response.status,200);const body=await response.json();assert.deepEqual(body.analysis,analysis);
+  assert.equal(body.model,'vision-test');assert.equal(body.usage.maxRequestUsd,.05);
+  assert.equal(providerCalls,1);assert.equal(received.imageDataUrl,imageDataUrl);assert.deepEqual(received.entity,{name:'Monstera',type:'plant'});
+  assert.equal(reserved.reserveMicrousd,50_000);assert.equal(settled.actualMicrousd,Math.ceil(100*2+40*10));assert.equal(settled.model,'vision-test');
+ });
+});
+test('Vision rejects non-Pro users before provider invocation',async()=>{
+ let called=false;const billingService={configured:true,reserve:async()=>({allowed:false,reason:'subscription_required'}),settle:async()=>({})};
+ await withServer({env:baseEnv,fetchImpl:authFetch(),billingService,visionProviderFactory:()=>{called=true;return {analyze:async()=>({})}}},async base=>{
+  const response=await fetch(base+'/api/ai/vision',{method:'POST',headers:{Authorization:'Bearer valid-token','Content-Type':'application/json'},body:JSON.stringify({imageDataUrl:'data:image/jpeg;base64,YQ=='})});
+  assert.equal(response.status,403);assert.equal((await response.json()).code,'subscription_required');assert.equal(called,false);
+ });
+});
+test('Vision rejects malformed image and oversized payload before reserving budget',async()=>{
+ let reserveCalls=0,providerCalls=0;const billingService={configured:true,reserve:async()=>{reserveCalls++;return {allowed:true}},settle:async()=>({})};
+ await withServer({env:baseEnv,fetchImpl:authFetch(),billingService,visionProviderFactory:()=>{providerCalls++;return {analyze:async()=>({})}}},async base=>{
+  const invalid=await fetch(base+'/api/ai/vision',{method:'POST',headers:{Authorization:'Bearer valid-token','Content-Type':'application/json'},body:JSON.stringify({imageDataUrl:'data:text/plain;base64,YQ=='})});
+  assert.equal(invalid.status,400);
+  const oversized='data:image/jpeg;base64,'+'A'.repeat(8*1024*1024+100);
+  const large=await fetch(base+'/api/ai/vision',{method:'POST',headers:{Authorization:'Bearer valid-token','Content-Type':'application/json'},body:JSON.stringify({imageDataUrl:oversized})});
+  assert.equal(large.status,413);assert.equal(reserveCalls,0);assert.equal(providerCalls,0);
+ });
+});
+test('Vision releases reservation after provider failure',async()=>{
+ let settled=null;const billingService={configured:true,reserve:async()=>({allowed:true}),settle:async v=>{settled=v;return {}}};
+ await withServer({env:baseEnv,fetchImpl:authFetch(),billingService,visionProviderFactory:()=>({model:'vision-test',analyze:async()=>{throw Error('provider failed')}})},async base=>{
+  const response=await fetch(base+'/api/ai/vision',{method:'POST',headers:{Authorization:'Bearer valid-token','Content-Type':'application/json'},body:JSON.stringify({imageDataUrl:'data:image/jpeg;base64,YQ=='})});
+  assert.equal(response.status,502);assert.equal(settled.failed,true);assert.equal(settled.actualMicrousd,0);
+ });
+});
