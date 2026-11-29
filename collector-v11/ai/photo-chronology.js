@@ -3,7 +3,7 @@
  function timestamp(value){
   if(typeof value==='number'&&Number.isFinite(value))return value;
   const raw=String(value??'').trim();
-  if(/^\\d+$/.test(raw)){
+  if(/^\d+$/.test(raw)){
    const n=Number(raw);
    return raw.length===10?n*1000:n;
   }
