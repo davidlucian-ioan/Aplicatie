@@ -167,3 +167,14 @@ test('Photo comparison UI requires two images, review, and explicit memory commi
  assert.ok(app.includes('photo-compare-button'));assert.ok(app.includes('startPhotoComparison'));assert.ok(app.includes('runPhotoComparison'));assert.ok(app.includes('photo.ai_compared'));assert.ok(app.includes('savePhotoVision'));assert.ok(app.includes('String(before.createdAt)>String(after.createdAt)'));
  assert.ok(client.includes('/api/ai/vision/compare'));assert.ok(app.includes('Compară fotografii în timp'));assert.ok(client.includes('comparePhotos'));assert.ok(provider.includes('compare({beforeDataUrl,afterDataUrl'));
 });
+
+
+test('photo chronology normalizes numeric and ISO timestamps before comparing images',()=>{
+ const chronology=require('./ai/photo-chronology');
+ assert.equal(chronology.timestamp(1760000000000),1760000000000);
+ assert.equal(chronology.timestamp('1760000000'),1760000000000);
+ assert.equal(chronology.timestamp('2026-11-29T12:00:00.000Z'),Date.parse('2026-11-29T12:00:00.000Z'));
+ const older={id:'old',createdAt:'2026-11-29T10:00:00.000Z'},newer={id:'new',createdAt:'2026-11-29T11:00:00.000Z'};
+ assert.deepEqual(chronology.normalize(newer,older),{before:older,after:newer});
+ assert.deepEqual(chronology.normalize(older,newer),{before:older,after:newer});
+});

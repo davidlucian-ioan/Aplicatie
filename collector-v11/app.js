@@ -143,15 +143,35 @@ async function attachEntityPhoto(entityId,file){if(!file||!file.type.startsWith(
  const record={id:photoId,entityId,photoEntityId,blob,mimeType:blob.type||file.type,caption:file.name||'Fotografie',createdAt,source:'camera-or-library'};await window.CollectorPhotoMemory.add(record);
  const operations=[{operation:'entity.create',target:photoEntityId,data:{name:record.caption,type:'photo'}},{operation:'relation.create',data:{sourceId:photoEntityId,targetId:entityId,type:'depicts'}}];
  const saved=await commit('photo.attached',operations,{entityId,photoEntityId,photoId,caption:record.caption,mimeType:record.mimeType,createdAt,summary:'Fotografie asociată entității '+entity.name});if(!saved){await window.CollectorPhotoMemory.remove(photoId);throw Error('Core nu a confirmat asocierea fotografiei.')}renderEntityPhotoGallery(entityId);setAppStatus('Fotografia a fost salvată local și asociată entității '+entity.name+'.');}
+'use strict';
+(function(root){
+ function timestamp(value){
+  if(typeof value==='number'&&Number.isFinite(value))return value;
+  const raw=String(value??'').trim();
+  if(/^\\d+$/.test(raw)){
+   const n=Number(raw);
+   return raw.length===10?n*1000:n;
+  }
+  const parsed=Date.parse(raw);
+  return Number.isFinite(parsed)?parsed:0;
+ }
+ function normalize(before,after){
+  return timestamp(before?.createdAt)<=timestamp(after?.createdAt)?{before,after}:{before:after,after:before};
+ }
+ const api={timestamp,normalize};
+ root.CollectorPhotoChronology=api;
+ if(typeof module!=='undefined'&&module.exports)module.exports=api;
+})(typeof window!=='undefined'?window:globalThis);
+
 async function startPhotoComparison(entityId){
- try{const entity=db.entities.find(e=>e.id===entityId);if(!entity)throw Error('Entitatea nu mai există.');const photos=(await window.CollectorPhotoMemory.list(entityId)).sort((a,b)=>String(a.createdAt).localeCompare(String(b.createdAt)));if(photos.length<2)throw Error('Ai nevoie de cel puțin două fotografii asociate acestei entități.');const options=photos.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.caption||'Fotografie')+' — '+esc(new Date(p.createdAt).toLocaleString('ro-RO'))+'</option>').join('');openModal('<h2>Compară fotografii</h2><p>Ordinea este cronologică: fotografia mai veche se compară cu cea mai nouă.</p><label>Fotografia inițială<select id="visionCompareBefore">'+options+'</select></label><label>Fotografia finală<select id="visionCompareAfter">'+options+'</select></label><div class="form-actions"><button class="secondary" onclick="closeModal()">Anulează</button><button class="primary" onclick="runPhotoComparison(\''+esc(entityId)+'\')">Compară cu AI</button></div>');document.getElementById('visionCompareBefore').value=photos[0].id;document.getElementById('visionCompareAfter').value=photos[photos.length-1].id;
+ try{const entity=db.entities.find(e=>e.id===entityId);if(!entity)throw Error('Entitatea nu mai există.');const photos=(await window.CollectorPhotoMemory.list(entityId)).sort((a,b)=>window.CollectorPhotoChronology.timestamp(a.createdAt)-window.CollectorPhotoChronology.timestamp(b.createdAt));if(photos.length<2)throw Error('Ai nevoie de cel puțin două fotografii asociate acestei entități.');const options=photos.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.caption||'Fotografie')+' — '+esc(new Date(p.createdAt).toLocaleString('ro-RO'))+'</option>').join('');openModal('<h2>Compară fotografii</h2><p>Ordinea este cronologică: fotografia mai veche se compară cu cea mai nouă.</p><label>Fotografia inițială<select id="visionCompareBefore">'+options+'</select></label><label>Fotografia finală<select id="visionCompareAfter">'+options+'</select></label><div class="form-actions"><button class="secondary" onclick="closeModal()">Anulează</button><button class="primary" onclick="runPhotoComparison(\''+esc(entityId)+'\')">Compară cu AI</button></div>');document.getElementById('visionCompareBefore').value=photos[0].id;document.getElementById('visionCompareAfter').value=photos[photos.length-1].id;
  }catch(error){alert(error.message)}
 }
 async function runPhotoComparison(entityId){
  let beforeId=document.getElementById('visionCompareBefore')?.value,afterId=document.getElementById('visionCompareAfter')?.value;if(!beforeId||!afterId||beforeId===afterId){alert('Selectează două fotografii diferite.');return}
  try{const photos=await window.CollectorPhotoMemory.list(entityId),entity=db.entities.find(e=>e.id===entityId);let before=photos.find(p=>p.id===beforeId),after=photos.find(p=>p.id===afterId);if(!before||!after||!entity)throw Error('Fotografiile sau entitatea nu mai sunt disponibile.');
  const modal=document.querySelector('#modalContent');if(modal)modal.innerHTML='<p>Compar fotografiile…</p>';
- if(String(before.createdAt)>String(after.createdAt)){const swap=before;before=after;after=swap;const swapId=beforeId;beforeId=afterId;afterId=swapId;}const result=await window.CollectorOpenAIProvider.comparePhotos(before.blob,after.blob,{name:entity.name,type:entity.type}),comparison=result.comparison;
+ const chronological=window.CollectorPhotoChronology.normalize(before,after);if(chronological.before!==before){const swap=before;before=after;after=swap;const swapId=beforeId;beforeId=afterId;afterId=swapId;}const result=await window.CollectorOpenAIProvider.comparePhotos(before.blob,after.blob,{name:entity.name,type:entity.type}),comparison=result.comparison;
  pendingPhotoVision={kind:'comparison',entityId,entityName:entity.name,beforeId,afterId,beforeCaption:before.caption,beforeCreatedAt:before.createdAt,afterCaption:after.caption,afterCreatedAt:after.createdAt,comparison,model:result.model,usage:result.usage};
  const changes=comparison.changes||[];openModal('<h2>Comparație vizuală</h2><p><b>'+esc(entity.name)+'</b></p><div class="note">'+esc(comparison.summary)+'</div><h3>Schimbări detectate</h3>'+(changes.length?'<div class="list">'+changes.map(c=>'<div class="row"><div><b>'+esc(c.label||c.category)+'</b><div><b>Înainte:</b> '+esc(c.before)+'</div><div><b>După:</b> '+esc(c.after)+'</div><div>'+esc(c.change)+' · confidence '+Math.round(Number(c.confidence||0)*100)+'%</div></div></div>').join('')+'</div>':'<div class="empty">Nu au fost detectate schimbări relevante.</div>')+(comparison.stableObservations?.length?'<h3>Elemente stabile</h3><p>'+esc(comparison.stableObservations.join('; '))+'</p>':'')+(comparison.uncertainty?.length?'<p class="muted">Limitări: '+esc(comparison.uncertainty.join('; '))+'</p>':'')+'<p class="muted">Cost estimat: '+Number(result.usage?.estimatedCostUsd||0).toFixed(4)+' USD. Nu se salvează până nu confirmi.</p><div class="form-actions"><button class="secondary" onclick="discardPhotoVision()">Renunță</button><button class="primary" onclick="savePhotoVision()">Salvează comparația</button></div>');
  }catch(error){alert('Comparația a eșuat: '+error.message)}
