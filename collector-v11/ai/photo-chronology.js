@@ -3,7 +3,7 @@
  function timestamp(value){
   if(typeof value==='number'&&Number.isFinite(value))return value<100000000000?value*1000:value;
   const raw=String(value??'').trim();
-  if(/^\\d+$/.test(raw)){
+  if(/^\d+$/.test(raw)){
    const n=Number(raw);
    if(!Number.isFinite(n))return null;
    return n<100000000000?n*1000:n;
