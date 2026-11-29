@@ -12,13 +12,19 @@
   return Object.freeze({action:'inspect-required',reason:'encryption-state-unknown'});
  }
 
+ function isCollectorDataKey(key){return typeof key==='string'&&key!=='collector_cloud_opt_out'&&(key==='collector'||key.startsWith('collector_')||key.startsWith('collector-')||key.startsWith('collector:'))}
+ function listCollectorDataKeys(backing){
+  if(!backing||typeof backing.key!=='function')return [];
+  const keys=[];
+  for(let index=0;index<backing.length;index++){const key=backing.key(index);if(isCollectorDataKey(key))keys.push(key)}
+  return keys.sort();
+ }
  function removeCollectorKeys(backing){
   if(!backing||typeof backing.key!=='function'||typeof backing.removeItem!=='function')return 0;
   const keys=[];
   for(let index=backing.length-1;index>=0;index--){
    const key=backing.key(index);
-   if(!key||key==='collector_cloud_opt_out')continue;
-   if(key==='collector'||key.startsWith('collector_')||key.startsWith('collector-')||key.startsWith('collector:'))keys.push(key);
+   if(isCollectorDataKey(key))keys.push(key);
   }
   for(const key of keys)backing.removeItem(key);
   return keys.length;
@@ -53,9 +59,10 @@
     }
     return matches.sort();
    },
+   async verifyCollectorDataCleared(){await this.initialize();await this.flush();return listCollectorDataKeys(backing)},
    async clearCollectorData(){
     await this.initialize();
-    const operation=queue.then(()=>removeCollectorKeys(backing));
+    const operation=queue.then(()=>{const removed=removeCollectorKeys(backing),remaining=listCollectorDataKeys(backing);if(remaining.length)throw new Error('Ștergerea datelor Collector nu a eliminat toate cheile: '+remaining.join(', '));return removed});
     queue=operation.catch(()=>0);
     return operation;
    },
@@ -143,11 +150,23 @@
      return keys.sort();
     });
    },
+   async verifyCollectorDataCleared(){
+    await initialize();
+    return enqueue(async()=>{
+     const result=await sqlite.query({database,statement:'SELECT key FROM '+TABLE+' ORDER BY key',values:[],readonly:false});
+     const native=(result?.values||[]).map(row=>String(row.key)).filter(isCollectorDataKey);
+     return [...new Set([...native,...listCollectorDataKeys(legacy)])].sort();
+    });
+   },
    async clearCollectorData(){
     await initialize();
     return enqueue(async()=>{
      await sqlite.run({database,statement:'DELETE FROM '+TABLE,values:[]});
      removeCollectorKeys(legacy);
+     const result=await sqlite.query({database,statement:'SELECT key FROM '+TABLE+' ORDER BY key',values:[],readonly:false});
+     const remaining=(result?.values||[]).map(row=>String(row.key)).filter(isCollectorDataKey);
+     const legacyRemaining=listCollectorDataKeys(legacy);
+     if(remaining.length||legacyRemaining.length)throw new Error('Ștergerea datelor Collector nu a eliminat toate cheile: '+[...remaining,...legacyRemaining].join(', '));
      return true;
     });
    },
