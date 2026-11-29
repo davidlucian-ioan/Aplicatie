@@ -30,16 +30,16 @@ test('adapterul nu expune direct obiectul de stocare',()=>{
 });
 
 function fakeSQLite(){
- const values=new Map(),calls=[];let open=false;
+ const values=new Map(),calls=[];let open=false,failClear=false;
  const sqlite={
   async isConnection(){calls.push('isConnection');return {result:open}},
   async createConnection(options){calls.push(['createConnection',options]);open=true},
   async open(options){calls.push(['open',options]);open=true},
   async execute(options){calls.push(['execute',options]);return {changes:{changes:0}}},
-  async query(options){calls.push(['query',options]);if(options.statement.startsWith('SELECT key'))return {values:[...values.keys()].filter(key=>key.startsWith(options.values[0].slice(0,-1))).map(key=>({key}))};const value=values.get(options.values[0]);return {values:value===undefined?[]:[{value}]}},
-  async run(options){calls.push(['run',options]);if(options.statement==='DELETE FROM collector_kv'){values.clear();return {changes:{changes:1}}}const [key,value]=options.values||[];if(options.statement.startsWith('INSERT'))values.set(key,value);else values.delete(key);return {changes:{changes:1}}}
+  async query(options){calls.push(['query',options]);if(options.statement.startsWith('SELECT key')){const keys=options.statement.includes('WHERE key LIKE')?[...values.keys()].filter(key=>key.startsWith(options.values[0].slice(0,-1))):[...values.keys()];return {values:keys.map(key=>({key}))};}const value=values.get(options.values[0]);return {values:value===undefined?[]:[{value}]}},
+  async run(options){calls.push(['run',options]);if(options.statement==='DELETE FROM collector_kv'){if(!failClear)values.clear();return {changes:{changes:failClear?0:1}}}const [key,value]=options.values||[];if(options.statement.startsWith('INSERT'))values.set(key,value);else values.delete(key);return {changes:{changes:1}}}
  };
- return {sqlite,values,calls};
+ return {sqlite,values,calls,setFailClear(value){failClear=!!value}};
 }
 test('adapterul SQLite inițializează schema o singură dată și persistă snapshot-uri',async()=>{
  const native=fakeSQLite(),legacy=fakeStorage(),adapter=createSQLiteStorageAdapter({sqlite:native.sqlite,legacyStorage:legacy});
@@ -139,4 +139,11 @@ test('ștergerea Web Storage verifică absența tuturor cheilor Collector și e�
  backing.failRemoval(true);
  await assert.rejects(adapter.clearCollectorData(),/nu a eliminat toate cheile|remove denied/i);
  assert.deepEqual(await adapter.verifyCollectorDataCleared(),['collector_mvp_v2','collector_work_command_draft_v1']);
+});
+
+test('SQLite local erasure verifies the delete and reports residual rows',async()=>{
+ const native=fakeSQLite(),adapter=createSQLiteStorageAdapter({sqlite:native.sqlite,legacyStorage:fakeStorage()});
+ await adapter.writeRaw('collector_mvp_v2','journal');native.setFailClear(true);
+ await assert.rejects(adapter.clearCollectorData(),/nu a eliminat toate cheile/i);
+ assert.deepEqual(await adapter.verifyCollectorDataCleared(),['collector_mvp_v2']);
 });
