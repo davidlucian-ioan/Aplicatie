@@ -9,7 +9,7 @@ const {OpenAIVisionProvider}=require('../collector-v11/ai/provider-openai-vision
 
 const MAX_BODY=128*1024;
 const MAX_AUDIO_BODY=25*1024*1024;
-const MAX_VISION_BODY=12*1024*1024;
+const MAX_VISION_BODY=12*1024*1024;\nconst MAX_VISION_COMPARE_BODY=24*1024*1024;
 const MAX_VISION_IMAGE_BYTES=8*1024*1024;
 const MAX_OUTPUT_TOKENS=1800;
 const DEFAULT_MAX_CONCURRENT_TRANSCRIPTIONS=4;
@@ -305,4 +305,4 @@ if(require.main===module){
  const port=Number(process.env.PORT||8080);
  server.listen(port,'0.0.0.0',()=>process.stdout.write('Collector cloud API listening on '+port+'\n'));
 }
-module.exports={createCloudServer,MAX_BODY,MAX_AUDIO_BODY,MAX_VISION_BODY,MAX_VISION_IMAGE_BYTES,monthWindow};
+module.exports={createCloudServer,MAX_BODY,MAX_AUDIO_BODY,MAX_VISION_BODY,MAX_VISION_COMPARE_BODY,MAX_VISION_IMAGE_BYTES,monthWindow};
