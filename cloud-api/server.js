@@ -31,7 +31,7 @@ function timestampToIso(value){
  const date=new Date(timestamp);
  return Number.isFinite(date.getTime())?date.toISOString():null;
 }
-function createCloudServer({env=process.env,fetchImpl=global.fetch,providerFactory=()=>new OpenAIProvider(),transcriptionProviderFactory=null,billingService=null,now=()=>Date.now()}={}){
+function createCloudServer({env=process.env,fetchImpl=global.fetch,providerFactory=()=>new OpenAIProvider(),transcriptionProviderFactory=null,visionProviderFactory=null,billingService=null,now=()=>Date.now()}={}){
  const hits=new Map();
  let activeTranscriptions=0;
  const billing=billingService||new SupabaseBillingService({supabaseUrl:env.SUPABASE_URL,serviceRoleKey:env.SUPABASE_SERVICE_ROLE_KEY,fetchImpl});
@@ -201,7 +201,7 @@ function readJson(req,limit=MAX_BODY){
     const {periodStart,periodEnd}=monthWindow(now()),requestId=randomUUID();
     const reservation=await billing.reserve({userId,requestId,periodStart,periodEnd,budgetMicrousd,reserveMicrousd});
     if(!reservation?.allowed){const reason=reservation?.reason;if(reason==='subscription_required'){send(res,403,{error:'Collector Pro este necesar pentru analiza fotografiilor.',code:'subscription_required'});return}if(reason==='monthly_budget_exceeded'){send(res,429,{error:'Ai atins bugetul AI inclus în abonament pentru această lună.',code:'monthly_budget_exceeded'});return}send(res,409,{error:'Analiza nu a putut fi rezervată în siguranță.',code:reason||'reservation_rejected'});return}
-    let visionProvider=null,result=null;try{visionProvider=new OpenAIVisionProvider({apiKey:env.OPENAI_API_KEY,model:env.OPENAI_VISION_MODEL||env.OPENAI_MODEL||'gpt-6.2-sol',fetchImpl});result=await visionProvider.analyze({imageDataUrl,entity})}
+    let visionProvider=null,result=null;try{visionProvider=visionProviderFactory?visionProviderFactory():new OpenAIVisionProvider({apiKey:env.OPENAI_API_KEY,model:env.OPENAI_VISION_MODEL||env.OPENAI_MODEL||'gpt-6.2-sol',fetchImpl});result=await visionProvider.analyze({imageDataUrl,entity})}
     catch(error){try{await billing.settle({userId,requestId,actualMicrousd:0,inputTokens:0,outputTokens:0,model:visionProvider?.model||env.OPENAI_VISION_MODEL||'gpt-6.2-sol',failed:true})}catch{}throw error}
     const usage=result.usage||{},inputTokens=Number.isInteger(usage.inputTokens)&&usage.inputTokens>0?usage.inputTokens:inputEstimate,outputTokens=Number.isInteger(usage.outputTokens)&&usage.outputTokens>0?usage.outputTokens:outputEstimate,actualMicrousd=costMicrousd(inputTokens,outputTokens);
     const settled=await billing.settle({userId,requestId,actualMicrousd,inputTokens,outputTokens,model:visionProvider.model});
