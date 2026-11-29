@@ -13,6 +13,7 @@ const VISION_SCHEMA={
   uncertainty:{type:'array',items:{type:'string'}}
  },required:['summary','observations','keywords','uncertainty']
 };
+const COMPARE_SCHEMA={type:'object',additionalProperties:false,properties:{summary:{type:'string'},changes:{type:'array',items:{type:'object',additionalProperties:false,properties:{category:{type:'string',enum:['growth','condition','appearance','position','object','other']},label:{type:'string'},before:{type:'string'},after:{type:'string'},change:{type:'string'},confidence:{type:'number'}},required:['category','label','before','after','change','confidence']}},stableObservations:{type:'array',items:{type:'string'}},uncertainty:{type:'array',items:{type:'string'}}},required:['summary','changes','stableObservations','uncertainty']};
 function extractOutputText(body){
  if(typeof body?.output_text==='string'&&body.output_text.trim())return body.output_text;
  for(const item of body?.output||[])for(const content of item?.content||[])if(content?.type==='output_text'&&content.text)return content.text;
@@ -45,5 +46,13 @@ class OpenAIVisionProvider{
   }catch(error){if(error.name==='AbortError')throw new Error('Analiza fotografiei a depășit timpul de așteptare.');throw error}
   finally{clearTimeout(timeout)}
  }
+ async compare({beforeDataUrl,afterDataUrl,entity={}}){
+  for(const [label,url] of [['before',beforeDataUrl],['after',afterDataUrl]])if(typeof url!=='string'||!/^data:image\/(jpeg|png|webp|gif);base64,/i.test(url))throw new TypeError('Ambele imagini trebuie să fie data URL valide.');
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),this.timeoutMs);
+  try{const response=await this.fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:'Bearer '+this.apiKey,'Content-Type':'application/json'},signal:controller.signal,body:JSON.stringify({model:this.model,store:false,max_output_tokens:1400,instructions:'Compară două fotografii ale aceleiași entități pentru Collector. Imaginea 1 este mai veche, imaginea 2 mai nouă. Raportează doar schimbări vizibile, nu inventa cauze, măsurători sau context. Nu deduce atribute sensibile ale persoanelor. Separă schimbările de elementele stabile și exprimă incertitudinea. Răspunde în română.',input:[{role:'user',content:[{type:'input_text',text:'Compară cronologic fotografiile entității '+String(entity.name||'nespecificată')+' ('+String(entity.type||'nespecificat')+'). Prima este înainte, a doua după.'},{type:'input_image',image_url:beforeDataUrl,detail:'high'},{type:'input_image',image_url:afterDataUrl,detail:'high'}]}],text:{format:{type:'json_schema',name:'collector_vision_comparison',strict:true,schema:COMPARE_SCHEMA}}})});
+   const body=await response.json().catch(()=>({}));if(!response.ok){const err=new Error(body?.error?.message||'OpenAI Vision compare HTTP '+response.status);err.status=response.status;throw err}if(body.status&&body.status!=='completed')throw Error('Comparația Vision incompletă.');
+   const parsed=JSON.parse(extractOutputText(body));parsed.summary=String(parsed.summary||'').slice(0,1500);parsed.changes=(parsed.changes||[]).slice(0,30).map(o=>({category:o.category,label:String(o.label||'').slice(0,120),before:String(o.before||'').slice(0,300),after:String(o.after||'').slice(0,300),change:String(o.change||'').slice(0,500),confidence:Math.max(0,Math.min(1,Number(o.confidence)||0))}));parsed.stableObservations=(parsed.stableObservations||[]).slice(0,20).map(x=>String(x).slice(0,300));parsed.uncertainty=(parsed.uncertainty||[]).slice(0,10).map(x=>String(x).slice(0,300));Object.defineProperty(parsed,'usage',{value:{inputTokens:Number(body.usage?.input_tokens)||0,outputTokens:Number(body.usage?.output_tokens)||0},enumerable:false});return parsed;
+  }catch(error){if(error.name==='AbortError')throw Error('Comparația fotografiilor a expirat.');throw error}finally{clearTimeout(timeout)}
+ }
 }
-module.exports={OpenAIVisionProvider,VISION_SCHEMA};
+module.exports={OpenAIVisionProvider,VISION_SCHEMA,COMPARE_SCHEMA};
