@@ -192,7 +192,7 @@ function readJson(req,limit=MAX_BODY){
     if(!env.OPENAI_API_KEY){send(res,503,{error:'Providerul OpenAI Vision nu este configurat.'});return}
     if(!billing.configured||typeof billing.reserve!=='function'||typeof billing.settle!=='function'){send(res,503,{error:'Verificarea abonamentului și bugetului AI nu este configurată.'});return}
     const ceiling=Number(env.OPENAI_VISION_MAX_REQUEST_USD||0.05);if(!Number.isFinite(ceiling)||ceiling<=0||ceiling>1){send(res,503,{error:'Plafonul de cost pentru Vision nu este configurat corect.'});return}
-    const body=await readJson(req,MAX_VISION_BODY),imageDataUrl=body.imageDataUrl;
+    if(!String(req.headers['content-type']||'').toLowerCase().includes('application/json')){send(res,415,{error:'Content-Type trebuie să fie application/json.'});return}\n    const body=await readJson(req,MAX_VISION_BODY),imageDataUrl=body.imageDataUrl;
     const match=typeof imageDataUrl==='string'?imageDataUrl.match(/^data:image\/(jpeg|png|webp|gif);base64,([A-Za-z0-9+/=]+)$/i):null;
     if(!match){send(res,400,{error:'Fotografia trebuie să fie JPEG, PNG, WebP sau GIF validă.'});return}
     const imageBytes=Buffer.from(match[2],'base64');if(!imageBytes.length||imageBytes.length>MAX_VISION_IMAGE_BYTES||imageBytes.toString('base64')!==match[2]){send(res,413,{error:'Fotografia depășește limita de 8 MB sau este invalidă.'});return}
