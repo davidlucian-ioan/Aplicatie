@@ -137,6 +137,13 @@ test('entity photo capture is stored locally and represented as a photo entity c
  assert.match(store,/indexedDB\.open/);
  assert.match(store,/createIndex\('entityId'/);
  assert.match(store,/async function clearAll/);
+ assert.match(store,/async function exportBackup/);
+ assert.match(store,/async function prepareBackup/);
+ assert.match(store,/async function importBackup/);
+ assert.match(app,/CollectorPhotoMemory\.exportBackup/);
+ assert.match(app,/photoAttachmentsIncluded:true/);
+ assert.match(app,/CollectorPhotoMemory\.prepareBackup/);
+ assert.match(app,/CollectorPhotoMemory\.importBackup/);
  assert.match(app,/CollectorPhotoMemory\.clearAll/);
  assert.match(app,/fotografii/);
  assert.match(css,/entity-photo-gallery/);
