@@ -119,3 +119,12 @@ docker build -f cloud-api/Dockerfile -t collector-cloud-api .
 - Client review is required before the analysis is committed as a local Core `photo.ai_analyzed` event. The event retains the linked entity/photo IDs, summary, structured observations, keywords, uncertainty, model provenance, and analysis timestamp; original photo remains in local attachment storage.
 - `OPENAI_VISION_MODEL` optionally selects the model (falls back to `OPENAI_MODEL`). `OPENAI_VISION_MAX_REQUEST_USD` defaults to 0.05 USD and is capped at 1 USD; it reserves per-request monthly AI budget. Usage is settled from provider-reported tokens (or conservative estimates if absent).
 - Status response exposes `visionConfigured`, `visionAvailable`, and `visionMaxRequestUsd`. Vision is available only to active Pro subscribers.
+
+
+## Vision photo comparison
+
+- Endpoint: `POST /api/ai/vision/compare`, authenticated and Pro-entitlement/budget-gated.
+- Request: `{beforeDataUrl, afterDataUrl, entity:{name,type}}`; each image JPEG/PNG/WebP/GIF and max 8 MB; request JSON max 12 MB.
+- The provider receives both ordered images in one Responses API request with `store:false` and strict structured output describing changes, stable observations, and uncertainty.
+- Default request reservation cap: `OPENAI_VISION_COMPARE_MAX_REQUEST_USD=0.08` (maximum allowed 1 USD). Usage is settled with actual provider token usage.
+- UI asks the user to select two photos, displays a review, and only commits on confirmation as Core `photo.ai_compared`, linking both source photo IDs and timestamps to the entity.
