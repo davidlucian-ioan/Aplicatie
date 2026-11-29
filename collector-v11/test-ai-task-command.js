@@ -122,3 +122,46 @@ test('task board supports terminal status filters and Core-backed history action
 test('terminal tasks show their real status and offer reopen rather than terminal actions',()=>{const fs=require('node:fs'),path=require('node:path'),app=fs.readFileSync(path.join(__dirname,'app.js'),'utf8');assert.match(app,/completed:'Finalizat',cancelled:'Anulat'/);assert.match(app,/\['completed','cancelled'\]\.includes\(a\.status\)\?'<button[^>]*data-task-action="open"[^>]*>Redeschide/);assert.match(app,/\['completed','cancelled'\]\.includes\(a\.status\)\?'':'<button[^>]*data-task-action="completed"/)});
 
 test('task terminal timestamps remain mutually exclusive and are cleared on reopen',()=>{const task=taskFrom(create('terminal-time')),state={entities:[task],relations:[]};const complete=transitionTaskCommand({taskId:'terminal-time',status:'completed',idempotencyKey:'complete',occurredAt:'2026-11-26T18:10:00Z'},state);assert.ok(complete.operations.some(op=>op.data?.name==='completedAt'&&op.data.value==='2026-11-26T18:10:00Z'));assert.ok(complete.operations.some(op=>op.data?.name==='cancelledAt'&&op.data.value===null));task.attributes.status='completed';task.attributes.completedAt='2026-11-26T18:10:00Z';const reopen=transitionTaskCommand({taskId:'terminal-time',status:'open',idempotencyKey:'reopen',occurredAt:'2026-11-26T18:11:00Z'},state);assert.ok(reopen.operations.some(op=>op.data?.name==='completedAt'&&op.data.value===null));assert.ok(reopen.operations.some(op=>op.data?.name==='cancelledAt'&&op.data.value===null));assert.ok(reopen.operations.some(op=>op.data?.name==='reopenedAt'&&op.data.value==='2026-11-26T18:11:00Z'));});
+
+
+test('recurrence advances daily and weekly using calendar dates, not elapsed milliseconds',()=>{
+ const {nextRecurrenceDate}=require('./ai/task-command');
+ assert.equal(nextRecurrenceDate('2026-11-29','daily'),'2026-11-30');
+ assert.equal(nextRecurrenceDate('2026-11-29','weekly'),'2026-12-06');
+});
+
+test('monthly recurrence clamps to the last day of shorter months and handles year rollover',()=>{
+ const {nextRecurrenceDate}=require('./ai/task-command');
+ assert.equal(nextRecurrenceDate('2026-01-31','monthly'),'2026-02-28');
+ assert.equal(nextRecurrenceDate('2028-01-31','monthly'),'2028-02-29');
+ assert.equal(nextRecurrenceDate('2026-12-31','monthly'),'2027-01-31');
+});
+
+test('recurrence successor requires a completed recurring task with a due date',()=>{
+ const {createRecurringSuccessorCommand}=require('./ai/task-command');
+ const task=taskFrom(create('recurring',{dueDate:'2026-11-29',recurrence:'daily'}));
+ const state={entities:[task],relations:[]};
+ assert.throws(()=>createRecurringSuccessorCommand({taskId:'recurring',idempotencyKey:'next'},state),/after task completion/);
+ task.attributes.status='completed';task.attributes.recurrence='none';
+ assert.throws(()=>createRecurringSuccessorCommand({taskId:'recurring',idempotencyKey:'next'},state),/not configured for recurrence/);
+ task.attributes.recurrence='daily';task.attributes.dueDate=null;
+ assert.throws(()=>createRecurringSuccessorCommand({taskId:'recurring',idempotencyKey:'next'},state),/require a dueDate anchor/);
+});
+
+test('recurrence successor creates a deterministic next task and provenance relation',()=>{
+ const {createRecurringSuccessorCommand}=require('./ai/task-command');
+ const task=taskFrom(create('recurring',{dueDate:'2026-11-30',dueTime:'08:30',timezone:'Europe/Bucharest',priority:'high',recurrence:'weekly',sourceId:'event:planning'}));
+ task.attributes.status='completed';
+ const state={entities:[task],relations:[]};
+ const command=createRecurringSuccessorCommand({taskId:'recurring',idempotencyKey:'next-week',occurredAt:'2026-12-01T10:00:00Z'},state);
+ assert.equal(command.intent,'task.recurrence.successor');assert.equal(command.payload.nextDueDate,'2026-12-07');
+ const created=taskFrom({operations:command.operations});
+ assert.equal(created.name,task.name);assert.equal(created.attributes.dueDate,'2026-12-07');assert.equal(created.attributes.dueTime,'08:30');assert.equal(created.attributes.timezone,'Europe/Bucharest');assert.equal(created.attributes.priority,'high');assert.equal(created.attributes.recurrence,'weekly');
+ assert.ok(command.operations.some(op=>op.operation==='relation.create'&&op.data.type==='derived_from'&&op.data.targetId===task.id));
+});
+
+test('recurrence rejects unsupported frequencies and invalid calendar anchors',()=>{
+ const {nextRecurrenceDate}=require('./ai/task-command');
+ assert.throws(()=>nextRecurrenceDate('2026-11-29','yearly'),/requires daily, weekly or monthly/);
+ assert.throws(()=>nextRecurrenceDate('2026-02-30','monthly'),/valid calendar date/);
+});
