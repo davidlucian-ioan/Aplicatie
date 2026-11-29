@@ -104,3 +104,15 @@ test('explicit task suggestions become replayable Core user tasks without notifi
  assert.match(helper,/operation:'entity\.create'/);
  assert.match(helper,/relation\.create/);
 });
+
+
+test('task completion offers a recurrence successor and persists it through Core only after confirmation',async()=>{
+ const app=await fs.readFile(path.join(__dirname,'app.js'),'utf8');
+ assert.match(app,/nextStatus==='completed'&&\['daily','weekly','monthly'\]\.includes\(task\.attributes\?\.recurrence\)/);
+ assert.match(app,/api\.nextRecurrenceDate/);
+ assert.match(app,/api\.createRecurringSuccessorCommand/);
+ assert.match(app,/collector-task-recurrence:/);
+ assert.match(app,/successorPreview\.status/);
+ assert.match(app,/confirm\('Task-ul se repetă/);
+ assert.match(app,/port\.execute\(successor,\{confirmed:true\}\)/);
+});
