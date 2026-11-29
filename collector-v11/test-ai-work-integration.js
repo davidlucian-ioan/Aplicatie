@@ -125,7 +125,8 @@ test('entity photo capture is stored locally and represented as a photo entity c
  const store=await fs.readFile(path.join(__dirname,'photo-memory.js'),'utf8');
  const css=await fs.readFile(path.join(__dirname,'style.css'),'utf8');
  assert.match(html,/photo-memory\.js/);
- assert.match(serverHtml,/photo-memory\.js/);\n assert.ok(serverHtml.indexOf('photo-memory.js')<serverHtml.indexOf('app.js'),'Photo memory must initialize before app.js');
+ assert.match(serverHtml,/photo-memory\.js/);
+ assert.ok(serverHtml.indexOf('photo-memory.js')<serverHtml.indexOf('app.js'),'Photo memory must initialize before app.js');
  assert.match(app,/data-photo-capture-for/);
  assert.match(app,/capture="environment"/);
  assert.match(app,/CollectorPhotoMemory\.add/);
