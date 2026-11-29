@@ -143,7 +143,7 @@
   if(!a.dueDate)throw new Error('Recurring tasks require a dueDate anchor');
   const nextDate=nextRecurrenceDate(a.dueDate,a.recurrence);
   const nextTaskId=String(a.taskId)+'@'+nextDate;
-  const successor=createTaskCommand({taskId:nextTaskId,title:original.name,dueDate:nextDate,dueTime:a.dueTime||null,timezone:a.timezone||null,priority:a.priority||'normal',sourceId:a.sourceId||null,occurredAt:input.occurredAt||new Date().toISOString(),idempotencyKey:input.idempotencyKey},state);
+  const successor=createTaskCommand({taskId:nextTaskId,title:original.name,dueDate:nextDate,dueTime:a.dueTime||null,timezone:a.timezone||null,priority:a.priority||'normal',recurrence:a.recurrence,sourceId:a.sourceId||null,occurredAt:input.occurredAt||new Date().toISOString(),idempotencyKey:input.idempotencyKey},state);
   successor.intent='task.recurrence.successor';
   successor.payload={...successor.payload,domain:'task',recurrenceOf:a.taskId,recurrence: a.recurrence,scheduledFromDueDate:a.dueDate,nextDueDate:nextDate};
   successor.operations.push({operation:'relation.create',target:null,data:{sourceId:successor.payload.entityId,targetId:original.id,type:'derived_from',attributes:{relationship:'recurring_task_successor',recurrence:a.recurrence,anchorDate:a.dueDate}}});
