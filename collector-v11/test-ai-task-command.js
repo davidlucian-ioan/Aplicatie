@@ -19,6 +19,15 @@ test('task edit validates title, deadline and priority and journals changes',()=
  assert.throws(()=>editTaskCommand({taskId:'edit-task',dueDate:'2026-11-28',dueTime:'11:00',timezone:null,idempotencyKey:'bad-zone'},state),/requires an IANA timezone/);
  assert.throws(()=>editTaskCommand({taskId:'edit-task',priority:'critical',idempotencyKey:'bad-priority'},state),/priority is not supported/);assert.throws(()=>editTaskCommand({taskId:'edit-task',recurrence:'yearly',idempotencyKey:'bad-recurrence'},state),/recurrence is not supported/);assert.throws(()=>editTaskCommand({taskId:'edit-task',assignedTo:'x'.repeat(121),idempotencyKey:'bad-assignee'},state),/assignedTo invalid/);
 });
+test('task edit accepts timezone offsets and rejects timezone-less timestamps',()=>{
+ const base=taskFrom(create('edit-timezone')),state={entities:[base],relations:[]};
+ for(const occurredAt of ['2026-11-26T18:10:00+02:00','2026-11-26T18:10:00-05:00']){
+  const edited=editTaskCommand({taskId:'edit-timezone',idempotencyKey:'edit:'+occurredAt,occurredAt},state);
+  assert.ok(edited.operations.some(op=>op.operation==='attribute.set'&&op.data.name==='updatedAt'&&op.data.value===occurredAt));
+ }
+ assert.throws(()=>editTaskCommand({taskId:'edit-timezone',idempotencyKey:'edit-naive',occurredAt:'2026-11-26T18:10:00'},state),/timezone-aware ISO/);
+});
+
 test('task edit clears optional deadline values',()=>{
  const base=taskFrom(create('clear-edit',{dueDate:'2026-11-27'})),state={entities:[base],relations:[]};
  const edited=editTaskCommand({taskId:'clear-edit',dueDate:null,dueTime:null,timezone:null,idempotencyKey:'clear-edit-1',occurredAt:'2026-11-26T18:11:00Z'},state);
