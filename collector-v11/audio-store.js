@@ -281,6 +281,18 @@
     }
     if(typeof storage.removeRaw!=='function')throw new Error('StorageAdapter nu poate șterge indexul audio nativ.');
     await storage.removeRaw(INDEX_KEY);
+    const remainingIndex=await readIndex();
+    if(remainingIndex.length)throw new Error('Indexul audio nativ persistă după ștergere.');
+    const remainingLegacy=typeof legacyStore.list==='function'?await legacyStore.list():[];
+    const remainingSessions=typeof legacyStore.listInterruptedSessions==='function'?await legacyStore.listInterruptedSessions():[];
+    if(remainingLegacy.length||remainingSessions.length)throw new Error('Stocarea audio legacy persistă după ștergere: '+remainingLegacy.length+' înregistrări, '+remainingSessions.length+' checkpoint-uri.');
+    if(typeof filesystem.readdir==='function'){
+     let remainingFiles=[];
+     try{const listing=await filesystem.readdir({path:'collector-audio',directory:'DATA'});remainingFiles=Array.isArray(listing?.files)?listing.files:[]}
+     catch(error){if(!/not.?found|does not exist|no such file/i.test(String(error?.message||error)))throw error}
+     const managed=remainingFiles.filter(entry=>{const name=typeof entry==='string'?entry:entry?.name;return !!name&&entry?.type!=='directory'&&!name.includes('/')&&/^[A-Za-z0-9_-]+\.(?:aac|webm|mp4|mp3|ogg)$/i.test(name)});
+     if(managed.length)throw new Error('Fișiere audio locale persistă după ștergere: '+managed.map(entry=>typeof entry==='string'?entry:entry.name).join(', '));
+    }
     return {recordings:rows.length,files:paths.size};
    }
   });
