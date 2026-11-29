@@ -62,6 +62,15 @@ test('Recall ranks direct exact/name matches ahead of linked context and exposes
  require('./ai/structured-recall-browser.js');assert.deepEqual(globalThis.CollectorStructuredRecall.searchStructuredMemory(graph,'pump'),result);
 });
 
+
+test('Recall event evidence carries multi-hop entity provenance for reconstruction',()=>{
+ const graph={entities:[{id:'pump',name:'Pump',type:'object',attributes:{}},{id:'workshop',name:'Workshop',type:'location',attributes:{}},{id:'tech',name:'Technician Ana',type:'person',attributes:{}}],relations:[{id:'r1',sourceId:'pump',targetId:'workshop',type:'stored_at'},{id:'r2',sourceId:'workshop',targetId:'tech',type:'maintained_by'}],events:[{id:'repair',timestamp:'2026-11-27T12:00:00Z',payload:{entityIds:{technician:'tech'},summary:'Ana repaired the pump'},operations:[]}],eventAttributes:[]};
+ const result=searchStructuredMemory(graph,'pump');
+ const evidence=result.evidence.find(row=>row.kind==='event'&&row.id==='repair');
+ assert.deepEqual(evidence.linkedEntityIds,['tech']);assert.deepEqual(evidence.linkedEntityNames,['Technician Ana']);assert.equal(evidence.graphDepth,2);assert.deepEqual(evidence.graphPath,['r1','r2']);assert.deepEqual(evidence.provenancePaths,[{id:'tech',depth:2,path:['r1','r2']}]);
+ require('./ai/structured-recall-browser.js');assert.deepEqual(globalThis.CollectorStructuredRecall.searchStructuredMemory(graph,'pump'),result);
+});
+
 test('Recall evidence exposes stable source identifiers for every evidence kind',()=>{
  const r=searchStructuredMemory(state,'Mihai pump');
  for(const evidence of r.evidence)assert.equal(typeof evidence.sourceId,'string');
