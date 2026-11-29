@@ -789,7 +789,7 @@ test('full local erasure requires confirmation and removes Core journal plus Wor
  await page.locator('.nav[data-page="assistant"]').click();
  const draft=page.locator('#commandInput');await draft.fill('Draft secret E2E that must be erased');
  await page.waitForFunction(()=>localStorage.getItem('collector_work_command_draft_v1')!==null);
- await page.locator('.nav[data-page="settings"]').click();
+ await page.locator('.nav[data-page="audit"]').click();
  let confirmations=0;
  page.on('dialog',async dialog=>{confirmations++;await dialog.accept()});
  await page.locator('#clearLocalData').click();
