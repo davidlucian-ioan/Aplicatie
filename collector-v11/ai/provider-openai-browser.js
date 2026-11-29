@@ -63,5 +63,14 @@
     if(!body.analysis||typeof body.analysis.summary!=='string')throw new Error('Răspuns Vision invalid.');
     return body;
   }
-  root.CollectorOpenAIProvider={status,interpret,transcribe,analyzePhoto};
+  async comparePhotos(beforeBlob,afterBlob,entity){
+    for(const blob of [beforeBlob,afterBlob])if(!(blob instanceof Blob)||!blob.size||blob.size>8*1024*1024)throw new Error('Fiecare fotografie trebuie să fie disponibilă și sub 8 MB.');
+    const auth=await authHeaders();if(!auth)throw new Error('Autentificarea cloud nu este configurată.');
+    const toDataUrl=blob=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error('Nu pot citi fotografia.'));reader.readAsDataURL(blob)});
+    const [beforeDataUrl,afterDataUrl]=await Promise.all([toDataUrl(beforeBlob),toDataUrl(afterBlob)]);
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),90_000);
+    let response;try{response=await fetch(apiUrl('/api/ai/vision/compare'),{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json',...auth},body:JSON.stringify({beforeDataUrl,afterDataUrl,entity:{name:String(entity?.name||'').slice(0,120),type:String(entity?.type||'').slice(0,80)}}),signal:controller.signal})}catch(error){if(error?.name==='AbortError')throw Error('Comparația a expirat; fotografiile rămân salvate local.');throw error}finally{clearTimeout(timer)}
+    const body=await response.json().catch(()=>({}));if(!response.ok)throw Error(body.error||'Comparația fotografiilor a eșuat.');if(!body.comparison||typeof body.comparison.summary!=='string')throw Error('Răspuns comparație invalid.');return body;
+  }
+  root.CollectorOpenAIProvider={status,interpret,transcribe,analyzePhoto,comparePhotos};
 })(typeof window!=='undefined'?window:globalThis);
