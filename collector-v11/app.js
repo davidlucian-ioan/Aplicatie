@@ -143,25 +143,6 @@ async function attachEntityPhoto(entityId,file){if(!file||!file.type.startsWith(
  const record={id:photoId,entityId,photoEntityId,blob,mimeType:blob.type||file.type,caption:file.name||'Fotografie',createdAt,source:'camera-or-library'};await window.CollectorPhotoMemory.add(record);
  const operations=[{operation:'entity.create',target:photoEntityId,data:{name:record.caption,type:'photo'}},{operation:'relation.create',data:{sourceId:photoEntityId,targetId:entityId,type:'depicts'}}];
  const saved=await commit('photo.attached',operations,{entityId,photoEntityId,photoId,caption:record.caption,mimeType:record.mimeType,createdAt,summary:'Fotografie asociată entității '+entity.name});if(!saved){await window.CollectorPhotoMemory.remove(photoId);throw Error('Core nu a confirmat asocierea fotografiei.')}renderEntityPhotoGallery(entityId);setAppStatus('Fotografia a fost salvată local și asociată entității '+entity.name+'.');}
-'use strict';
-(function(root){
- function timestamp(value){
-  if(typeof value==='number'&&Number.isFinite(value))return value;
-  const raw=String(value??'').trim();
-  if(/^\\d+$/.test(raw)){
-   const n=Number(raw);
-   return raw.length===10?n*1000:n;
-  }
-  const parsed=Date.parse(raw);
-  return Number.isFinite(parsed)?parsed:0;
- }
- function normalize(before,after){
-  return timestamp(before?.createdAt)<=timestamp(after?.createdAt)?{before,after}:{before:after,after:before};
- }
- const api={timestamp,normalize};
- root.CollectorPhotoChronology=api;
- if(typeof module!=='undefined'&&module.exports)module.exports=api;
-})(typeof window!=='undefined'?window:globalThis);
 
 async function startPhotoComparison(entityId){
  try{const entity=db.entities.find(e=>e.id===entityId);if(!entity)throw Error('Entitatea nu mai există.');const photos=(await window.CollectorPhotoMemory.list(entityId)).sort((a,b)=>window.CollectorPhotoChronology.timestamp(a.createdAt)-window.CollectorPhotoChronology.timestamp(b.createdAt));if(photos.length<2)throw Error('Ai nevoie de cel puțin două fotografii asociate acestei entități.');const options=photos.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.caption||'Fotografie')+' — '+esc(new Date(p.createdAt).toLocaleString('ro-RO'))+'</option>').join('');openModal('<h2>Compară fotografii</h2><p>Ordinea este cronologică: fotografia mai veche se compară cu cea mai nouă.</p><label>Fotografia inițială<select id="visionCompareBefore">'+options+'</select></label><label>Fotografia finală<select id="visionCompareAfter">'+options+'</select></label><div class="form-actions"><button class="secondary" onclick="closeModal()">Anulează</button><button class="primary" onclick="runPhotoComparison(\''+esc(entityId)+'\')">Compară cu AI</button></div>');document.getElementById('visionCompareBefore').value=photos[0].id;document.getElementById('visionCompareAfter').value=photos[photos.length-1].id;
