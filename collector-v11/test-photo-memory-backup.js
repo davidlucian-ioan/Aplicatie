@@ -1,0 +1,25 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const PhotoMemory=require('./photo-memory');
+
+const data=(bytes)=>'data:image/png;base64,'+Buffer.from(bytes).toString('base64');
+function record(id,photoEntityId,bytes='photo'){
+ return {id,entityId:'entity-1',photoEntityId,caption:'test',createdAt:'2026-11-30T12:00:00.000Z',mimeType:'image/png',blobData:data(bytes)};
+}
+test('photo backup preparation validates and converts image payloads',async()=>{
+ const prepared=await PhotoMemory.prepareBackup({format:'collector-photos-backup.v1',photos:[record('p1','photo-entity-1')]});
+ assert.equal(prepared.length,1);
+ assert.equal(prepared[0].blob.size,5);
+ assert.equal(prepared[0].blob.type,'image/png');
+ assert.equal(prepared[0].blobData,undefined);
+});
+test('photo backup preparation rejects unsupported format, malformed payload and missing identifiers',async()=>{
+ await assert.rejects(PhotoMemory.prepareBackup({format:'wrong',photos:[]}),/invalid/i);
+ await assert.rejects(PhotoMemory.prepareBackup({format:'collector-photos-backup.v1',photos:[{...record('p1','pe1'),blobData:'not-data-url'}]}),/Format foto invalid/);
+ await assert.rejects(PhotoMemory.prepareBackup({format:'collector-photos-backup.v1',photos:[{...record('p1','pe1'),entityId:''}]}),/Înregistrare foto invalid/);
+});
+test('photo backup preparation rejects duplicate photo IDs and photo entity IDs',async()=>{
+ await assert.rejects(PhotoMemory.prepareBackup({format:'collector-photos-backup.v1',photos:[record('same','pe1'),record('same','pe2')]}),/duplicate/i);
+ await assert.rejects(PhotoMemory.prepareBackup({format:'collector-photos-backup.v1',photos:[record('p1','same'),record('p2','same')]}),/duplicate/i);
+});
