@@ -2,6 +2,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const {createStore}=require('./ai/audio-transcript-checkpoints');
+const {createWebStorageAdapter}=require('./storage-adapter');
 function fixture({failWrite=false,lieReadback=false,failRemove=false,lieRemove=false}={}){
  const values=new Map();
  const storage={
@@ -64,4 +65,15 @@ test('transcript checkpoint removal propagates failed or unverified removal',asy
  await assert.rejects(createStore(failing).remove('rec-1'),/remove failed/);
  const lying={...x.storage,async removeRaw(){return true}};
  await assert.rejects(createStore(lying).remove('rec-1'),/readback verification failed/);
+});
+
+test('full local StorageAdapter erasure also removes audio transcript checkpoints while preserving cloud opt-out',async()=>{
+ const values=new Map([['collector_cloud_opt_out','1']]);
+ const backing={get length(){return values.size},key(index){return [...values.keys()][index]??null},getItem(key){return values.get(key)??null},setItem(key,value){values.set(key,String(value))},removeItem(key){values.delete(key)}};
+ const adapter=createWebStorageAdapter(backing),store=createStore(adapter);
+ await store.put('audio:erase-1','Temporary transcript must be erased');
+ await adapter.clearCollectorData();
+ assert.equal(await store.get('audio:erase-1'),null);
+ assert.deepEqual(await adapter.verifyCollectorDataCleared(),[]);
+ assert.equal(backing.getItem('collector_cloud_opt_out'),'1','explicit cloud opt-out remains untouched');
 });
