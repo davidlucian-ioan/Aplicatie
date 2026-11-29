@@ -208,6 +208,24 @@ function readJson(req,limit=MAX_BODY){
     const settled=await billing.settle({userId,requestId,actualMicrousd,inputTokens,outputTokens,model:visionProvider.model});
     const analysis={...result};delete analysis.usage;send(res,200,{provider:'openai',model:visionProvider.model,analysis,usage:{inputTokens,outputTokens,estimatedCostUsd:actualMicrousd/1_000_000,maxRequestUsd:ceiling,monthlyBudgetUsd:budgetMicrousd/1_000_000,usedUsd:Number(settled?.used_microusd||0)/1_000_000}});return;
    }
+   if(req.method==='POST'&&url.pathname==='/api/ai/vision/compare'){
+    if(!env.OPENAI_API_KEY){send(res,503,{error:'Providerul OpenAI Vision nu este configurat.'});return}
+    if(!String(req.headers['content-type']||'').toLowerCase().includes('application/json')){send(res,415,{error:'Content-Type trebuie să fie application/json.'});return}
+    if(!billing.configured||typeof billing.reserve!=='function'||typeof billing.settle!=='function'){send(res,503,{error:'Verificarea abonamentului și bugetului AI nu este configurată.'});return}
+    const ceiling=Number(env.OPENAI_VISION_COMPARE_MAX_REQUEST_USD||0.08);if(!Number.isFinite(ceiling)||ceiling<=0||ceiling>1){send(res,503,{error:'Plafonul de cost Vision Compare nu este configurat corect.'});return}
+    const body=await readJson(req,MAX_VISION_BODY);
+    const urls=[body.beforeDataUrl,body.afterDataUrl],matches=urls.map(v=>typeof v==='string'?v.match(/^data:image\/(jpeg|png|webp|gif);base64,([A-Za-z0-9+/=]+)$/i):null);
+    if(matches.some(x=>!x)){send(res,400,{error:'Ambele fotografii trebuie să fie imagini valide.'});return}
+    const buffers=matches.map(m=>Buffer.from(m[2],'base64'));if(buffers.some((b,i)=>!b.length||b.length>MAX_VISION_IMAGE_BYTES||b.toString('base64')!==matches[i][2])){send(res,413,{error:'Fiecare fotografie trebuie să fie validă și sub 8 MB.'});return}
+    const entity={name:typeof body.entity?.name==='string'?body.entity.name.slice(0,120):'',type:typeof body.entity?.type==='string'?body.entity.type.slice(0,80):''};
+    const budgetMicrousd=Math.floor(positiveNumber(env.AI_MONTHLY_BUDGET_USD,1)*1_000_000),reserveMicrousd=Math.ceil(ceiling*1_000_000),{periodStart,periodEnd}=monthWindow(now()),requestId=randomUUID();
+    const reservation=await billing.reserve({userId,requestId,periodStart,periodEnd,budgetMicrousd,reserveMicrousd});
+    if(!reservation?.allowed){const reason=reservation?.reason;if(reason==='subscription_required'){send(res,403,{error:'Collector Pro este necesar pentru comparația fotografiilor.',code:'subscription_required'});return}if(reason==='monthly_budget_exceeded'){send(res,429,{error:'Bugetul AI lunar inclus în abonament a fost atins.',code:'monthly_budget_exceeded'});return}send(res,409,{error:'Comparația nu a putut fi rezervată în siguranță.',code:reason||'reservation_rejected'});return}
+    let visionProvider=null,result=null;try{visionProvider=visionProviderFactory?visionProviderFactory():new OpenAIVisionProvider({apiKey:env.OPENAI_API_KEY,model:env.OPENAI_VISION_MODEL||env.OPENAI_MODEL||'gpt-6.2-sol',fetchImpl});result=await visionProvider.compare({beforeDataUrl:urls[0],afterDataUrl:urls[1],entity})}
+    catch(error){try{await billing.settle({userId,requestId,actualMicrousd:0,inputTokens:0,outputTokens:0,model:visionProvider?.model||env.OPENAI_VISION_MODEL||'gpt-6.2-sol',failed:true})}catch{}throw error}
+    const usage=result.usage||{},inputTokens=Number.isInteger(usage.inputTokens)&&usage.inputTokens>0?usage.inputTokens:24_000,outputTokens=Number.isInteger(usage.outputTokens)&&usage.outputTokens>0?usage.outputTokens:1_400,actualMicrousd=costMicrousd(inputTokens,outputTokens),settled=await billing.settle({userId,requestId,actualMicrousd,inputTokens,outputTokens,model:visionProvider.model});
+    const comparison={...result};delete comparison.usage;send(res,200,{provider:'openai',model:visionProvider.model,comparison,usage:{inputTokens,outputTokens,estimatedCostUsd:actualMicrousd/1_000_000,maxRequestUsd:ceiling,monthlyBudgetUsd:budgetMicrousd/1_000_000,usedUsd:Number(settled?.used_microusd||0)/1_000_000}});return;
+   }
    if(req.method==='GET'&&url.pathname==='/api/ai/status'){
     const providerConfigured=Boolean(env.OPENAI_API_KEY),billingConfigured=Boolean(billing.configured);
     const entitlement=billingConfigured&&typeof billing.getEntitlement==='function'?await billing.getEntitlement(userId):null;
@@ -225,8 +243,8 @@ function readJson(req,limit=MAX_BODY){
     const configured=providerConfigured&&billingConfigured&&hasPro;
     const transcriptionMaxRequestUsd=Number(env.OPENAI_TRANSCRIPTION_MAX_REQUEST_USD);
     const transcriptionConfigured=providerConfigured&&billingConfigured&&Number.isFinite(transcriptionMaxRequestUsd)&&transcriptionMaxRequestUsd>0;
-    const visionMaxRequestUsd=Number(env.OPENAI_VISION_MAX_REQUEST_USD||0.05),visionConfigured=providerConfigured&&billingConfigured&&Number.isFinite(visionMaxRequestUsd)&&visionMaxRequestUsd>0&&visionMaxRequestUsd<=1;
-    send(res,200,{provider:'openai',configured,aiAvailable:configured,transcriptionAvailable:transcriptionConfigured&&hasPro,transcriptionConfigured,transcriptionMaxRequestUsd:transcriptionConfigured?transcriptionMaxRequestUsd:null,visionAvailable:visionConfigured&&hasPro,visionConfigured,visionMaxRequestUsd:visionConfigured?visionMaxRequestUsd:null,providerConfigured,billingConfigured,
+    const visionMaxRequestUsd=Number(env.OPENAI_VISION_MAX_REQUEST_USD||0.05),visionConfigured=providerConfigured&&billingConfigured&&Number.isFinite(visionMaxRequestUsd)&&visionMaxRequestUsd>0&&visionMaxRequestUsd<=1;\n    const visionCompareMaxRequestUsd=Number(env.OPENAI_VISION_COMPARE_MAX_REQUEST_USD||0.08),visionCompareConfigured=providerConfigured&&billingConfigured&&Number.isFinite(visionCompareMaxRequestUsd)&&visionCompareMaxRequestUsd>0&&visionCompareMaxRequestUsd<=1;
+    send(res,200,{provider:'openai',configured,aiAvailable:configured,transcriptionAvailable:transcriptionConfigured&&hasPro,transcriptionConfigured,transcriptionMaxRequestUsd:transcriptionConfigured?transcriptionMaxRequestUsd:null,visionAvailable:visionConfigured&&hasPro,visionConfigured,visionMaxRequestUsd:visionConfigured?visionMaxRequestUsd:null,visionCompareAvailable:visionCompareConfigured&&hasPro,visionCompareConfigured,visionCompareMaxRequestUsd:visionCompareConfigured?visionCompareMaxRequestUsd:null,providerConfigured,billingConfigured,
       entitlement:hasPro?'pro':'free',subscriptionExpiresAt:hasPro?entitlement.expires_at||null:null,
       aiUsage:usageSummary,accountDeletionEnabled:Boolean(env.SUPABASE_SERVICE_ROLE_KEY),
       model:env.OPENAI_MODEL||'gpt-6.2-sol'});return;
