@@ -5,9 +5,12 @@ const {OpenAIProvider}=require('../collector-v11/ai/provider-openai');
 const {OpenAITranscriptionProvider,AUDIO_FORMATS}=require('../collector-v11/ai/provider-openai-transcription');
 const {safeContext}=require('../collector-v11/ai/context-sanitizer');
 const {SupabaseBillingService}=require('./billing-service');
+const {OpenAIVisionProvider}=require('../collector-v11/ai/provider-openai-vision');
 
 const MAX_BODY=128*1024;
 const MAX_AUDIO_BODY=25*1024*1024;
+const MAX_VISION_BODY=12*1024*1024;
+const MAX_VISION_IMAGE_BYTES=8*1024*1024;
 const MAX_OUTPUT_TOKENS=1800;
 const DEFAULT_MAX_CONCURRENT_TRANSCRIPTIONS=4;
 // Covers fixed provider instructions and the strict JSON schema, which are billed input too.
@@ -87,10 +90,10 @@ function createCloudServer({env=process.env,fetchImpl=global.fetch,providerFacto
   req.on('error',reject);
  });
 }
-function readJson(req){
+function readJson(req,limit=MAX_BODY){
   return new Promise((resolve,reject)=>{
    let size=0,tooLarge=false;const chunks=[];
-   req.on('data',chunk=>{size+=chunk.length;if(size>MAX_BODY){tooLarge=true;return}chunks.push(chunk)});
+   req.on('data',chunk=>{size+=chunk.length;if(size>limit){tooLarge=true;return}chunks.push(chunk)});
    req.on('end',()=>{if(tooLarge){reject(Object.assign(new Error('Cererea este prea mare.'),{status:413}));return}
     try{resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')))}catch{reject(Object.assign(new Error('JSON invalid.'),{status:400}))}});
    req.on('error',reject);
@@ -137,7 +140,7 @@ function readJson(req){
     send(res,200,{ok:true,processed:Boolean(result?.processed),duplicate:Boolean(result?.duplicate),ignored:Boolean(result?.ignored),stale:Boolean(result?.stale)});return;
    }catch(error){send(res,503,{error:'Evenimentul de billing nu a putut fi procesat.'});return}
   }
-  if(!['GET','POST','DELETE'].includes(req.method)||!['/api/ai/status','/api/ai/interpret','/api/ai/transcribe','/api/account'].includes(url.pathname)){send(res,404,{error:'Endpoint inexistent.'});return}
+  if(!['GET','POST','DELETE'].includes(req.method)||!['/api/ai/status','/api/ai/interpret','/api/ai/transcribe','/api/ai/vision','/api/account'].includes(url.pathname)){send(res,404,{error:'Endpoint inexistent.'});return}
   try{
    const userId=await authenticate(req);
    if(!rateLimit(userId)){send(res,429,{error:'Ai atins limita temporară de cereri. Încearcă din nou peste un minut.'});return}
@@ -185,6 +188,25 @@ function readJson(req){
     }finally{activeTranscriptions=Math.max(0,activeTranscriptions-1)}
     return;
    }
+   if(req.method==='POST'&&url.pathname==='/api/ai/vision'){
+    if(!env.OPENAI_API_KEY){send(res,503,{error:'Providerul OpenAI Vision nu este configurat.'});return}
+    if(!billing.configured||typeof billing.reserve!=='function'||typeof billing.settle!=='function'){send(res,503,{error:'Verificarea abonamentului și bugetului AI nu este configurată.'});return}
+    const ceiling=Number(env.OPENAI_VISION_MAX_REQUEST_USD||0.05);if(!Number.isFinite(ceiling)||ceiling<=0||ceiling>1){send(res,503,{error:'Plafonul de cost pentru Vision nu este configurat corect.'});return}
+    const body=await readJson(req,MAX_VISION_BODY),imageDataUrl=body.imageDataUrl;
+    const match=typeof imageDataUrl==='string'?imageDataUrl.match(/^data:image\/(jpeg|png|webp|gif);base64,([A-Za-z0-9+/=]+)$/i):null;
+    if(!match){send(res,400,{error:'Fotografia trebuie să fie JPEG, PNG, WebP sau GIF validă.'});return}
+    const imageBytes=Buffer.from(match[2],'base64');if(!imageBytes.length||imageBytes.length>MAX_VISION_IMAGE_BYTES||imageBytes.toString('base64')!==match[2]){send(res,413,{error:'Fotografia depășește limita de 8 MB sau este invalidă.'});return}
+    const entity={name:typeof body.entity?.name==='string'?body.entity.name.slice(0,120):'',type:typeof body.entity?.type==='string'?body.entity.type.slice(0,80):''};
+    const inputEstimate=12_000,outputEstimate=1_200,budgetMicrousd=Math.floor(positiveNumber(env.AI_MONTHLY_BUDGET_USD,1)*1_000_000),reserveMicrousd=Math.ceil(ceiling*1_000_000);
+    const {periodStart,periodEnd}=monthWindow(now()),requestId=randomUUID();
+    const reservation=await billing.reserve({userId,requestId,periodStart,periodEnd,budgetMicrousd,reserveMicrousd});
+    if(!reservation?.allowed){const reason=reservation?.reason;if(reason==='subscription_required'){send(res,403,{error:'Collector Pro este necesar pentru analiza fotografiilor.',code:'subscription_required'});return}if(reason==='monthly_budget_exceeded'){send(res,429,{error:'Ai atins bugetul AI inclus în abonament pentru această lună.',code:'monthly_budget_exceeded'});return}send(res,409,{error:'Analiza nu a putut fi rezervată în siguranță.',code:reason||'reservation_rejected'});return}
+    let visionProvider=null,result=null;try{visionProvider=new OpenAIVisionProvider({apiKey:env.OPENAI_API_KEY,model:env.OPENAI_VISION_MODEL||env.OPENAI_MODEL||'gpt-6.2-sol',fetchImpl});result=await visionProvider.analyze({imageDataUrl,entity})}
+    catch(error){try{await billing.settle({userId,requestId,actualMicrousd:0,inputTokens:0,outputTokens:0,model:visionProvider?.model||env.OPENAI_VISION_MODEL||'gpt-6.2-sol',failed:true})}catch{}throw error}
+    const usage=result.usage||{},inputTokens=Number.isInteger(usage.inputTokens)&&usage.inputTokens>0?usage.inputTokens:inputEstimate,outputTokens=Number.isInteger(usage.outputTokens)&&usage.outputTokens>0?usage.outputTokens:outputEstimate,actualMicrousd=costMicrousd(inputTokens,outputTokens);
+    const settled=await billing.settle({userId,requestId,actualMicrousd,inputTokens,outputTokens,model:visionProvider.model});
+    send(res,200,{provider:'openai',model:visionProvider.model,analysis:result,usage:{inputTokens,outputTokens,estimatedCostUsd:actualMicrousd/1_000_000,maxRequestUsd:ceiling,monthlyBudgetUsd:budgetMicrousd/1_000_000,usedUsd:Number(settled?.used_microusd||0)/1_000_000}});return;
+   }
    if(req.method==='GET'&&url.pathname==='/api/ai/status'){
     const providerConfigured=Boolean(env.OPENAI_API_KEY),billingConfigured=Boolean(billing.configured);
     const entitlement=billingConfigured&&typeof billing.getEntitlement==='function'?await billing.getEntitlement(userId):null;
@@ -202,7 +224,8 @@ function readJson(req){
     const configured=providerConfigured&&billingConfigured&&hasPro;
     const transcriptionMaxRequestUsd=Number(env.OPENAI_TRANSCRIPTION_MAX_REQUEST_USD);
     const transcriptionConfigured=providerConfigured&&billingConfigured&&Number.isFinite(transcriptionMaxRequestUsd)&&transcriptionMaxRequestUsd>0;
-    send(res,200,{provider:'openai',configured,aiAvailable:configured,transcriptionAvailable:transcriptionConfigured&&hasPro,transcriptionConfigured,transcriptionMaxRequestUsd:transcriptionConfigured?transcriptionMaxRequestUsd:null,providerConfigured,billingConfigured,
+    const visionMaxRequestUsd=Number(env.OPENAI_VISION_MAX_REQUEST_USD||0.05),visionConfigured=providerConfigured&&billingConfigured&&Number.isFinite(visionMaxRequestUsd)&&visionMaxRequestUsd>0&&visionMaxRequestUsd<=1;
+    send(res,200,{provider:'openai',configured,aiAvailable:configured,transcriptionAvailable:transcriptionConfigured&&hasPro,transcriptionConfigured,transcriptionMaxRequestUsd:transcriptionConfigured?transcriptionMaxRequestUsd:null,visionAvailable:visionConfigured&&hasPro,visionConfigured,visionMaxRequestUsd:visionConfigured?visionMaxRequestUsd:null,providerConfigured,billingConfigured,
       entitlement:hasPro?'pro':'free',subscriptionExpiresAt:hasPro?entitlement.expires_at||null:null,
       aiUsage:usageSummary,accountDeletionEnabled:Boolean(env.SUPABASE_SERVICE_ROLE_KEY),
       model:env.OPENAI_MODEL||'gpt-6.2-sol'});return;
@@ -262,4 +285,4 @@ if(require.main===module){
  const port=Number(process.env.PORT||8080);
  server.listen(port,'0.0.0.0',()=>process.stdout.write('Collector cloud API listening on '+port+'\n'));
 }
-module.exports={createCloudServer,MAX_BODY,MAX_AUDIO_BODY,monthWindow};
+module.exports={createCloudServer,MAX_BODY,MAX_AUDIO_BODY,MAX_VISION_BODY,MAX_VISION_IMAGE_BYTES,monthWindow};
