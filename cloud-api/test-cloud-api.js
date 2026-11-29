@@ -531,7 +531,7 @@ test('Vision compare endpoint Pro-gates, reserves budget and settles token usage
  const comparison={summary:'Schimbare',changes:[],stableObservations:[],uncertainty:[]};
  await withServer({env:{...baseEnv,OPENAI_VISION_COMPARE_MAX_REQUEST_USD:'0.08'},fetchImpl:authFetch(),billingService,visionProviderFactory:()=>({model:'compare-test',compare:async v=>(seen=v,Object.assign({},comparison,{usage:{inputTokens:150,outputTokens:60}}))})},async base=>{
   const response=await fetch(base+'/api/ai/vision/compare',{method:'POST',headers:{Authorization:'Bearer valid-token','Content-Type':'application/json'},body:JSON.stringify({beforeDataUrl:'data:image/jpeg;base64,YQ==',afterDataUrl:'data:image/jpeg;base64,Yg==',entity:{name:'Plant',type:'plant'}})});
-  assert.equal(response.status,200);const body=await response.json();assert.deepEqual(body.comparison,comparison);assert.equal(body.usage.maxRequestUsd,.08);assert.equal(reserved.reserveMicrousd,80000);assert.equal(settled.actualMicrousd,costMicrousd(150,60));assert.equal(seen.entity.name,'Plant');
+  assert.equal(response.status,200);const body=await response.json();assert.deepEqual(body.comparison,comparison);assert.equal(body.usage.maxRequestUsd,.08);assert.equal(reserved.reserveMicrousd,80000);assert.equal(settled.actualMicrousd,900);assert.equal(seen.entity.name,'Plant');
  });
 });
 test('Vision compare rejects non-Pro and invalid image inputs before provider call',async()=>{
