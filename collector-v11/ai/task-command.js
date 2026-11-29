@@ -50,14 +50,14 @@
   if(dueDate&&dueTime&&!zone)throw new Error('A timed task requires an IANA timezone');
   const priority=input.priority===undefined?'normal':text(input.priority,'priority',16);
   if(!PRIORITIES.has(priority))throw new Error('Task priority is not supported');
-  const sourceId=input.sourceId===null||input.sourceId===undefined||input.sourceId===''?null:text(input.sourceId,'sourceId',220);
+  const sourceId=input.sourceId===null||input.sourceId===undefined||input.sourceId===''?null:text(input.sourceId,'sourceId',220);\n  const recurrence=input.recurrence===undefined?'none':text(input.recurrence,'recurrence',16);\n  if(!['none','daily','weekly','monthly'].includes(recurrence))throw new Error('Task recurrence is not supported');
   const existing=state.entities.find(entity=>entity.id===id);
   if(existing&&(existing.type!=='task'||existing.attributes?.taskKind!=='user'||existing.attributes?.taskId!==taskId))throw new Error('Canonical task ID collision');
   const operations=[];
   if(!existing){
    operations.push({operation:'entity.create',target:id,data:{name:title,type:'task'}});
    const set=(name,value)=>operations.push({operation:'attribute.set',target:id,data:{name,value,forceHistory:true}});
-   set('taskKind','user');set('taskId',taskId);set('status','open');set('priority',priority);
+   set('taskKind','user');set('taskId',taskId);set('status','open');set('priority',priority);set('recurrence',recurrence);
    if(dueDate)set('dueDate',dueDate);
    if(dueTime)set('dueTime',dueTime);
    if(zone)set('timezone',zone);
