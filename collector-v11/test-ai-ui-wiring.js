@@ -84,6 +84,7 @@ test('ștergerea integrală locală este disponibilă în toate entry point-uril
   assert.ok(source.includes('rămân active'),html+' trebuie să explice separarea cloud și billing');
  }
  const app=fs.readFileSync('app.js','utf8');
+ const clear=app.slice(app.indexOf('async function clearAllLocalData'),app.indexOf('// Conversation context expires'));
  assert.ok(app.includes('CollectorAudioStore.clearAll()'));
  assert.ok(app.includes("if(typeof window.CollectorReminders?.clearAll!=='function')throw new Error('Ștergerea alarmelor locale nu este disponibilă; datele nu pot fi declarate șterse complet.');"));
  assert.ok(app.includes('window.CollectorReminders.clearAll({discardPendingCoreEvents:true})'));
