@@ -3,8 +3,8 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const {createWebStorageAdapter,createSQLiteStorageAdapter,createAutoStorageAdapter}=require('./storage-adapter');
 function fakeStorage(seed={}){
- const values=new Map(Object.entries(seed));let failWrite=false;
- return {get length(){return values.size},key:index=>[...values.keys()][index]??null,getItem:key=>values.has(key)?values.get(key):null,setItem(key,value){if(failWrite)throw new Error('quota exceeded');values.set(key,String(value))},removeItem:key=>values.delete(key),has:key=>values.has(key),value:key=>values.get(key),fail(value){failWrite=value}};
+ const values=new Map(Object.entries(seed));let failWrite=false,failRemove=false;
+ return {get length(){return values.size},key:index=>[...values.keys()][index]??null,getItem:key=>values.has(key)?values.get(key):null,setItem(key,value){if(failWrite)throw new Error('quota exceeded');values.set(key,String(value))},removeItem(key){if(failRemove)throw new Error('remove denied');values.delete(key)},has:key=>values.has(key),value:key=>values.get(key),fail(value){failWrite=value},failRemoval(value){failRemove=value}};
 }
 test('adapterul citește datele existente fără să le transforme',async()=>{
  const backing=fakeStorage({'collector_mvp_v2':'{"schemaVersion":7,"events":[]}'});
@@ -132,4 +132,11 @@ test('SQLite storage enumerates prefixed keys and excludes unrelated records',as
  await adapter.writeRaw('collector_audio_lifecycle_v1:record','{}');
  await adapter.writeRaw('unrelated','x');
  assert.deepEqual(await adapter.listRawKeys('collector_audio_lifecycle_v1:'),['collector_audio_lifecycle_v1:index','collector_audio_lifecycle_v1:record']);
+});
+
+test('ștergerea Web Storage verifică absența tuturor cheilor Collector și eșuează dacă o cheie persistă',async()=>{
+ const backing=fakeStorage({collector_mvp_v2:'journal',collector_work_command_draft_v1:'draft',collector_cloud_opt_out:'1'}),adapter=createWebStorageAdapter(backing);
+ backing.failRemoval(true);
+ await assert.rejects(adapter.clearCollectorData(),/nu a eliminat toate cheile|remove denied/i);
+ assert.deepEqual(await adapter.verifyCollectorDataCleared(),['collector_mvp_v2','collector_work_command_draft_v1']);
 });
