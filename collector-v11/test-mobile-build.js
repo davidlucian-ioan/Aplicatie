@@ -278,3 +278,15 @@ test('audio playback is detached before deleting the currently playing recording
 
  assert.ok(app.includes('clearAudioPlayback()'),'local data erasure must stop and release the active player');
 });
+
+test('mobile installer package pins stay aligned with toolchain verifier',async()=>{
+ const manifest=JSON.parse(await fs.readFile(path.join(__dirname,'package.json'),'utf8'));
+ const {EXPECTED}=require('./verify-mobile-toolchain');
+ const install=manifest.scripts['mobile:install-toolchain'];
+ assert.equal(typeof install,'string');
+ for(const [name,version] of Object.entries(EXPECTED)){
+  assert.ok(install.includes(name+'@'+version),name+'@'+version+' must be pinned in the install script');
+ }
+ assert.ok(install.includes('--no-package-lock'),'toolchain install policy must be explicit');
+ assert.ok(manifest.scripts['mobile:verify-toolchain'].includes('verify-mobile-toolchain.js'),'installer must expose the version verification gate');
+});
