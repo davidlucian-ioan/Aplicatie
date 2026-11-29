@@ -24,7 +24,7 @@ test('health este public, dar endpoint-urile AI cer sesiune autentificată',asyn
   const health=await fetch(base+'/health');assert.equal(health.status,200);assert.equal((await health.json()).ok,true);
   const status=await fetch(base+'/api/ai/status');assert.equal(status.status,401);
   const authenticated=await fetch(base+'/api/ai/status',{headers:{Authorization:'Bearer valid-token',Origin:'capacitor://localhost'}});
-  assert.equal(authenticated.status,200);const statusBody=await authenticated.json();assert.equal(statusBody.configured,true);assert.equal(statusBody.visionConfigured,true);assert.equal(statusBody.visionAvailable,true);assert.equal(statusBody.visionMaxRequestUsd,0.05);assert.equal(statusBody.accountDeletionEnabled,true);assert.equal(statusBody.aiUsage.usedUsd,0.125);assert.equal(statusBody.aiUsage.remainingUsd,0.85);
+  assert.equal(authenticated.status,200);const statusBody=await authenticated.json();assert.equal(statusBody.configured,true);assert.equal(statusBody.visionConfigured,true);assert.equal(statusBody.visionAvailable,true);assert.equal(statusBody.visionMaxRequestUsd,0.05);assert.equal(statusBody.visionCompareConfigured,true);assert.equal(statusBody.visionCompareAvailable,true);assert.equal(statusBody.visionCompareMaxRequestUsd,0.08);assert.equal(statusBody.accountDeletionEnabled,true);assert.equal(statusBody.aiUsage.usedUsd,0.125);assert.equal(statusBody.aiUsage.remainingUsd,0.85);
   assert.equal(authenticated.headers.get('access-control-allow-origin'),'capacitor://localhost');
  });
 });
