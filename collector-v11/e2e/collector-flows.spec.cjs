@@ -783,3 +783,22 @@ test('Work Recall caută memorie structurată și navighează la evenimentul sur
  await expect(eventFilter).toHaveValue('');
  await expect(page.locator('#eventList > [data-event-id="'+eventId+'"]')).toBeVisible();
 });
+
+test('full local erasure requires confirmation and removes Core journal plus Work draft',async({page})=>{
+ await createEntity(page,'Erase E2E entity','generic');
+ await page.locator('.nav[data-page="assistant"]').click();
+ const draft=page.locator('#commandInput');await draft.fill('Draft secret E2E that must be erased');
+ await page.waitForFunction(()=>localStorage.getItem('collector_work_command_draft_v1')!==null);
+ await page.locator('.nav[data-page="settings"]').click();
+ let confirmations=0;
+ page.on('dialog',async dialog=>{confirmations++;await dialog.accept()});
+ await page.locator('#clearLocalData').click();
+ await expect(page.locator('#localDataClearStatus')).toContainText('Datele locale au fost șterse',{timeout:15000});
+ expect(confirmations).toBe(2);
+ const state=await page.evaluate(()=>({journal:localStorage.getItem('collector_mvp_v2'),draft:localStorage.getItem('collector_work_command_draft_v1')}));
+ expect(state.journal).toBeNull();expect(state.draft).toBeNull();
+ await page.reload();
+ await expect(page.locator('#localDataClearStatus')).toBeEmpty();
+ await page.locator('.nav[data-page="entities"]').click();
+ await expect(page.locator('#entityList')).not.toContainText('Erase E2E entity');
+});
