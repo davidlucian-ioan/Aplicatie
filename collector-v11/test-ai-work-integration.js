@@ -148,3 +148,14 @@ test('entity photo capture is stored locally and represented as a photo entity c
  assert.match(app,/fotografii/);
  assert.match(css,/entity-photo-gallery/);
 });
+
+test('Photo Vision integration is Pro-gated, review-first, and commits structured observations',()=>{
+ const app=require('node:fs').readFileSync(require('node:path').join(__dirname,'app.js'),'utf8');
+ const html=require('node:fs').readFileSync(require('node:path').join(__dirname,'index.html'),'utf8');
+ const serverHtml=require('node:fs').readFileSync(require('node:path').join(__dirname,'index-server.html'),'utf8');
+ const client=require('node:fs').readFileSync(require('node:path').join(__dirname,'ai/provider-openai-browser.js'),'utf8');
+ assert.match(app,/data-photo-analyze/);assert.match(app,/analyzeEntityPhoto/);assert.match(app,/savePhotoVision/);
+ assert.match(app,/photo\\.ai_analyzed/);assert.match(app,/certainty:'uncertain'/);assert.match(app,/collectorVisionAvailable/);
+ assert.match(client,/api\\/ai\\/vision/);assert.match(client,/analyzePhoto/);assert.match(client,/8\\*1024\\*1024/);
+ assert.match(html,/provider-openai-browser\\.js\\?v=1\\.1/);assert.match(serverHtml,/provider-openai-browser\\.js\\?v=1\\.1/);
+});
