@@ -324,6 +324,18 @@ document.getElementById('taskBoard')?.addEventListener('click',async event=>{
   if(!confirm('Confirmi că '+label+' task-ul „'+task.name+'”?')){button.disabled=false;return}
   const result=await serializeMutation(()=>port.execute(command,{confirmed:true}));
   if(!['committed','duplicate'].includes(result.status))throw new Error('Core nu a confirmat tranziția: '+result.status);
+  if(nextStatus==='completed'&&['daily','weekly','monthly'].includes(task.attributes?.recurrence)&&task.attributes?.dueDate){
+   try{
+    const nextDate=api.nextRecurrenceDate(task.attributes.dueDate,task.attributes.recurrence);
+    const successor=api.createRecurringSuccessorCommand({taskId,idempotencyKey:'collector-task-recurrence:'+taskId+':'+nextDate,occurredAt},db);
+    const successorPreview=await port.preview(successor);
+    if(['preview_ok','duplicate'].includes(successorPreview.status)&&confirm('Task-ul se repetă '+({daily:'zilnic',weekly:'săptămânal',monthly:'lunar'}[task.attributes.recurrence])+'. Creezi următorul task pentru '+nextDate+'?')){
+     const successorResult=await serializeMutation(()=>port.execute(successor,{confirmed:true}));
+     if(!['committed','duplicate'].includes(successorResult.status))setAppStatus('Task finalizat. Următorul task repetitiv nu a fost creat: '+successorResult.status);
+     else setAppStatus('Task finalizat și următorul task creat pentru '+nextDate+'.');
+    }
+   }catch(recurrenceError){setAppStatus('Task finalizat. Nu am putut crea succesorul repetitiv: '+recurrenceError.message)}
+  }
   renderTasks();
  }catch(error){setAppStatus('Task-ul nu a fost actualizat: '+error.message);button.disabled=false}
 });
