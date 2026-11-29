@@ -48,5 +48,20 @@
     if(typeof body.text!=='string'||!body.text.trim())throw new Error('Transcrierea nu a returnat text.');
     return body;
   }
-  root.CollectorOpenAIProvider={status,interpret,transcribe};
+  async function analyzePhoto(blob,entity){
+    if(isNative()&&!apiBase())throw new Error('AI cloud nu este configurat pentru analiza fotografiilor.');
+    if(!(blob instanceof Blob)||!blob.size)throw new Error('Fotografia nu este disponibilă local.');
+    if(blob.size>8*1024*1024)throw new Error('Fotografia depășește limita de 8 MB pentru Vision.');
+    const auth=await authHeaders();if(!auth)throw new Error('Autentificarea cloud nu este configurată.');
+    const imageDataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('Nu pot citi fotografia locală.'));reader.readAsDataURL(blob)});
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),75_000);let response;
+    try{response=await fetch(apiUrl('/api/ai/vision'),{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json',...auth},body:JSON.stringify({imageDataUrl,entity:{name:String(entity?.name||'').slice(0,120),type:String(entity?.type||'').slice(0,80)}}),signal:controller.signal})}
+    catch(error){if(error?.name==='AbortError')throw new Error('Analiza fotografiei a depășit timpul de așteptare. Fotografia locală rămâne păstrată.');throw error}
+    finally{clearTimeout(timer)}
+    const body=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(body.error||'Analiza fotografiei a eșuat.');
+    if(!body.analysis||typeof body.analysis.summary!=='string')throw new Error('Răspuns Vision invalid.');
+    return body;
+  }
+  root.CollectorOpenAIProvider={status,interpret,transcribe,analyzePhoto};
 })(typeof window!=='undefined'?window:globalThis);
