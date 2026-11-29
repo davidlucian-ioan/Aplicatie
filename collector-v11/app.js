@@ -1234,7 +1234,9 @@ async function clearAllLocalData(){
   await audioChunkSaveQueue.catch(()=>undefined);
   await window.CollectorNativeAudioRecorder?.discardPending?.();
   if(!window.CollectorAudioStore?.clearAll)throw new Error('Ștergerea stocării audio nu este disponibilă.');
-  const audioResult=await window.CollectorAudioStore.clearAll();\n  if(typeof window.CollectorPhotoMemory?.clearAll!=='function')throw new Error('Ștergerea fotografiilor locale nu este disponibilă.');\n  const photoCount=await window.CollectorPhotoMemory.clearAll();
+  const audioResult=await window.CollectorAudioStore.clearAll();
+  if(typeof window.CollectorPhotoMemory?.clearAll!=='function')throw new Error('Ștergerea fotografiilor locale nu este disponibilă.');
+  const photoCount=await window.CollectorPhotoMemory.clearAll();
   if(typeof window.CollectorReminders?.clearAll!=='function')throw new Error('Ștergerea alarmelor locale nu este disponibilă; datele nu pot fi declarate șterse complet.');
   const reminderCount=await window.CollectorReminders.clearAll({discardPendingCoreEvents:true});
   if(typeof storageAdapter.clearCollectorData!=='function')throw new Error('StorageAdapter nu oferă ștergerea datelor Collector.');
