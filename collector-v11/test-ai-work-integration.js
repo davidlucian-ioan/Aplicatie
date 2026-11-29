@@ -157,7 +157,7 @@ test('Photo Vision integration is Pro-gated, review-first, and commits structure
  assert.match(app,/data-photo-analyze/);assert.match(app,/analyzeEntityPhoto/);assert.match(app,/savePhotoVision/);
  assert.ok(app.includes('photo.ai_analyzed'));assert.match(app,/certainty:'uncertain'/);assert.match(app,/collectorVisionAvailable/);
  assert.ok(client.includes('/api/ai/vision'));assert.match(client,/analyzePhoto/);assert.ok(client.includes('8*1024*1024'));
- assert.ok(html.includes('provider-openai-browser.js?v=1.3'));assert.ok(serverHtml.includes('provider-openai-browser.js?v=1.1'));
+ assert.ok(html.includes('provider-openai-browser.js?v=1.3'));assert.ok(serverHtml.includes('provider-openai-browser.js?v=1.3'));
 });
 
 test('Photo comparison UI requires two images, review, and explicit memory commit',()=>{
