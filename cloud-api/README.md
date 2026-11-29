@@ -109,3 +109,13 @@ Container build din rădăcina repository-ului:
 ```bash
 docker build -f cloud-api/Dockerfile -t collector-cloud-api .
 ```
+
+
+## AI Vision photo analysis
+
+- Endpoint: `POST /api/ai/vision` (authenticated, Pro entitlement and monthly budget reservation required).
+- Request JSON: `{ imageDataUrl, entity: { name, type } }`; accepts JPEG/PNG/WebP/GIF data URLs, max 8 MB binary / 12 MB JSON request.
+- Server calls OpenAI Responses API with `store:false` and strict structured output. The image is not stored by Collector Cloud.
+- Client review is required before the analysis is committed as a local Core `photo.ai_analyzed` event. The event retains the linked entity/photo IDs, summary, structured observations, keywords, uncertainty, model provenance, and analysis timestamp; original photo remains in local attachment storage.
+- `OPENAI_VISION_MODEL` optionally selects the model (falls back to `OPENAI_MODEL`). `OPENAI_VISION_MAX_REQUEST_USD` defaults to 0.05 USD and is capped at 1 USD; it reserves per-request monthly AI budget. Usage is settled from provider-reported tokens (or conservative estimates if absent).
+- Status response exposes `visionConfigured`, `visionAvailable`, and `visionMaxRequestUsd`. Vision is available only to active Pro subscribers.
