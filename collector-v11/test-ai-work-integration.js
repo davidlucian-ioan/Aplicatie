@@ -169,8 +169,12 @@ test('Photo comparison UI requires two images, review, and explicit memory commi
 });
 
 
-test('photo chronology normalizes numeric and ISO timestamps before comparing images',()=>{
+test('photo chronology normalizes numeric and ISO timestamps before comparing images',async()=>{
  const chronology=require('./ai/photo-chronology');
+ const app=await fs.readFile(path.join(__dirname,'app.js'),'utf8');
+ const html=await fs.readFile(path.join(__dirname,'index.html'),'utf8');
+ assert.ok(!app.includes('root.CollectorPhotoChronology=api'));
+ assert.ok(html.includes('ai/photo-chronology.js'));
  assert.equal(chronology.timestamp(1760000000000),1760000000000);
  assert.equal(chronology.timestamp('1760000000'),1760000000000);
  assert.equal(chronology.timestamp('2026-11-29T12:00:00.000Z'),Date.parse('2026-11-29T12:00:00.000Z'));
