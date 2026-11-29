@@ -141,7 +141,7 @@ function readJson(req,limit=MAX_BODY){
     send(res,200,{ok:true,processed:Boolean(result?.processed),duplicate:Boolean(result?.duplicate),ignored:Boolean(result?.ignored),stale:Boolean(result?.stale)});return;
    }catch(error){send(res,503,{error:'Evenimentul de billing nu a putut fi procesat.'});return}
   }
-  if(!['GET','POST','DELETE'].includes(req.method)||!['/api/ai/status','/api/ai/interpret','/api/ai/transcribe','/api/ai/vision','/api/account'].includes(url.pathname)){send(res,404,{error:'Endpoint inexistent.'});return}
+  if(!['GET','POST','DELETE'].includes(req.method)||!['/api/ai/status','/api/ai/interpret','/api/ai/transcribe','/api/ai/vision','/api/ai/vision/compare','/api/account'].includes(url.pathname)){send(res,404,{error:'Endpoint inexistent.'});return}
   try{
    const userId=await authenticate(req);
    if(!rateLimit(userId)){send(res,429,{error:'Ai atins limita temporară de cereri. Încearcă din nou peste un minut.'});return}
