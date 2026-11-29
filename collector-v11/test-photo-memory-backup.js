@@ -23,3 +23,9 @@ test('photo backup preparation rejects duplicate photo IDs and photo entity IDs'
  await assert.rejects(PhotoMemory.prepareBackup({format:'collector-photos-backup.v1',photos:[record('same','pe1'),record('same','pe2')]}),/duplicate/i);
  await assert.rejects(PhotoMemory.prepareBackup({format:'collector-photos-backup.v1',photos:[record('p1','same'),record('p2','same')]}),/duplicate/i);
 });
+
+test('photo backup rejects non-image MIME, oversized encoded data and mismatched byte metadata',async()=>{
+ await assert.rejects(PhotoMemory.prepareBackup({format:'collector-photos-backup.v1',photos:[{...record('p1','pe1'),blobData:'data:text/plain;base64,SGVsbG8='}]}),/Format foto invalid/);
+ await assert.rejects(PhotoMemory.prepareBackup({format:'collector-photos-backup.v1',photos:[{...record('p1','pe1'),blobSize:999}]}),/Dimensiunea fotografiei/);
+ await assert.rejects(PhotoMemory.prepareBackup({format:'collector-photos-backup.v1',photos:[{...record('p1','pe1'),blobData:'data:image/png;base64,@@@@'}]}),/Format foto invalid/);
+});
