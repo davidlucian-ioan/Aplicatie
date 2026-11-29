@@ -35,6 +35,14 @@ test('task edit clears optional deadline values',()=>{
  assert.ok(edited.operations.some(op=>op.operation==='attribute.set'&&op.data.name==='dueTime'&&op.data.value===null));
 });
 
+test('clearing a date-only deadline also clears inherited time and timezone',()=>{
+ const base=taskFrom(create('clear-date-only',{dueDate:'2026-11-27',dueTime:'09:00',timezone:'Europe/Bucharest'})),state={entities:[base],relations:[]};
+ const edited=editTaskCommand({taskId:'clear-date-only',dueDate:null,idempotencyKey:'clear-date-only-1',occurredAt:'2026-11-26T18:11:00Z'},state);
+ assert.ok(edited.operations.some(op=>op.operation==='attribute.set'&&op.data.name==='dueDate'&&op.data.value===null));
+ assert.ok(edited.operations.some(op=>op.operation==='attribute.set'&&op.data.name==='dueTime'&&op.data.value===null));
+ assert.ok(edited.operations.some(op=>op.operation==='attribute.set'&&op.data.name==='timezone'&&op.data.value===null));
+});
+
 test('general task is created as a canonical Core task with optional due date and no native reminder side effect',()=>{
  const command=create('turn-1:0'),task=taskFrom(command);
  assert.equal(command.intent,'task.create');assert.equal(command.requiresConfirmation,true);
