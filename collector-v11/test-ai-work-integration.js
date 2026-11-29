@@ -155,7 +155,7 @@ test('Photo Vision integration is Pro-gated, review-first, and commits structure
  const serverHtml=require('node:fs').readFileSync(require('node:path').join(__dirname,'index-server.html'),'utf8');
  const client=require('node:fs').readFileSync(require('node:path').join(__dirname,'ai/provider-openai-browser.js'),'utf8');
  assert.match(app,/data-photo-analyze/);assert.match(app,/analyzeEntityPhoto/);assert.match(app,/savePhotoVision/);
- assert.match(app,/photo\\.ai_analyzed/);assert.match(app,/certainty:'uncertain'/);assert.match(app,/collectorVisionAvailable/);
- assert.match(client,/api\\/ai\\/vision/);assert.match(client,/analyzePhoto/);assert.match(client,/8\\*1024\\*1024/);
+ assert.ok(app.includes('photo.ai_analyzed'));assert.match(app,/certainty:'uncertain'/);assert.match(app,/collectorVisionAvailable/);
+ assert.ok(client.includes('/api/ai/vision'));assert.match(client,/analyzePhoto/);assert.ok(client.includes('8*1024*1024'));
  assert.match(html,/provider-openai-browser\\.js\\?v=1\\.1/);assert.match(serverHtml,/provider-openai-browser\\.js\\?v=1\\.1/);
 });
