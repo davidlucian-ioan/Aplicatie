@@ -126,5 +126,5 @@ docker build -f cloud-api/Dockerfile -t collector-cloud-api .
 - Endpoint: `POST /api/ai/vision/compare`, authenticated and Pro-entitlement/budget-gated.
 - Request: `{beforeDataUrl, afterDataUrl, entity:{name,type}}`; each image JPEG/PNG/WebP/GIF and max 8 MB; request JSON max 12 MB.
 - The provider receives both ordered images in one Responses API request with `store:false` and strict structured output describing changes, stable observations, and uncertainty.
-- Default request reservation cap: `OPENAI_VISION_COMPARE_MAX_REQUEST_USD=0.08` (maximum allowed 1 USD). Usage is settled with actual provider token usage.
+- Default request reservation cap: `OPENAI_VISION_COMPARE_MAX_REQUEST_USD=0.08` (maximum allowed 1 USD). Usage is settled with actual provider token usage. The two-image JSON request is capped at 24 MB to accommodate Base64 overhead.
 - UI asks the user to select two photos, displays a review, and only commits on confirmation as Core `photo.ai_compared`, linking both source photo IDs and timestamps to the entity.
