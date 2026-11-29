@@ -214,7 +214,7 @@ function readJson(req,limit=MAX_BODY){
     if(!String(req.headers['content-type']||'').toLowerCase().includes('application/json')){send(res,415,{error:'Content-Type trebuie să fie application/json.'});return}
     if(!billing.configured||typeof billing.reserve!=='function'||typeof billing.settle!=='function'){send(res,503,{error:'Verificarea abonamentului și bugetului AI nu este configurată.'});return}
     const ceiling=Number(env.OPENAI_VISION_COMPARE_MAX_REQUEST_USD||0.08);if(!Number.isFinite(ceiling)||ceiling<=0||ceiling>1){send(res,503,{error:'Plafonul de cost Vision Compare nu este configurat corect.'});return}
-    const body=await readJson(req,MAX_VISION_BODY);
+    const body=await readJson(req,MAX_VISION_COMPARE_BODY);
     const urls=[body.beforeDataUrl,body.afterDataUrl],matches=urls.map(v=>typeof v==='string'?v.match(/^data:image\/(jpeg|png|webp|gif);base64,([A-Za-z0-9+/=]+)$/i):null);
     if(matches.some(x=>!x)){send(res,400,{error:'Ambele fotografii trebuie să fie imagini valide.'});return}
     const buffers=matches.map(m=>Buffer.from(m[2],'base64'));if(buffers.some((b,i)=>!b.length||b.length>MAX_VISION_IMAGE_BYTES||b.toString('base64')!==matches[i][2])){send(res,413,{error:'Fiecare fotografie trebuie să fie validă și sub 8 MB.'});return}
