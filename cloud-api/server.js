@@ -205,7 +205,7 @@ function readJson(req,limit=MAX_BODY){
     catch(error){try{await billing.settle({userId,requestId,actualMicrousd:0,inputTokens:0,outputTokens:0,model:visionProvider?.model||env.OPENAI_VISION_MODEL||'gpt-6.2-sol',failed:true})}catch{}throw error}
     const usage=result.usage||{},inputTokens=Number.isInteger(usage.inputTokens)&&usage.inputTokens>0?usage.inputTokens:inputEstimate,outputTokens=Number.isInteger(usage.outputTokens)&&usage.outputTokens>0?usage.outputTokens:outputEstimate,actualMicrousd=costMicrousd(inputTokens,outputTokens);
     const settled=await billing.settle({userId,requestId,actualMicrousd,inputTokens,outputTokens,model:visionProvider.model});
-    send(res,200,{provider:'openai',model:visionProvider.model,analysis:result,usage:{inputTokens,outputTokens,estimatedCostUsd:actualMicrousd/1_000_000,maxRequestUsd:ceiling,monthlyBudgetUsd:budgetMicrousd/1_000_000,usedUsd:Number(settled?.used_microusd||0)/1_000_000}});return;
+    const analysis={...result};delete analysis.usage;send(res,200,{provider:'openai',model:visionProvider.model,analysis,usage:{inputTokens,outputTokens,estimatedCostUsd:actualMicrousd/1_000_000,maxRequestUsd:ceiling,monthlyBudgetUsd:budgetMicrousd/1_000_000,usedUsd:Number(settled?.used_microusd||0)/1_000_000}});return;
    }
    if(req.method==='GET'&&url.pathname==='/api/ai/status'){
     const providerConfigured=Boolean(env.OPENAI_API_KEY),billingConfigured=Boolean(billing.configured);
