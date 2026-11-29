@@ -120,6 +120,33 @@
   set('updatedAt',occurredAt);
   return command('task.edit',input.idempotencyKey,a.taskId,{domain:'task',taskKind:'user',taskId:a.taskId,entityId:task.id,title,dueDate,dueTime,timezone:zone,priority,assignedTo,recurrence,occurredAt},operations);
  }
+
+ function nextRecurrenceDate(anchor,recurrence){
+  const date=isoDate(anchor,'recurrence anchor');
+  if(!['daily','weekly','monthly'].includes(recurrence))throw new Error('A recurring successor requires daily, weekly or monthly recurrence');
+  const [year,month,day]=date.split('-').map(Number);
+  if(recurrence==='daily'||recurrence==='weekly'){
+   const d=new Date(Date.UTC(year,month-1,day+(recurrence==='weekly'?7:1)));
+   return d.toISOString().slice(0,10);
+  }
+  const targetMonth=month===12?1:month+1,targetYear=month===12?year+1:year;
+  const lastDay=new Date(Date.UTC(targetYear,targetMonth,0)).getUTCDate();
+  return String(targetYear).padStart(4,'0')+'-'+String(targetMonth).padStart(2,'0')+'-'+String(Math.min(day,lastDay)).padStart(2,'0');
+ }
+ function createRecurringSuccessorCommand(input,state){
+  if(!input||typeof input!=='object'||Array.isArray(input))throw new TypeError('Recurring successor input invalid');
+  const original=findTask(state,input.taskId,{userOnly:true}),a=original.attributes||{};
+  if(a.status!=='completed')throw new Error('Recurring successor can only be generated after task completion');
+  if(!['daily','weekly','monthly'].includes(a.recurrence))throw new Error('Task is not configured for recurrence');
+  if(!a.dueDate)throw new Error('Recurring tasks require a dueDate anchor');
+  const nextDate=nextRecurrenceDate(a.dueDate,a.recurrence);
+  const nextTaskId=String(a.taskId)+'@'+nextDate;
+  const successor=createTaskCommand({taskId:nextTaskId,title:original.name,dueDate:nextDate,dueTime:a.dueTime||null,timezone:a.timezone||null,priority:a.priority||'normal',sourceId:a.sourceId||null,occurredAt:input.occurredAt||new Date().toISOString(),idempotencyKey:input.idempotencyKey},state);
+  successor.intent='task.recurrence.successor';
+  successor.payload={...successor.payload,domain:'task',recurrenceOf:a.taskId,recurrence: a.recurrence,scheduledFromDueDate:a.dueDate,nextDueDate:nextDate};
+  successor.operations.push({operation:'relation.create',target:null,data:{sourceId:successor.payload.entityId,targetId:original.id,type:'derived_from',attributes:{relationship:'recurring_task_successor',recurrence:a.recurrence,anchorDate:a.dueDate}}});
+  return successor;
+ }
  function reachesDependency(state,startId,targetId){
   const relations=Array.isArray(state.relations)?state.relations:[];
   const pending=[startId],visited=new Set();
@@ -143,7 +170,7 @@
    {domain:'task',taskKind:'user',taskId:task.attributes.taskId,entityId:task.id,dependsOnTaskId:dependency.id,dependencyName:dependency.name,occurredAt},
    [{operation:'relation.create',target:null,data:{sourceId:task.id,targetId:dependency.id,type:'depends_on',attributes:{relationship:'task_dependency'}}}]);
  }
- const api={PRIORITIES:[...PRIORITIES],STATUSES:[...STATUSES],entityIdForTask,createTaskCommand,editTaskCommand,transitionTaskCommand,addDependencyCommand};
+ const api={PRIORITIES:[...PRIORITIES],STATUSES:[...STATUSES],entityIdForTask,createTaskCommand,editTaskCommand,transitionTaskCommand,addDependencyCommand,nextRecurrenceDate,createRecurringSuccessorCommand};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
  root.CollectorTaskCommand=api;
 })(typeof window!=='undefined'?window:globalThis);
