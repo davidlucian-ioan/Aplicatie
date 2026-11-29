@@ -96,7 +96,7 @@
   if(!input||typeof input!=='object'||Array.isArray(input))throw new TypeError('Task edit input invalid');
   const task=findTask(state,input.taskId,{userOnly:true}),a=task.attributes||{};
   const occurredAt=input.occurredAt||new Date().toISOString();
-  if(typeof occurredAt!=='string'||!Number.isFinite(Date.parse(occurredAt))||!/(Z|[+-]\\d{2}:\\d{2})$/i.test(occurredAt))throw new TypeError('occurredAt must be timezone-aware ISO');
+  if(typeof occurredAt!=='string'||!Number.isFinite(Date.parse(occurredAt))||!/(Z|[+-]\d{2}:\d{2})$/i.test(occurredAt))throw new TypeError('occurredAt must be timezone-aware ISO');
   const title=input.title===undefined?task.name:text(input.title,'title',160);
   const dueDate=input.dueDate===undefined?(a.dueDate||null):(input.dueDate===null||input.dueDate===''?null:isoDate(input.dueDate));
   const dueTime=input.dueTime===undefined?(a.dueTime||null):(input.dueTime===null||input.dueTime===''?null:isoTime(input.dueTime));
