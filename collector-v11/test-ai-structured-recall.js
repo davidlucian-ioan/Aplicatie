@@ -63,6 +63,15 @@ test('Recall ranks direct exact/name matches ahead of linked context and exposes
 });
 
 
+
+test('linked attribute evidence includes graph path and relation provenance',()=>{
+ const graph={entities:[{id:'pump',name:'Pump',type:'object',attributes:{}},{id:'filter',name:'Filter',type:'object',attributes:{serialNumber:'F-42',condition:'clean'}}],relations:[{id:'link-filter',sourceId:'pump',targetId:'filter',type:'uses'}],events:[],eventAttributes:[]};
+ const result=searchStructuredMemory(graph,'pump');
+ const attribute=result.evidence.find(row=>row.kind==='attribute'&&row.entityId==='filter'&&row.name==='serialNumber');
+ assert.equal(attribute.matched,false);assert.equal(attribute.graphDepth,1);assert.deepEqual(attribute.graphPath,['link-filter']);assert.deepEqual(attribute.linkedBy,['link-filter']);
+ require('./ai/structured-recall-browser.js');assert.deepEqual(globalThis.CollectorStructuredRecall.searchStructuredMemory(graph,'pump'),result);
+});
+
 test('Recall event evidence carries multi-hop entity provenance for reconstruction',()=>{
  const graph={entities:[{id:'pump',name:'Pump',type:'object',attributes:{}},{id:'workshop',name:'Workshop',type:'location',attributes:{}},{id:'tech',name:'Technician Ana',type:'person',attributes:{}}],relations:[{id:'r1',sourceId:'pump',targetId:'workshop',type:'stored_at'},{id:'r2',sourceId:'workshop',targetId:'tech',type:'maintained_by'}],events:[{id:'repair',timestamp:'2026-11-27T12:00:00Z',payload:{entityIds:{technician:'tech'},summary:'Ana repaired the pump'},operations:[]}],eventAttributes:[]};
  const result=searchStructuredMemory(graph,'pump');
