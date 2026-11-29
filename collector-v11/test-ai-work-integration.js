@@ -121,9 +121,10 @@ test('task completion offers a recurrence successor and persists it through Core
 test('entity photo capture is stored locally and represented as a photo entity connected in the Core graph',async()=>{
  const app=await fs.readFile(path.join(__dirname,'app.js'),'utf8');
  const html=await fs.readFile(path.join(__dirname,'index.html'),'utf8');
+ const serverHtml=await fs.readFile(path.join(__dirname,'index-server.html'),'utf8');
  const store=await fs.readFile(path.join(__dirname,'photo-memory.js'),'utf8');
  const css=await fs.readFile(path.join(__dirname,'style.css'),'utf8');
- assert.match(html,/photo-memory\.js/);
+ assert.match(html,/photo-memory\.js/);\n assert.match(serverHtml,/photo-memory\.js/);\n assert.ok(serverHtml.indexOf('photo-memory.js')<serverHtml.indexOf('app.js'),'Photo memory must initialize before app.js');
  assert.match(app,/data-photo-capture-for/);
  assert.match(app,/capture="environment"/);
  assert.match(app,/CollectorPhotoMemory\.add/);
