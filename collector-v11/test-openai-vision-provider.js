@@ -30,3 +30,12 @@ test('Vision provider propagă erorile OpenAI și timeoutul',async()=>{
  const provider=new OpenAIVisionProvider({apiKey:'x',fetchImpl:async()=>({ok:false,status:429,json:async()=>({error:{message:'rate limit'}})})});
  await assert.rejects(provider.analyze({imageDataUrl:'data:image/webp;base64,YQ=='}),/rate limit/);
 });
+
+test('Vision compare provider sends two ordered images and structured change output',async()=>{
+ let captured=null;const compare={summary:'Frunza a crescut.',changes:[{category:'growth',label:'frunză',before:'mică',after:'mai mare',change:'Creștere vizibilă',confidence:.88}],stableObservations:['ghiveciul'],uncertainty:[]};
+ const provider=new OpenAIVisionProvider({apiKey:'x',model:'compare-test',fetchImpl:async(url,options)=>{captured=JSON.parse(options.body);return {ok:true,json:async()=>({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify(compare)}]}],usage:{input_tokens:444,output_tokens:77}})}}});
+ const result=await provider.compare({beforeDataUrl:'data:image/jpeg;base64,YQ==',afterDataUrl:'data:image/jpeg;base64,Yg==',entity:{name:'plant',type:'plant'}});
+ assert.equal(captured.store,false);assert.equal(captured.input[0].content.filter(x=>x.type==='input_image').length,2);
+ assert.equal(captured.input[0].content[1].image_url,'data:image/jpeg;base64,YQ==');assert.equal(captured.input[0].content[2].image_url,'data:image/jpeg;base64,Yg==');
+ assert.deepEqual(result.changes,compare.changes);assert.deepEqual(result.usage,{inputTokens:444,outputTokens:77});
+});
