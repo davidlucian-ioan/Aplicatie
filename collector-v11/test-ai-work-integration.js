@@ -164,7 +164,7 @@ test('Photo comparison UI requires two images, review, and explicit memory commi
  const app=require('node:fs').readFileSync(require('node:path').join(__dirname,'app.js'),'utf8');
  const client=require('node:fs').readFileSync(require('node:path').join(__dirname,'ai/provider-openai-browser.js'),'utf8');
  const provider=require('node:fs').readFileSync(require('node:path').join(__dirname,'ai/provider-openai-vision.js'),'utf8');
- assert.ok(app.includes('photo-compare-button'));assert.ok(app.includes('startPhotoComparison'));assert.ok(app.includes('runPhotoComparison'));assert.ok(app.includes('photo.ai_compared'));assert.ok(app.includes('savePhotoVision'));assert.ok(app.includes('window.CollectorPhotoChronology.normalize(before,after)'));assert.ok(app.includes('window.CollectorPhotoChronology.timestamp(a.createdAt)-window.CollectorPhotoChronology.timestamp(b.createdAt)'));
+ assert.ok(app.includes('photo-compare-button'));assert.ok(app.includes('startPhotoComparison'));assert.ok(app.includes('runPhotoComparison'));assert.ok(app.includes('photo.ai_compared'));assert.ok(app.includes('savePhotoVision'));assert.ok(app.includes('window.CollectorPhotoChronology.normalize(before,after)'));assert.ok(app.includes('window.CollectorPhotoChronology.timestamp(a.createdAt)-window.CollectorPhotoChronology.timestamp(b.createdAt)'));assert.ok(app.includes('window.CollectorPhotoChronology.timestamp(b.createdAt)-window.CollectorPhotoChronology.timestamp(a.createdAt)'));
  assert.ok(client.includes('/api/ai/vision/compare'));assert.ok(app.includes('Compară fotografii în timp'));assert.ok(client.includes('comparePhotos'));assert.ok(provider.includes('compare({beforeDataUrl,afterDataUrl'));
 });
 
