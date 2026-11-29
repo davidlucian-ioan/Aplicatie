@@ -3,7 +3,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const {createNativeStore}=require('./audio-store');
 
-function fixture({legacyRecords=[],failWrite=false,failIndexWrite=false}={}){
+function fixture({legacyRecords=[],failWrite=false,failIndexWrite=false,failDelete=false}={}){
  let failIndexWriteNow=failIndexWrite;
  const files=new Map(),values=new Map(),removed=[];
  const filesystem={
@@ -12,7 +12,7 @@ function fixture({legacyRecords=[],failWrite=false,failIndexWrite=false}={}){
   async readFile({path}){const value=files.get(path);if(!value)throw Error('not found');return {data:value.toString('base64')}},
   async getUri({path}){return {uri:'file:///app/'+path}},
   async stat({path}){const value=files.get(path);if(!value)throw new Error('not found');return {size:value.length}},
-  async deleteFile({path}){if(!files.has(path))throw new Error('not found');files.delete(path)},
+  async deleteFile({path}){if(failDelete)throw new Error('permission denied');if(!files.has(path))throw new Error('not found');files.delete(path)},
   async readdir({path}){return {files:[...files.keys()].filter(key=>key.startsWith(path+'/')).map(key=>({name:key.slice(path.length+1),type:'file'}))}}
  };
  const storage={
@@ -26,7 +26,7 @@ function fixture({legacyRecords=[],failWrite=false,failIndexWrite=false}={}){
   async get(id){return legacy.find(row=>row.id===id)||null},
   async remove(id){removed.push(id);legacy=legacy.filter(row=>row.id!==id);return true}
  };
- return {store:createNativeStore({filesystem,storage,legacyStore}),files,values,removed,legacy:()=>legacy,setFailIndexWrite(value){failIndexWriteNow=!!value}};
+ return {store:createNativeStore({filesystem,storage,legacyStore}),files,values,removed,legacy:()=>legacy,setFailIndexWrite(value){failIndexWriteNow=!!value},setFailDelete(value){failDelete=!!value}};
 }
 test('native audio adapter migrates IndexedDB blobs to app-private files before deleting legacy records',async()=>{
  const old={id:'audio-old',createdAt:'2026-11-24T10:00:00.000Z',durationMs:1200,mimeType:'audio/webm',size:4,blob:new Blob(['test'])};
@@ -245,4 +245,15 @@ test('native audio deletion verification fails closed while the source file stil
  x.files.set(record.filePath,Buffer.from('audio'));await x.store.saveNative(record);
  assert.equal(await x.store.verifyRemoved(record.id),false);
  assert.equal(x.files.has(record.filePath),true);
+});
+
+test('native audio full erasure verifies physical file deletion and fails if a file remains',async()=>{
+ const x=fixture();await x.store.initialize();
+ const record={id:'erase-check',createdAt:'2026-11-25T10:00:00.000Z',durationMs:10,mimeType:'audio/aac',size:4,filePath:'collector-audio/erase-check.aac',uri:'file:///app/collector-audio/erase-check.aac'};
+ x.files.set(record.filePath,Buffer.from('audio'));await x.store.saveNative(record);x.setFailDelete(true);
+ await assert.rejects(x.store.clearAll(),/permission denied/);
+ assert.equal(x.files.has(record.filePath),true,'failure must not be reported as successful erasure');
+ x.setFailDelete(false);const result=await x.store.clearAll();
+ assert.deepEqual(result,{recordings:1,files:1});assert.equal(x.files.has(record.filePath),false);
+ assert.equal(x.values.has('collector_audio_index_v1'),false);
 });
