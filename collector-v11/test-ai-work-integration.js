@@ -116,3 +116,22 @@ test('task completion offers a recurrence successor and persists it through Core
  assert.match(app,/confirm\('Task-ul se repetă/);
  assert.match(app,/port\.execute\(successor,\{confirmed:true\}\)/);
 });
+
+
+test('entity photo capture is stored locally and represented as a photo entity connected in the Core graph',async()=>{
+ const app=await fs.readFile(path.join(__dirname,'app.js'),'utf8');
+ const html=await fs.readFile(path.join(__dirname,'index.html'),'utf8');
+ const store=await fs.readFile(path.join(__dirname,'photo-memory.js'),'utf8');
+ const css=await fs.readFile(path.join(__dirname,'style.css'),'utf8');
+ assert.match(html,/photo-memory\.js/);
+ assert.match(app,/data-photo-capture-for/);
+ assert.match(app,/capture="environment"/);
+ assert.match(app,/CollectorPhotoMemory\.add/);
+ assert.match(app,/entity\.create.*type:'photo'/);
+ assert.match(app,/type:'depicts'/);
+ assert.match(app,/commit\('photo\.attached'/);
+ assert.match(app,/renderEntityPhotoGallery/);
+ assert.match(store,/indexedDB\.open/);
+ assert.match(store,/createIndex\('entityId'/);
+ assert.match(css,/entity-photo-gallery/);
+});
