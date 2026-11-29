@@ -159,3 +159,11 @@ test('Photo Vision integration is Pro-gated, review-first, and commits structure
  assert.ok(client.includes('/api/ai/vision'));assert.match(client,/analyzePhoto/);assert.ok(client.includes('8*1024*1024'));
  assert.ok(html.includes('provider-openai-browser.js?v=1.1'));assert.ok(serverHtml.includes('provider-openai-browser.js?v=1.1'));
 });
+
+test('Photo comparison UI requires two images, review, and explicit memory commit',()=>{
+ const app=require('node:fs').readFileSync(require('node:path').join(__dirname,'app.js'),'utf8');
+ const client=require('node:fs').readFileSync(require('node:path').join(__dirname,'ai/provider-openai-browser.js'),'utf8');
+ const provider=require('node:fs').readFileSync(require('node:path').join(__dirname,'ai/provider-openai-vision.js'),'utf8');
+ assert.ok(app.includes('photo-compare-button'));assert.ok(app.includes('startPhotoComparison'));assert.ok(app.includes('runPhotoComparison'));assert.ok(app.includes('photo.ai_compared'));assert.ok(app.includes('savePhotoVision'));
+ assert.ok(client.includes('/api/ai/vision/compare'));assert.ok(client.includes('comparePhotos'));assert.ok(provider.includes('compare({beforeDataUrl,afterDataUrl'));
+});
