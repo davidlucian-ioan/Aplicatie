@@ -85,7 +85,9 @@ test('ștergerea integrală locală este disponibilă în toate entry point-uril
  }
  const app=fs.readFileSync('app.js','utf8');
  assert.ok(app.includes('CollectorAudioStore.clearAll()'));
- assert.ok(app.includes('CollectorReminders?.clearAll?.({discardPendingCoreEvents:true})'));
+ assert.ok(app.includes("if(typeof window.CollectorReminders?.clearAll!=='function')throw new Error('Ștergerea alarmelor locale nu este disponibilă; datele nu pot fi declarate șterse complet.');"));
+ assert.ok(app.includes('window.CollectorReminders.clearAll({discardPendingCoreEvents:true})'));
+ assert.ok(!clear.includes('CollectorReminders?.clearAll?.'), 'reminder deletion must fail closed when unavailable');
  assert.ok(app.includes('storageAdapter.clearCollectorData()'));
  assert.ok(app.includes('CollectorNativeAudioRecorder?.discardPending?.()'));
  assert.match(app,/audioStartPending\|\|audioRecorder\|\|nativeAudioSession/);
