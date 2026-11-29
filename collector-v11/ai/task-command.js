@@ -99,7 +99,7 @@
   if(typeof occurredAt!=='string'||!Number.isFinite(Date.parse(occurredAt))||!/(Z|[+-]\d{2}:\d{2})$/i.test(occurredAt))throw new TypeError('occurredAt must be timezone-aware ISO');
   const title=input.title===undefined?task.name:text(input.title,'title',160);
   const dueDate=input.dueDate===undefined?(a.dueDate||null):(input.dueDate===null||input.dueDate===''?null:isoDate(input.dueDate));
-  const dueTime=input.dueTime===undefined?(a.dueTime||null):(input.dueTime===null||input.dueTime===''?null:isoTime(input.dueTime));
+  const dueTime=input.dueTime===undefined?(dueDate===null?null:(a.dueTime||null)):(input.dueTime===null||input.dueTime===''?null:isoTime(input.dueTime));
   if(dueTime&&!dueDate)throw new Error('dueTime requires dueDate');
   const zone=dueDate&&dueTime?(input.timezone===undefined?(a.timezone||null):timezone(input.timezone)):null;
   if(dueDate&&dueTime&&!zone)throw new Error('A timed task requires an IANA timezone');
