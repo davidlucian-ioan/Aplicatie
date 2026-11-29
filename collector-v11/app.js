@@ -1234,7 +1234,7 @@ async function clearAllLocalData(){
   await audioChunkSaveQueue.catch(()=>undefined);
   await window.CollectorNativeAudioRecorder?.discardPending?.();
   if(!window.CollectorAudioStore?.clearAll)throw new Error('Ștergerea stocării audio nu este disponibilă.');
-  const audioResult=await window.CollectorAudioStore.clearAll();
+  const audioResult=await window.CollectorAudioStore.clearAll();\n  if(typeof window.CollectorPhotoMemory?.clearAll!=='function')throw new Error('Ștergerea fotografiilor locale nu este disponibilă.');\n  const photoCount=await window.CollectorPhotoMemory.clearAll();
   if(typeof window.CollectorReminders?.clearAll!=='function')throw new Error('Ștergerea alarmelor locale nu este disponibilă; datele nu pot fi declarate șterse complet.');
   const reminderCount=await window.CollectorReminders.clearAll({discardPendingCoreEvents:true});
   if(typeof storageAdapter.clearCollectorData!=='function')throw new Error('StorageAdapter nu oferă ștergerea datelor Collector.');
@@ -1246,7 +1246,7 @@ async function clearAllLocalData(){
   const importInput=document.getElementById('importFile');if(importInput)importInput.value='';
   const cancelled=pendingCoreCommand;ensureAICorePort().discardPreview?.(cancelled);pendingCoreCommand=null;pendingAIEnhancements=null;db=E.emptyState();currentEntityId=null;integrityBlocked=false;integrityBlockReason=null;integrityRawBackup=null;integrityCanRebuild=false;
   render();await window.CollectorReminders?.render?.();await renderAudioRecordings();
-  const message='Datele locale au fost șterse: '+(audioResult?.recordings||0)+' înregistrări indexate și '+(Number(reminderCount)||0)+' alarme. Contul cloud, autentificarea și abonamentul nu au fost modificate.';
+  const message='Datele locale au fost șterse: '+(audioResult?.recordings||0)+' înregistrări audio, '+(Number(photoCount)||0)+' fotografii și '+(Number(reminderCount)||0)+' alarme. Contul cloud, autentificarea și abonamentul nu au fost modificate.';
   if(status)status.textContent=message;setAppStatus(message);return true;
  }catch(error){
   const message='Ștergerea locală nu s-a putut finaliza complet: '+String(error?.message||error)+'. Operația poate fi reluată pentru a curăța datele rămase.';
