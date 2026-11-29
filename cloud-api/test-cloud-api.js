@@ -525,3 +525,19 @@ test('Vision releases reservation after provider failure',async()=>{
   assert.equal(response.status,502);assert.equal(settled.failed,true);assert.equal(settled.actualMicrousd,0);
  });
 });
+
+test('Vision compare endpoint Pro-gates, reserves budget and settles token usage',async()=>{
+ let reserved=null,settled=null,seen=null;const billingService={configured:true,reserve:async v=>(reserved=v,{allowed:true}),settle:async v=>(settled=v,{used_microusd:v.actualMicrousd})};
+ const comparison={summary:'Schimbare',changes:[],stableObservations:[],uncertainty:[]};
+ await withServer({env:{...baseEnv,OPENAI_VISION_COMPARE_MAX_REQUEST_USD:'0.08'},fetchImpl:authFetch(),billingService,visionProviderFactory:()=>({model:'compare-test',compare:async v=>(seen=v,Object.assign({},comparison,{usage:{inputTokens:150,outputTokens:60}}))})},async base=>{
+  const response=await fetch(base+'/api/ai/vision/compare',{method:'POST',headers:{Authorization:'Bearer valid-token','Content-Type':'application/json'},body:JSON.stringify({beforeDataUrl:'data:image/jpeg;base64,YQ==',afterDataUrl:'data:image/jpeg;base64,Yg==',entity:{name:'Plant',type:'plant'}})});
+  assert.equal(response.status,200);const body=await response.json();assert.deepEqual(body.comparison,comparison);assert.equal(body.usage.maxRequestUsd,.08);assert.equal(reserved.reserveMicrousd,80000);assert.equal(settled.actualMicrousd,costMicrousd(150,60));assert.equal(seen.entity.name,'Plant');
+ });
+});
+test('Vision compare rejects non-Pro and invalid image inputs before provider call',async()=>{
+ let calls=0;const billingService={configured:true,reserve:async()=>({allowed:false,reason:'subscription_required'}),settle:async()=>({})};
+ await withServer({env:baseEnv,fetchImpl:authFetch(),billingService,visionProviderFactory:()=>{calls++;return {compare:async()=>({})}}},async base=>{
+  const response=await fetch(base+'/api/ai/vision/compare',{method:'POST',headers:{Authorization:'Bearer valid-token','Content-Type':'application/json'},body:JSON.stringify({beforeDataUrl:'data:image/jpeg;base64,YQ==',afterDataUrl:'data:image/jpeg;base64,Yg=='})});
+  assert.equal(response.status,403);assert.equal(calls,0);
+ });
+});
