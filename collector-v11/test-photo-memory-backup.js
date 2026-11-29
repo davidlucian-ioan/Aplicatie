@@ -29,3 +29,7 @@ test('photo backup rejects non-image MIME, oversized encoded data and mismatched
  await assert.rejects(PhotoMemory.prepareBackup({format:'collector-photos-backup.v1',photos:[{...record('p1','pe1'),blobSize:999}]}),/Dimensiunea fotografiei/);
  await assert.rejects(PhotoMemory.prepareBackup({format:'collector-photos-backup.v1',photos:[{...record('p1','pe1'),blobData:'data:image/png;base64,@@@@'}]}),/Format foto invalid/);
 });
+
+test('photo backup rejects zero-byte images',async()=>{
+ await assert.rejects(PhotoMemory.prepareBackup({format:'collector-photos-backup.v1',photos:[{...record('p1','pe1'),blobData:'data:image/png;base64,'}]}),/Fotografie goală/);
+});
