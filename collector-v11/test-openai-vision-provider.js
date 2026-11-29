@@ -10,7 +10,7 @@ test('Vision provider trimite imaginele la Responses API fără stocare și pars
  assert.equal(request.url,'https://api.openai.com/v1/responses');assert.equal(request.options.headers.Authorization,'Bearer test-key');
  const payload=JSON.parse(request.options.body);assert.equal(payload.model,'vision-test');assert.equal(payload.store,false);
  assert.equal(payload.input[0].content[1].type,'input_image');assert.equal(payload.input[0].content[1].detail,'high');
- assert.match(payload.input[0].content[0].text,/Monstera/);assert.equal(payload.text.format.schema,VISION_SCHEMA);
+ assert.match(payload.input[0].content[0].text,/Monstera/);assert.deepEqual(payload.text.format.schema,VISION_SCHEMA);
  assert.equal(result.summary,'Plantă cu frunze verzi.');assert.equal(result.observations[0].confidence,.91);
  assert.deepEqual(result.keywords,['plantă']);assert.deepEqual(result.usage,{inputTokens:321,outputTokens:54});
 });
