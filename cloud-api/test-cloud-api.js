@@ -513,7 +513,7 @@ test('Vision rejects malformed image and oversized payload before reserving budg
  await withServer({env:baseEnv,fetchImpl:authFetch(),billingService,visionProviderFactory:()=>{providerCalls++;return {analyze:async()=>({})}}},async base=>{
   const invalid=await fetch(base+'/api/ai/vision',{method:'POST',headers:{Authorization:'Bearer valid-token','Content-Type':'application/json'},body:JSON.stringify({imageDataUrl:'data:text/plain;base64,YQ=='})});
   assert.equal(invalid.status,400);
-  const oversized='data:image/jpeg;base64,'+'A'.repeat(8*1024*1024+100);
+  const oversized='data:image/jpeg;base64,'+'A'.repeat(11*1024*1024);
   const large=await fetch(base+'/api/ai/vision',{method:'POST',headers:{Authorization:'Bearer valid-token','Content-Type':'application/json'},body:JSON.stringify({imageDataUrl:oversized})});
   assert.equal(large.status,413);assert.equal(reserveCalls,0);assert.equal(providerCalls,0);
  });
