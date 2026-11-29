@@ -158,8 +158,8 @@ async function analyzeEntityPhoto(photoId,entityId,button){
 function discardPhotoVision(){pendingPhotoVision=null;closeModal()}
 async function savePhotoVision(){
  const pending=pendingPhotoVision;if(!pending)return;
- const analysis=pending.analysis,description='Analiză fotografie: '+analysis.summary;
- const payload={entityId:pending.entityId,photoId:pending.photoId,photoCaption:pending.caption,photoCreatedAt:pending.createdAt,summary:analysis.summary,observations:analysis.observations||[],keywords:analysis.keywords||[],uncertainty:analysis.uncertainty||[],model:pending.model||null,source:'ai-vision',certainty:'uncertain',analyzedAt:E.now()};
+ const analysis=pending.analysis,observationLines=(analysis.observations||[]).map(o=>(o.label||o.category)+': '+(o.value||'')+(o.detail?' — '+o.detail:'')),description='Analiză fotografie: '+analysis.summary+(observationLines.length?'\nObservații: '+observationLines.join('; '):'');
+ const payload={entityId:pending.entityId,photoId:pending.photoId,photoCaption:pending.caption,photoCreatedAt:pending.createdAt,summary:analysis.summary,description,observations:analysis.observations||[],keywords:analysis.keywords||[],uncertainty:analysis.uncertainty||[],model:pending.model||null,source:'ai-vision',certainty:'uncertain',analyzedAt:E.now()};
  const saved=await commit('photo.ai_analyzed',[{operation:'event.note',data:{entityId:pending.entityId,description}}],payload,{source:'ai-vision',certainty:'uncertain'});
  if(saved){pendingPhotoVision=null;closeModal();setAppStatus('Observațiile AI Vision au fost salvate în memoria structurată pentru '+pending.entityName+'.')}
 }
