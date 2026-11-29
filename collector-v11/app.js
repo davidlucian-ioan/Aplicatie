@@ -149,7 +149,7 @@ async function startPhotoComparison(entityId){
 }
 async function runPhotoComparison(entityId){
  const beforeId=document.getElementById('visionCompareBefore')?.value,afterId=document.getElementById('visionCompareAfter')?.value;if(!beforeId||!afterId||beforeId===afterId){alert('Selectează două fotografii diferite.');return}
- try{const photos=await window.CollectorPhotoMemory.list(entityId),before=photos.find(p=>p.id===beforeId),after=photos.find(p=>p.id===afterId),entity=db.entities.find(e=>e.id===entityId);if(!before||!after||!entity)throw Error('Fotografiile sau entitatea nu mai sunt disponibile.');
+ try{const photos=await window.CollectorPhotoMemory.list(entityId),entity=db.entities.find(e=>e.id===entityId);let before=photos.find(p=>p.id===beforeId),after=photos.find(p=>p.id===afterId);if(!before||!after||!entity)throw Error('Fotografiile sau entitatea nu mai sunt disponibile.');
  const modal=document.querySelector('#modalContent');if(modal)modal.innerHTML='<p>Compar fotografiile…</p>';
  if(String(before.createdAt)>String(after.createdAt)){const swap=before;before=after;after=swap;}const result=await window.CollectorOpenAIProvider.comparePhotos(before.blob,after.blob,{name:entity.name,type:entity.type}),comparison=result.comparison;
  pendingPhotoVision={kind:'comparison',entityId,entityName:entity.name,beforeId,afterId,beforeCaption:before.caption,beforeCreatedAt:before.createdAt,afterCaption:after.caption,afterCreatedAt:after.createdAt,comparison,model:result.model,usage:result.usage};
