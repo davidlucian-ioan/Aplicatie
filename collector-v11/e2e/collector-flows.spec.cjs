@@ -804,7 +804,7 @@ test('full local erasure requires confirmation and removes Core journal plus Wor
 });
 
 test('entity photo gallery releases object URLs when leaving the entity detail',async({page})=>{
- await page.addInitScript(()=>{
+ await page.evaluate(()=>{
   window.__collectorRevokedPhotoUrls=[];
   const original=URL.revokeObjectURL.bind(URL);
   URL.revokeObjectURL=url=>{window.__collectorRevokedPhotoUrls.push(url);return original(url)};
@@ -818,10 +818,7 @@ test('entity photo gallery releases object URLs when leaving the entity detail',
  await expect(gallery.locator('figure.entity-photo-card')).toHaveCount(1);
  const photoUrl=await gallery.locator('img').getAttribute('src');
  expect(photoUrl).toMatch(/^blob:/);
- await gallery.locator('button').first().waitFor();
- await page.locator('#entityDetailTitle').locator('..').getByRole('button',{name:'← Înapoi'}).click().catch(async()=>{
-  await page.locator('#entityList').getByRole('button',{name:'← Înapoi'}).click();
- });
+ await page.locator('#entityList').getByRole('button',{name:'← Înapoi'}).click();
  await expect(page.locator('#entityList')).toContainText('Photo gallery URL lifecycle');
  const revoked=await page.evaluate(()=>window.__collectorRevokedPhotoUrls);
  expect(revoked).toContain(photoUrl);
