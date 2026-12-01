@@ -343,7 +343,7 @@ document.getElementById('taskBoard')?.addEventListener('click',async event=>{
   const save=ev.currentTarget,title=document.getElementById('taskEditTitle').value.trim(),dueDate=document.getElementById('taskEditDate').value||null,dueTime=document.getElementById('taskEditTime').value||null,timezone=document.getElementById('taskEditTimezone').value.trim()||null,priority=document.getElementById('taskEditPriority').value,assignedTo=document.getElementById('taskEditAssignee').value.trim()||null,recurrence=document.getElementById('taskEditRecurrence').value;
   if(!title){setAppStatus('Titlul task-ului este obligatoriu.');return}save.disabled=true;
   try{const api=window.CollectorTaskCommand;if(!api?.editTaskCommand)throw Error('Editorul Task nu este încărcat.');
-   const occurredAt=E.now(),command=api.editTaskCommand({taskId,title,dueDate,dueTime,timezone,priority,assignedTo,recurrence,idempotencyKey:'collector-task-edit:'+taskId+':'+occurredAt,occurredAt},db);
+   const occurredAt=E.now(),command=api.editTaskCommand({taskId,title,dueDate,dueTime,timezone,priority,assignedTo,recurrence,idempotencyKey:'collector-task-edit:'+taskId+':'+commandIntentKey(),occurredAt},db);
    const port=ensureAICorePort(),preview=await port.preview(command);if(!['preview_ok','duplicate'].includes(preview.status))throw Error('Core a respins editarea: '+preview.status);
    if(!confirm('Salvezi modificările pentru „'+task.name+'”?')){save.disabled=false;return}
    const result=await serializeMutation(()=>port.execute(command,{confirmed:true}));if(!['committed','duplicate'].includes(result.status))throw Error('Core nu a confirmat editarea: '+result.status);

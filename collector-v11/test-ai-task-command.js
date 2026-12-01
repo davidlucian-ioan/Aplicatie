@@ -19,6 +19,12 @@ test('task edit validates title, deadline and priority and journals changes',()=
  assert.throws(()=>editTaskCommand({taskId:'edit-task',dueDate:'2026-11-28',dueTime:'11:00',timezone:null,idempotencyKey:'bad-zone'},state),/requires an IANA timezone/);
  assert.throws(()=>editTaskCommand({taskId:'edit-task',priority:'critical',idempotencyKey:'bad-priority'},state),/priority is not supported/);assert.throws(()=>editTaskCommand({taskId:'edit-task',recurrence:'yearly',idempotencyKey:'bad-recurrence'},state),/recurrence is not supported/);assert.throws(()=>editTaskCommand({taskId:'edit-task',assignedTo:'x'.repeat(121),idempotencyKey:'bad-assignee'},state),/assignedTo invalid/);
 });
+
+test('task edit rejects no-op saves instead of adding meaningless history events',()=>{
+ const base=taskFrom(create('no-op-edit',{dueDate:'2026-11-27',priority:'high',recurrence:'weekly',assignedTo:'Ana'})),state={entities:[base],relations:[]};
+ assert.throws(()=>editTaskCommand({taskId:'no-op-edit',title:base.name,dueDate:'2026-11-27',dueTime:null,timezone:null,priority:'high',assignedTo:'Ana',recurrence:'weekly',idempotencyKey:'no-op',occurredAt:'2026-11-26T18:12:00Z'},state),/Nu există modificări de salvat/);
+});
+
 test('task edit accepts timezone offsets and rejects timezone-less timestamps',()=>{
  const base=taskFrom(create('edit-timezone')),state={entities:[base],relations:[]};
  for(const occurredAt of ['2026-11-26T18:10:00+02:00','2026-11-26T18:10:00-05:00']){
@@ -120,6 +126,20 @@ test('general tasks cannot depend on reminder-only task records',()=>{
 test('task board supports terminal status filters and Core-backed history action',()=>{const fs=require('node:fs'),path=require('node:path');const app=fs.readFileSync(path.join(__dirname,'app.js'),'utf8'),html=fs.readFileSync(path.join(__dirname,'index.html'),'utf8');assert.match(app,/if\(statusFilter\)\{if\(status!==statusFilter\)return false\}else if\(\['completed','cancelled'\]\.includes\(status\)\)return false/);assert.match(app,/data-task-history/);assert.match(app,/const events=entityEvents\(task\.id\)/);assert.match(html,/value="completed">Finalizate/);assert.match(html,/value="cancelled">Anulate/)});
 
 test('terminal tasks show their real status and offer reopen rather than terminal actions',()=>{const fs=require('node:fs'),path=require('node:path'),app=fs.readFileSync(path.join(__dirname,'app.js'),'utf8');assert.match(app,/completed:'Finalizat',cancelled:'Anulat'/);assert.match(app,/\['completed','cancelled'\]\.includes\(a\.status\)\?'<button[^>]*data-task-action="open"[^>]*>Redeschide/);assert.match(app,/\['completed','cancelled'\]\.includes\(a\.status\)\?'':'<button[^>]*data-task-action="completed"/)});
+
+
+test('task edits commit through Core Port and replay the renamed task and edited metadata',async()=>{
+ let state=Engine.emptyState(),counter=0;
+ const port=new CorePort({core:Engine,store:{getState:()=>state,async persistState(next){state=next;return true},async readPersistedState(){return state}},idFactory:()=> 'edit-event-'+(++counter),clock:()=> '2026-11-26T18:20:00Z'});
+ const created=createTaskCommand(input('edit-replay',{dueDate:'2026-11-27',dueTime:'09:00',timezone:'Europe/Bucharest',priority:'high'}),state);
+ assert.equal((await port.preview(created)).status,'preview_ok');
+ assert.equal((await port.execute(created,{confirmed:true})).status,'committed');
+ const edit=editTaskCommand({taskId:'edit-replay',title:'Titlu corectat',dueDate:'2026-11-28',dueTime:'10:30',timezone:'Europe/Bucharest',priority:'urgent',assignedTo:'Ana',recurrence:'monthly',idempotencyKey:'edit-replay-1',occurredAt:'2026-11-26T18:21:00Z'},state);
+ assert.equal((await port.preview(edit)).status,'preview_ok');
+ assert.equal((await port.execute(edit,{confirmed:true})).status,'committed');
+ const replay=Engine.replay(state.events,[]),task=replay.entities.find(entity=>entity.id===entityIdForTask('edit-replay'));
+ assert.equal(task.name,'Titlu corectat');assert.equal(task.attributes.dueDate,'2026-11-28');assert.equal(task.attributes.dueTime,'10:30');assert.equal(task.attributes.timezone,'Europe/Bucharest');assert.equal(task.attributes.priority,'urgent');assert.equal(task.attributes.assignedTo,'Ana');assert.equal(task.attributes.recurrence,'monthly');assert.equal(task.attributes.updatedAt,'2026-11-26T18:21:00Z');assert.equal(replay.meta.replayWarnings.length,0);
+});
 
 test('task terminal timestamps remain mutually exclusive and are cleared on reopen',()=>{const task=taskFrom(create('terminal-time')),state={entities:[task],relations:[]};const complete=transitionTaskCommand({taskId:'terminal-time',status:'completed',idempotencyKey:'complete',occurredAt:'2026-11-26T18:10:00Z'},state);assert.ok(complete.operations.some(op=>op.data?.name==='completedAt'&&op.data.value==='2026-11-26T18:10:00Z'));assert.ok(complete.operations.some(op=>op.data?.name==='cancelledAt'&&op.data.value===null));task.attributes.status='completed';task.attributes.completedAt='2026-11-26T18:10:00Z';const reopen=transitionTaskCommand({taskId:'terminal-time',status:'open',idempotencyKey:'reopen',occurredAt:'2026-11-26T18:11:00Z'},state);assert.ok(reopen.operations.some(op=>op.data?.name==='completedAt'&&op.data.value===null));assert.ok(reopen.operations.some(op=>op.data?.name==='cancelledAt'&&op.data.value===null));assert.ok(reopen.operations.some(op=>op.data?.name==='reopenedAt'&&op.data.value==='2026-11-26T18:11:00Z'));});
 

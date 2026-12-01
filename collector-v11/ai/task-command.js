@@ -119,6 +119,7 @@
   if(priority!==a.priority)set('priority',priority);
   if(assignedTo!==a.assignedTo)set('assignedTo',assignedTo);
   if(recurrence!==a.recurrence)set('recurrence',recurrence);
+  if(!operations.length)throw new Error('Nu există modificări de salvat.');
   set('updatedAt',occurredAt);
   return command('task.edit',input.idempotencyKey,a.taskId,{domain:'task',taskKind:'user',taskId:a.taskId,entityId:task.id,title,dueDate,dueTime,timezone:zone,priority,assignedTo,recurrence,occurredAt},operations);
  }

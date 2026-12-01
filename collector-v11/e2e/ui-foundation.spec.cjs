@@ -257,3 +257,61 @@ test('full local-data erasure clears journal, Work draft, reminder metadata and 
   expect(result.unrelated).toBe('keep');
   await expect(page.locator('#entityCount')).toHaveText('0');
 });
+
+
+test('Think task editor previews, respects cancellation and persists edits through Core replay', async ({ page }) => {
+  await page.goto('/index-server.html');
+  await expect(page.locator('#entityCount')).toHaveText('0');
+  const taskId = await page.evaluate(async () => {
+    const Engine = window.CollectorEngine, Task = window.CollectorTaskCommand, Port = window.CollectorBrowserCorePort;
+    let state = Engine.emptyState();
+    const store = {
+      getState: () => state,
+      persistState: async next => { const raw=JSON.stringify(next),ok=await window.CollectorStorage.writeRaw('collector_mvp_v2',raw);if(ok===true)state=next;return ok; },
+      readPersistedState: async () => Engine.validateImport(JSON.parse(await window.CollectorStorage.readRaw('collector_mvp_v2'))),
+      publishState: async next => { state=next; }
+    };
+    const port=new Port({core:Engine,store});
+    const command=Task.createTaskCommand({taskId:'e2e-task-edit',idempotencyKey:'e2e-create-task-edit',title:'Task inițial',dueDate:'2030-01-02',dueTime:'09:00',timezone:'Europe/Bucharest',priority:'normal',occurredAt:'2026-12-01T10:00:00Z'},state);
+    if((await port.preview(command)).status!=='preview_ok')throw Error('Task seed preview failed');
+    if((await port.execute(command,{confirmed:true})).status!=='committed')throw Error('Task seed commit failed');
+    return 'e2e-task-edit';
+  });
+  await page.reload();
+  await page.getByRole('button',{name:'Think'}).click();
+  const row=page.locator('[data-task-id="'+taskId+'"]').first();
+  await expect(row).toContainText('Task inițial');
+  await row.locator('[data-task-edit]').click();
+  await expect(page.locator('#taskEditTitle')).toHaveValue('Task inițial');
+  await page.locator('#taskEditTitle').fill('Task actualizat');
+  await page.locator('#taskEditDate').fill('2030-01-03');
+  await page.locator('#taskEditTime').fill('10:30');
+  await page.locator('#taskEditTimezone').fill('Europe/Bucharest');
+  await page.locator('#taskEditAssignee').fill('Ana');
+  await page.locator('#taskEditRecurrence').selectOption('weekly');
+  await page.locator('#taskEditPriority').selectOption('urgent');
+  page.once('dialog',dialog=>dialog.dismiss());
+  await page.locator('#saveTaskEdit').click();
+  await expect(page.locator('#taskEditTitle')).toBeVisible();
+  page.once('dialog',dialog=>dialog.accept());
+  await page.locator('#saveTaskEdit').click();
+  await expect(page.locator('#taskEditTitle')).toBeHidden();
+  await expect(row).toContainText('Task actualizat');
+  await expect(row).toContainText('2030-01-03 · 10:30 Europe/Bucharest');
+  await expect(row).toContainText('Prioritate Urgentă');
+  await expect(row).toContainText('Responsabil Ana');
+  await expect(row).toContainText('Repetare săptămânal');
+  const persisted=await page.evaluate(async taskId=>{
+    const Engine=window.CollectorEngine,state=Engine.validateImport(JSON.parse(await window.CollectorStorage.readRaw('collector_mvp_v2'))),replay=Engine.replay(state.events,[]),task=replay.entities.find(entity=>entity.attributes?.taskId===taskId);
+    return {task,warnings:replay.meta.replayWarnings,events:state.events};
+  },taskId);
+  expect(persisted.task.name).toBe('Task actualizat');
+  expect(persisted.task.attributes.dueDate).toBe('2030-01-03');
+  expect(persisted.task.attributes.dueTime).toBe('10:30');
+  expect(persisted.task.attributes.timezone).toBe('Europe/Bucharest');
+  expect(persisted.task.attributes.priority).toBe('urgent');
+  expect(persisted.task.attributes.assignedTo).toBe('Ana');
+  expect(persisted.task.attributes.recurrence).toBe('weekly');
+  expect(persisted.warnings).toEqual([]);
+  expect(persisted.events.some(event=>event.operations.some(operation=>operation.operation==='entity.rename'&&operation.data.name==='Task actualizat'))).toBe(true);
+});

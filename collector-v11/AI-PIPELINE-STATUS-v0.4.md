@@ -135,3 +135,13 @@ Cloud API PASS; Node/Core/property/Replay PASS; Chromium and Firefox E2E PASS; i
 - Recall includes user and reminder tasks in a typed `tasks` collection and `kind=task` evidence. General task evidence contains bounded status, date/time/timezone, priority and dependency blocker metadata; user/reminder task entities are not duplicated in the generic entity list.
 - Server context sanitizer allowlists the known task fields, bounds dependency arrays and strips raw transcripts, audio payloads and arbitrary fields. The OpenAI Recall prompt distinguishes user tasks from reminder-backed tasks.
 - Tests include CorePort create/transition/dependency/replay, ID and date validation, cycle/duplicate/self-dependency rejection, task/reminder separation, Recall Node/browser parity, task evidence sanitizer and UI wiring.
+
+
+## Batch 1 decembrie 2026 — task edit idempotency și replay acceptance
+
+- Task edit nu mai emite eveniment Core dacă utilizatorul salvează fără modificări; mesajul este explicit și istoricul nu este umplut cu update-uri artificiale.
+- UI generează o cheie de idempotency unică pentru fiecare intent de editare, în loc să depindă exclusiv de timestamp (care poate avea aceeași rezoluție pentru editări rapide).
+- Test Node: task edit confirmat prin Core Port și reconstruire Replay verifică rename, deadline, time, timezone, priority, assignee, recurrence și updatedAt; replay trebuie să aibă zero warnings.
+- E2E Chromium: seed local verificat, deschidere Think → edit modal → dialog de confirmare respins (datele rămân neschimbate) → confirmare acceptată → readback și Replay confirmă toate câmpurile.
+- Validarea este automatizată; nu înlocuiește testarea fizică Android/iOS sau verificarea manuală a notificărilor.
+- CI pentru acest batch este pending până la finalizarea run-urilor declanșate pe noul HEAD.
