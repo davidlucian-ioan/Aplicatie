@@ -811,20 +811,11 @@ test('entity photo gallery releases object URLs when leaving the entity detail',
   URL.revokeObjectURL=url=>{window.__collectorRevokedPhotoUrls.push(url);return original(url)};
  });
  const entityId=await createEntity(page,'Photo gallery URL lifecycle','plant');
- await page.evaluate(async entityId=>{
+ const persisted=await page.evaluate(async entityId=>{
   const suffix=String(entityId).replace(/[^a-z0-9-]/gi,'');
   const photoId='photo:e2e-lifecycle:'+suffix;
   const png=Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/pWQAAAAASUVORK5CYII='),c=>c.charCodeAt(0));
   await window.CollectorPhotoMemory.add({id:photoId,entityId,photoEntityId:'photo-entity:e2e-lifecycle:'+suffix,blob:new Blob([png],{type:'image/png'}),mimeType:'image/png',caption:'lifecycle-test.png',createdAt:'2026-12-01T10:00:00.000Z',source:'e2e'});
-  const photo=await window.CollectorPhotoMemory.get(photoId),listed=await window.CollectorPhotoMemory.list(entityId);
-  const rawDb=await new Promise((resolve,reject)=>{const request=indexedDB.open('collector-photo-memory');request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error)});
-  const raw=await new Promise((resolve,reject)=>{const request=rawDb.transaction('photos','readonly').objectStore('photos').get(photoId);request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error)});
-  rawDb.close();
-  return {blobRestored:photo.blob instanceof Blob,blobType:photo.blob.type,bytes:Array.from(new Uint8Array(await photo.blob.arrayBuffer())),listedCount:listed.length,rawArrayBuffer:raw.blobBytes instanceof ArrayBuffer,rawBlob:raw.blob};
- },entityId);
- const persisted=await page.evaluate(async entityId=>{
-  const suffix=String(entityId).replace(/[^a-z0-9-]/gi,'');
-  const photoId='photo:e2e-lifecycle:'+suffix;
   const photo=await window.CollectorPhotoMemory.get(photoId),listed=await window.CollectorPhotoMemory.list(entityId);
   const rawDb=await new Promise((resolve,reject)=>{const request=indexedDB.open('collector-photo-memory');request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error)});
   const raw=await new Promise((resolve,reject)=>{const request=rawDb.transaction('photos','readonly').objectStore('photos').get(photoId);request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error)});
