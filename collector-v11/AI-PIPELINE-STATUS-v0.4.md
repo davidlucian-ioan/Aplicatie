@@ -165,3 +165,8 @@ Cloud API PASS; Node/Core/property/Replay PASS; Chromium and Firefox E2E PASS; i
 - Testul de clearing începe acum de la un deadline cu oră și fus orar, astfel încât demonstrează eliminarea reală a valorilor existente.
 - No-op regression folosește un task canonic cu optionals null explicite și verifică faptul că nu este generată o comandă Core.
 - Chromium E2E verifică acum că salvarea fără modificări este respinsă înainte de confirmare și nu închide editorul.
+
+
+### E2E no-op follow-up
+
+- Browser acceptance seed now uses a task with no deadline, so all editor defaults are deliberately unchanged on first save. The test asserts the form values, intercepts any unexpected confirmation dialog, and expects a no-op warning without closing the editor. It then proceeds to a confirmed real edit.

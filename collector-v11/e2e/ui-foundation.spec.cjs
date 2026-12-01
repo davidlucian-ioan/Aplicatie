@@ -272,7 +272,7 @@ test('Think task editor previews, respects cancellation and persists edits throu
       publishState: async next => { state=next; }
     };
     const port=new Port({core:Engine,store});
-    const command=Task.createTaskCommand({taskId:'e2e-task-edit',idempotencyKey:'e2e-create-task-edit',title:'Task inițial',dueDate:'2030-01-02',dueTime:'09:00',timezone:'Europe/Bucharest',priority:'normal',occurredAt:'2026-12-01T10:00:00Z'},state);
+    const command=Task.createTaskCommand({taskId:'e2e-task-edit',idempotencyKey:'e2e-create-task-edit',title:'Task inițial',priority:'normal',occurredAt:'2026-12-01T10:00:00Z'},state);
     if((await port.preview(command)).status!=='preview_ok')throw Error('Task seed preview failed');
     if((await port.execute(command,{confirmed:true})).status!=='committed')throw Error('Task seed commit failed');
     return 'e2e-task-edit';
@@ -283,7 +283,17 @@ test('Think task editor previews, respects cancellation and persists edits throu
   await expect(row).toContainText('Task inițial');
   await row.locator('[data-task-edit]').click();
   await expect(page.locator('#taskEditTitle')).toHaveValue('Task inițial');
+  await expect(page.locator('#taskEditDate')).toHaveValue('');
+  await expect(page.locator('#taskEditTime')).toHaveValue('');
+  await expect(page.locator('#taskEditPriority')).toHaveValue('normal');
+  await expect(page.locator('#taskEditAssignee')).toHaveValue('');
+  await expect(page.locator('#taskEditRecurrence')).toHaveValue('none');
+  let unexpectedNoOpConfirm=false;
+  const noOpDialog=dialog=>{unexpectedNoOpConfirm=true;void dialog.dismiss()};
+  page.on('dialog',noOpDialog);
   await page.locator('#saveTaskEdit').click();
+  page.off('dialog',noOpDialog);
+  expect(unexpectedNoOpConfirm).toBe(false);
   await expect(page.locator('#appStatus')).toContainText('Nu există modificări de salvat');
   await expect(page.locator('#taskEditTitle')).toBeVisible();
   await page.locator('#taskEditTitle').fill('Task actualizat');
