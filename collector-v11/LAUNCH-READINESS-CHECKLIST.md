@@ -149,3 +149,14 @@ Still unchecked:
 - [ ] Real OpenAI provider Recall E2E, TTS, subscriptions/store sandbox, production Supabase isolation, encryption/privacy review, signed release builds.
 
 Do not merge PR #55, deploy, enable live billing or claim store-ready while these gates remain open.
+
+
+## Update 1 dec 2026 — optimizare locală imagini
+
+- [x] Optimizator local pentru fotografiile asociate entităților: JPEG/WebP adaptive WebP (max. 2560 px, quality candidates 90–78%), PNG recomprimat lossless fără resize.
+- [x] GIF animat/SVG și PNG peste 8 MP sunt păstrate intacte; fallback original dacă browserul/encoderul nu poate procesa sau economia este sub 5%.
+- [x] Galerie afișează dimensiunea originală → stocată și procentul economisit; procesarea afișează status și previne selecții duplicate.
+- [x] Metadata compresiei este validată la persistare și la preflight backup import; metadata inconsistentă respinsă.
+- [x] Optimizator, storage photo-memory și chronology sunt incluse în bundle mobile; teste de bundle verifică ordinea scripturilor.
+- [ ] Acceptanță pe dispozitive reale: camera, JPEG/HEIC fallback, PNG transparență și peste 8 MP, GIF animat, comparație AI Vision, export/import backup și verificarea clarității.
+- [ ] CI verde pe HEAD final; rezultate în curs la momentul update-ului.
