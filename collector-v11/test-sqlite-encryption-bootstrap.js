@@ -213,7 +213,7 @@ test('migration cleanup fails closed if legacy key deletion is not verified and 
  });
  const remove=backup.removeItem.bind(backup);
  backup.removeItem=key=>{if(key==='collector_mvp_v2')return;remove(key)};
- assert.throws(()=>completeSQLiteEncryptionMigration({backupStorage:backup}),/legacy migration cleanup read-back failed/);
+ assert.throws(()=>completeSQLiteEncryptionMigration({backupStorage:backup}),/Legacy migration cleanup read-back failed/);
  assert.notEqual(backup.getItem(BACKUP_KEY),null,'backup must remain available for recovery');
 });
 test('migration cleanup fails closed if backup deletion is not verified',()=>{
