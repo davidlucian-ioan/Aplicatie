@@ -297,3 +297,10 @@ test('mobile builds do not cancel an in-progress simulator build when newer comm
  const workflow=await fs.readFile(path.join(__dirname,'../.github/workflows/collector-mobile-build.yml'),'utf8');
  assert.match(workflow,/concurrency:\s+group:[^\n]+\n\s+cancel-in-progress:\s*false/);
 });
+
+test('Cloud API PR workflow runs on every PR HEAD so the integration baseline has all three checks',async()=>{
+ const workflow=await fs.readFile(path.join(__dirname,'../.github/workflows/collector-cloud-api.yml'),'utf8');
+ const prTrigger=workflow.slice(workflow.indexOf('  pull_request:'),workflow.indexOf('permissions:'));
+ assert.match(prTrigger,/branches:\s*\[main\]/);
+ assert.doesNotMatch(prTrigger,/paths:/,'PR Cloud API test must not be silently skipped by path filters');
+});
