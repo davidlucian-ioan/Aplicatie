@@ -541,3 +541,20 @@ test('Vision compare rejects non-Pro and invalid image inputs before provider ca
   assert.equal(response.status,403);assert.equal(calls,0);
  });
 });
+
+test('cloud transcription supports a lower operator-configured upload cap without provider invocation',async()=>{
+ let called=false;
+ await withServer({env:{...baseEnv,OPENAI_TRANSCRIPTION_MAX_REQUEST_USD:'0.05',COLLECTOR_AUDIO_MAX_BYTES:'4096'},fetchImpl:authFetch(),
+  transcriptionProviderFactory:()=>({transcribe:async()=>{called=true;return {text:'x'}}})},async base=>{
+  const response=await fetch(base+'/api/ai/transcribe',{method:'POST',headers:{Authorization:'Bearer valid-token','Content-Type':'audio/webm'},body:Buffer.alloc(4097,1)});
+  assert.equal(response.status,413);assert.equal(called,false);
+ });
+});
+test('cloud transcription upload cap cannot be configured above the hard 25 MB ceiling',async()=>{
+ let called=false;
+ await withServer({env:{...baseEnv,OPENAI_TRANSCRIPTION_MAX_REQUEST_USD:'0.05',COLLECTOR_AUDIO_MAX_BYTES:String(30*1024*1024)},fetchImpl:authFetch(),
+  transcriptionProviderFactory:()=>({transcribe:async()=>{called=true;return {text:'x'}}})},async base=>{
+  const response=await fetch(base+'/api/ai/transcribe',{method:'POST',headers:{Authorization:'Bearer valid-token','Content-Type':'audio/webm'},body:Buffer.alloc(25*1024*1024+1)});
+  assert.equal(response.status,413);assert.equal(called,false);
+ });
+});
