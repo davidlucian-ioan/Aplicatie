@@ -1,6 +1,6 @@
 'use strict';
 (function(root){
- const MAX_EDGE=2048, MAX_LOSSLESS_PIXELS=8_000_000, MIN_SAVING_RATIO=0.05, PHOTO_QUALITIES=[0.9,0.86,0.82,0.78];
+ const MAX_EDGE=2560, MAX_LOSSLESS_PIXELS=8_000_000, MIN_SAVING_RATIO=0.05, PHOTO_QUALITIES=[0.9,0.86,0.82,0.78];
  function blobFromCanvas(canvas,type,quality){return new Promise(resolve=>{try{canvas.toBlob(blob=>resolve(blob||null),type,quality)}catch{resolve(null)}})}
  async function optimizeImage(file,options={}){
   if(!file||typeof file.size!=='number'||typeof file.type!=='string'||!file.type.startsWith('image/'))throw new TypeError('Fișierul nu este o imagine validă.');
