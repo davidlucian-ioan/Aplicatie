@@ -26,7 +26,8 @@ const WEB_FILES=[
  'audio-processing-lifecycle.js',
  'ai/reminder-intent.js',
  'ai/reminder-task.js',
- 'ai/task-command.js'
+ 'ai/task-command.js',
+ 'image-optimizer.js'
 ];
 
 async function buildMobile(outDir=path.join(ROOT,'www')){
