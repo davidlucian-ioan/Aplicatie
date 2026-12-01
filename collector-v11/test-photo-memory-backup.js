@@ -56,3 +56,20 @@ test('photo optimization metadata must match actual blob size and original canno
  assert.throws(()=>PhotoMemory.validateRecord({...valid,originalBytes:5}),/original size metadata invalid/);
  assert.throws(()=>PhotoMemory.validateRecord({...valid,originalBytes:16*1024*1024}),/original size metadata invalid/);
 });
+
+test('photo persistence serializes Blob bytes as ArrayBuffer and restores public Blob records',async()=>{
+ const bytes=Uint8Array.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]);
+ const source={id:'p-arraybuffer',entityId:'e1',photoEntityId:'pe1',caption:'test',createdAt:'2026-12-01T00:00:00.000Z',mimeType:'image/png',blob:new Blob([bytes],{type:'image/png'})};
+ const stored=await PhotoMemory.serializeStoredRecord(source);
+ assert.equal(stored.blob,undefined);
+ assert.ok(stored.blobBytes instanceof ArrayBuffer);
+ assert.equal(stored.blobBytes.byteLength,bytes.length);
+ assert.equal(stored.mimeType,'image/png');
+ const restored=PhotoMemory.restoreStoredRecord(stored);
+ assert.ok(restored.blob instanceof Blob);
+ assert.equal(restored.blob.type,'image/png');
+ assert.deepEqual(new Uint8Array(await restored.blob.arrayBuffer()),bytes);
+ assert.equal(restored.blobBytes,undefined);
+ const legacy=PhotoMemory.restoreStoredRecord({...source});
+ assert.equal(legacy.blob,source.blob);
+});
