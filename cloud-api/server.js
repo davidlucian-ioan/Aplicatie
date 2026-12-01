@@ -36,7 +36,7 @@ function createCloudServer({env=process.env,fetchImpl=global.fetch,providerFacto
  const hits=new Map();
  let activeTranscriptions=0;
  const billing=billingService||new SupabaseBillingService({supabaseUrl:env.SUPABASE_URL,serviceRoleKey:env.SUPABASE_SERVICE_ROLE_KEY,fetchImpl});
- const makeTranscriptionProvider=transcriptionProviderFactory||(()=>new OpenAITranscriptionProvider({apiKey:env.OPENAI_API_KEY,model:env.OPENAI_TRANSCRIPTION_MODEL||'gpt-4o-mini-transcribe',fetchImpl}));
+ const makeTranscriptionProvider=transcriptionProviderFactory||(()=>new OpenAITranscriptionProvider({apiKey:env.OPENAI_API_KEY,model:env.OPENAI_TRANSCRIPTION_MODEL||'gpt-transcribe',fetchImpl}));
  const allowedOrigins=new Set(String(env.COLLECTOR_ALLOWED_ORIGINS||'capacitor://localhost,https://localhost,http://localhost').split(',').map(x=>x.trim()).filter(Boolean));
  function cors(req,res){
   const origin=req.headers.origin;
@@ -179,12 +179,12 @@ function readJson(req,limit=MAX_BODY){
       transcriptionProvider=await makeTranscriptionProvider();
       result=await transcriptionProvider.transcribe({audio,contentType});
      }catch(error){
-      try{await billing.settle({userId,requestId,actualMicrousd:0,inputTokens:0,outputTokens:0,model:transcriptionProvider?.model||env.OPENAI_TRANSCRIPTION_MODEL||'gpt-4o-mini-transcribe',failed:true})}catch{}
+      try{await billing.settle({userId,requestId,actualMicrousd:0,inputTokens:0,outputTokens:0,model:transcriptionProvider?.model||env.OPENAI_TRANSCRIPTION_MODEL||'gpt-transcribe',failed:true})}catch{}
       throw error;
      }
      // The transcription API does not provide usage tokens. Charge the configured per-request ceiling conservatively.
-     const settled=await billing.settle({userId,requestId,actualMicrousd:reserveMicrousd,inputTokens:0,outputTokens:0,model:transcriptionProvider?.model||env.OPENAI_TRANSCRIPTION_MODEL||'gpt-4o-mini-transcribe'});
-     send(res,200,{provider:'openai',model:transcriptionProvider?.model||env.OPENAI_TRANSCRIPTION_MODEL||'gpt-4o-mini-transcribe',text:result.text,
+     const settled=await billing.settle({userId,requestId,actualMicrousd:reserveMicrousd,inputTokens:0,outputTokens:0,model:transcriptionProvider?.model||env.OPENAI_TRANSCRIPTION_MODEL||'gpt-transcribe'});
+     send(res,200,{provider:'openai',model:transcriptionProvider?.model||env.OPENAI_TRANSCRIPTION_MODEL||'gpt-transcribe',text:result.text,
       usage:{estimatedCostUsd:reserveMicrousd/1_000_000,transcriptionCostCapUsd:maxRequestUsd,monthlyBudgetUsd:budgetMicrousd/1_000_000,usedUsd:Number(settled?.used_microusd||0)/1_000_000}});
     }finally{activeTranscriptions=Math.max(0,activeTranscriptions-1)}
     return;
