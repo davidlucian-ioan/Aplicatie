@@ -140,9 +140,16 @@
  }
  function completeSQLiteEncryptionMigration({backupStorage=root.localStorage}={}){
   const record=readBackup(backupStorage);
-  if(record&&typeof backupStorage.removeItem==='function'){
-   for(const row of record.backup.legacyEntries){if(backupStorage.getItem(row.key)===row.value)backupStorage.removeItem(row.key)}
+  if(record){
+   if(typeof backupStorage.removeItem!=='function')throw new Error('Migration cleanup storage unavailable; verified backup must be retained.');
+   for(const row of record.backup.legacyEntries){
+    if(backupStorage.getItem(row.key)===row.value){
+     backupStorage.removeItem(row.key);
+     if(backupStorage.getItem(row.key)===row.value)throw new Error('Legacy migration cleanup read-back failed; verified backup retained.');
+    }
+   }
    backupStorage.removeItem(BACKUP_KEY);
+   if(backupStorage.getItem(BACKUP_KEY)!==null)throw new Error('Migration backup cleanup read-back failed; backup retained to prevent stale recovery.');
   }
   return !!record;
  }
