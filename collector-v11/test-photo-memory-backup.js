@@ -33,3 +33,5 @@ test('photo backup rejects non-image MIME, oversized encoded data and mismatched
 test('photo backup rejects zero-byte images',async()=>{
  await assert.rejects(PhotoMemory.prepareBackup({format:'collector-photos-backup.v1',photos:[{...record('p1','pe1'),blobData:'data:image/png;base64,'}]}),/Fotografie goală/);
 });
+
+test('photo records validate identifiers, image MIME, non-empty blob and 15 MB cap before persistence',()=>{\n const valid={id:'p1',entityId:'e1',photoEntityId:'pe1',blob:new Blob(['image'],{type:'image/jpeg'}),mimeType:'image/jpeg'};\n assert.equal(PhotoMemory.validateRecord(valid),valid);\n assert.throws(()=>PhotoMemory.validateRecord({...valid,entityId:' '}),/required fields/);\n assert.throws(()=>PhotoMemory.validateRecord({...valid,blob:new Blob([],{type:'image/png'})}),/empty/);\n assert.throws(()=>PhotoMemory.validateRecord({...valid,blob:new Blob(['x'],{type:'text/plain'})}),/MIME/);\n assert.throws(()=>PhotoMemory.validateRecord({...valid,blob:new Blob([new Uint8Array(15*1024*1024+1)],{type:'image/jpeg'})}),/15 MB/);\n});\n
