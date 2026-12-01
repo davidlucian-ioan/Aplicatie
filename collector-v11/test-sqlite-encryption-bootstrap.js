@@ -224,3 +224,12 @@ test('migration cleanup fails closed if backup deletion is not verified',()=>{
  assert.throws(()=>completeSQLiteEncryptionMigration({backupStorage:backup}),/backup cleanup read-back failed/);
  assert.notEqual(backup.getItem(BACKUP_KEY),null,'unverified backup deletion must never be treated as complete');
 });
+
+test('recovery backup must identify the Collector database and prepared phase',async()=>{
+ const m=mockSQLite({exists:true,encrypted:true,secret:true});
+ const raw=JSON.stringify({version:1,database:'other-app',phase:'prepared',createdAt:'x',entries:[{key:'collector_mvp_v2',value:'snapshot'}]});
+ const backup=mockStorage({[BACKUP_KEY]:raw});
+ await assert.rejects(prepareSQLiteEncryption({sqlite:m.sqlite,backupStorage:backup}),/recovery backup is invalid/);
+ assert.equal(backup.getItem(BACKUP_KEY),raw,'foreign backup must be preserved unchanged');
+ assert.equal(m.calls.some(c=>c[0]==='createConnection'),false,'invalid backup must block DB access');
+});
