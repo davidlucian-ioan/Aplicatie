@@ -19,6 +19,13 @@ test('photo backup preparation rejects unsupported format, malformed payload and
  await assert.rejects(PhotoMemory.prepareBackup({format:'collector-photos-backup.v1',photos:[{...record('p1','pe1'),blobData:'not-data-url'}]}),/Format foto invalid/);
  await assert.rejects(PhotoMemory.prepareBackup({format:'collector-photos-backup.v1',photos:[{...record('p1','pe1'),entityId:''}]}),/Înregistrare foto invalid/);
 });
+test('photo backup preflight rejects inconsistent optimization metadata',async()=>{
+ const good={...record('p1','pe1','optimized'),originalBytes:100,optimizedBytes:8};
+ const prepared=await PhotoMemory.prepareBackup({format:'collector-photos-backup.v1',photos:[good]});
+ assert.equal(prepared[0].originalBytes,100);assert.equal(prepared[0].optimizedBytes,8);
+ await assert.rejects(PhotoMemory.prepareBackup({format:'collector-photos-backup.v1',photos:[{...good,optimizedBytes:7}]}),/size metadata mismatch/);
+ await assert.rejects(PhotoMemory.prepareBackup({format:'collector-photos-backup.v1',photos:[{...good,originalBytes:3}]}),/original size metadata invalid/);
+});
 test('photo backup preparation rejects duplicate photo IDs and photo entity IDs',async()=>{
  await assert.rejects(PhotoMemory.prepareBackup({format:'collector-photos-backup.v1',photos:[record('same','pe1'),record('same','pe2')]}),/duplicate/i);
  await assert.rejects(PhotoMemory.prepareBackup({format:'collector-photos-backup.v1',photos:[record('p1','same'),record('p2','same')]}),/duplicate/i);
