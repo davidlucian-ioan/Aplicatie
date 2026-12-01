@@ -113,12 +113,12 @@
   const operations=[];
   if(title!==task.name)operations.push({operation:'entity.rename',target:task.id,data:{name:title}});
   const set=(name,value)=>operations.push({operation:'attribute.set',target:task.id,data:{name,value,forceHistory:true}});
-  if(dueDate!==a.dueDate)set('dueDate',dueDate);
-  if(dueTime!==a.dueTime)set('dueTime',dueTime);
-  if(zone!==a.timezone)set('timezone',zone);
-  if(priority!==a.priority)set('priority',priority);
-  if(assignedTo!==a.assignedTo)set('assignedTo',assignedTo);
-  if(recurrence!==a.recurrence)set('recurrence',recurrence);
+  if(dueDate!==(a.dueDate||null))set('dueDate',dueDate);
+  if(dueTime!==(a.dueTime||null))set('dueTime',dueTime);
+  if(zone!==(a.timezone||null))set('timezone',zone);
+  if(priority!==(a.priority||'normal'))set('priority',priority);
+  if(assignedTo!==(a.assignedTo||null))set('assignedTo',assignedTo);
+  if(recurrence!==(a.recurrence||'none'))set('recurrence',recurrence);
   if(!operations.length)throw new Error('Nu există modificări de salvat.');
   set('updatedAt',occurredAt);
   return command('task.edit',input.idempotencyKey,a.taskId,{domain:'task',taskKind:'user',taskId:a.taskId,entityId:task.id,title,dueDate,dueTime,timezone:zone,priority,assignedTo,recurrence,occurredAt},operations);

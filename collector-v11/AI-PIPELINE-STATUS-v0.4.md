@@ -170,3 +170,11 @@ Cloud API PASS; Node/Core/property/Replay PASS; Chromium and Firefox E2E PASS; i
 ### E2E no-op follow-up
 
 - Browser acceptance seed now uses a task with no deadline, so all editor defaults are deliberately unchanged on first save. The test asserts the form values, intercepts any unexpected confirmation dialog, and expects a no-op warning without closing the editor. It then proceeds to a confirmed real edit.
+
+
+## Task edit hardening — consolidated CI fix
+
+- Root cause of earlier CI regressions: successive Git tree commits were based on an older tree instead of the exact current HEAD, unintentionally reverting intermediate helper/test changes. This consolidated commit is built on the actual current HEAD tree and preserves all preceding work.
+- Optional task fields are normalized for equality (`undefined` and `null`, default priority/recurrence) before no-op detection.
+- Regression fixtures are canonical and explicit. Timestamp tests perform an actual edit; clear tests start with existing time/timezone; no-op test uses a complete canonical fixture.
+- Chromium acceptance uses a task with no deadline to ensure untouched editor defaults; an unexpected confirmation is trapped, and the expected no-op warning is checked before performing the real edit.
