@@ -16,7 +16,7 @@ const AUDIO_FORMATS = Object.freeze({
 class OpenAITranscriptionProvider {
   constructor({
     apiKey = process.env.OPENAI_API_KEY,
-    model = process.env.OPENAI_TRANSCRIPTION_MODEL || 'gpt-4o-mini-transcribe',
+    model = process.env.OPENAI_TRANSCRIPTION_MODEL || 'gpt-transcribe',
     fetchImpl = globalThis.fetch,
     timeoutMs = 60_000
   } = {}) {
