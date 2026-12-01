@@ -283,6 +283,9 @@ test('Think task editor previews, respects cancellation and persists edits throu
   await expect(row).toContainText('Task inițial');
   await row.locator('[data-task-edit]').click();
   await expect(page.locator('#taskEditTitle')).toHaveValue('Task inițial');
+  await page.locator('#saveTaskEdit').click();
+  await expect(page.locator('#appStatus')).toContainText('Nu există modificări de salvat');
+  await expect(page.locator('#taskEditTitle')).toBeVisible();
   await page.locator('#taskEditTitle').fill('Task actualizat');
   await page.locator('#taskEditDate').fill('2030-01-03');
   await page.locator('#taskEditTime').fill('10:30');

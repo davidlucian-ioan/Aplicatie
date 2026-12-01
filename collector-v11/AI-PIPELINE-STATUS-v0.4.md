@@ -157,3 +157,11 @@ Cloud API PASS; Node/Core/property/Replay PASS; Chromium and Firefox E2E PASS; i
 
 - CI a arătat că atributele opționale absente (`undefined`) erau comparate direct cu valorile UI (`null`), deci un task cu termen doar pe dată putea produce un eveniment de editare la salvare fără schimbări.
 - Comparațiile sunt normalizate pentru deadline/time/timezone, priority, assignee și recurrence înainte de a decide dacă există modificări. Testul no-op acoperă această formă exactă.
+
+
+### Ajustări test fixtures după no-op guard
+
+- Testele de timestamp au fost actualizate să facă o modificare reală, ca să izoleze validarea timestamp-ului de no-op policy.
+- Testul de clearing începe acum de la un deadline cu oră și fus orar, astfel încât demonstrează eliminarea reală a valorilor existente.
+- No-op regression folosește un task canonic cu optionals null explicite și verifică faptul că nu este generată o comandă Core.
+- Chromium E2E verifică acum că salvarea fără modificări este respinsă înainte de confirmare și nu închide editorul.

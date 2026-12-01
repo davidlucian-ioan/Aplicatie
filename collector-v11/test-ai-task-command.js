@@ -21,21 +21,21 @@ test('task edit validates title, deadline and priority and journals changes',()=
 });
 
 test('task edit rejects no-op saves instead of adding meaningless history events',()=>{
- const base=taskFrom(create('no-op-edit',{dueDate:'2026-11-27',priority:'high',recurrence:'weekly',assignedTo:'Ana'})),state={entities:[base],relations:[]};
+ const base={id:entityIdForTask('no-op-edit'),name:'Task fără modificări',type:'task',attributes:{taskKind:'user',taskId:'no-op-edit',dueDate:'2026-11-27',dueTime:null,timezone:null,priority:'high',assignedTo:'Ana',recurrence:'weekly'}},state={entities:[base],relations:[]};
  assert.throws(()=>editTaskCommand({taskId:'no-op-edit',title:base.name,dueDate:'2026-11-27',dueTime:null,timezone:null,priority:'high',assignedTo:'Ana',recurrence:'weekly',idempotencyKey:'no-op',occurredAt:'2026-11-26T18:12:00Z'},state),/Nu există modificări de salvat/);
 });
 
 test('task edit accepts timezone offsets and rejects timezone-less timestamps',()=>{
  const base=taskFrom(create('edit-timezone')),state={entities:[base],relations:[]};
  for(const occurredAt of ['2026-11-26T18:10:00+02:00','2026-11-26T18:10:00-05:00']){
-  const edited=editTaskCommand({taskId:'edit-timezone',idempotencyKey:'edit:'+occurredAt,occurredAt},state);
+  const edited=editTaskCommand({taskId:'edit-timezone',priority:'high',idempotencyKey:'edit:'+occurredAt,occurredAt},state);
   assert.ok(edited.operations.some(op=>op.operation==='attribute.set'&&op.data.name==='updatedAt'&&op.data.value===occurredAt));
  }
  assert.throws(()=>editTaskCommand({taskId:'edit-timezone',idempotencyKey:'edit-naive',occurredAt:'2026-11-26T18:10:00'},state),/timezone-aware ISO/);
 });
 
 test('task edit clears optional deadline values',()=>{
- const base=taskFrom(create('clear-edit',{dueDate:'2026-11-27'})),state={entities:[base],relations:[]};
+ const base=taskFrom(create('clear-edit',{dueDate:'2026-11-27',dueTime:'09:00',timezone:'Europe/Bucharest'})),state={entities:[base],relations:[]};
  const edited=editTaskCommand({taskId:'clear-edit',dueDate:null,dueTime:null,timezone:null,idempotencyKey:'clear-edit-1',occurredAt:'2026-11-26T18:11:00Z'},state);
  assert.ok(edited.operations.some(op=>op.operation==='attribute.set'&&op.data.name==='dueDate'&&op.data.value===null));
  assert.ok(edited.operations.some(op=>op.operation==='attribute.set'&&op.data.name==='dueTime'&&op.data.value===null));
