@@ -22,7 +22,7 @@ test('keeps original when compression does not save at least five percent',async
  const result=await optimizeImage(file);
  assert.equal(result.optimized,false);assert.equal(result.reason,'insufficient-savings');assert.equal(result.blob,file);
 });
-test('PNG uses highest WebP quality candidate and retains original if result is larger',async()=>{
+test('PNG uses lossless PNG encoding and retains original if result is larger',async()=>{
  mockBrowser({width:1000,height:700,webpSizes:[1_200_000]});
  const file=new Blob([new Uint8Array(500_000)],{type:'image/png'});
  const result=await optimizeImage(file);
