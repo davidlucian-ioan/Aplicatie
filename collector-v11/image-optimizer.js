@@ -17,17 +17,16 @@
    const canvas=document.createElement('canvas');canvas.width=outWidth;canvas.height=outHeight;
    const context=canvas.getContext('2d',{alpha:true});if(!context)return {blob:file,optimized:false,reason:'canvas-unavailable',originalBytes:file.size,optimizedBytes:file.size,width,height};
    context.drawImage(bitmap,0,0,outWidth,outHeight);
-   const pngLike=/png|gif|webp/i.test(file.type);
-   const candidates=pngLike?[1]:PHOTO_QUALITIES;
-   let best=null;
+   const losslessSource=file.type==='image/png',outputType=losslessSource?'image/png':'image/webp',candidates=losslessSource?[null]:PHOTO_QUALITIES;
+   let best=null,bestQuality=null;
    for(const quality of candidates){
-    const candidate=await blobFromCanvas(canvas,'image/webp',quality);
-    if(!candidate||candidate.type!=='image/webp'||candidate.size<=0)continue;
-    if(!best||candidate.size<best.size){best=candidate;bestQuality=quality;}
-    if(!pngLike&&candidate.size<=file.size*(1-MIN_SAVING_RATIO))break;
+    const candidate=await blobFromCanvas(canvas,outputType,quality);
+    if(!candidate||candidate.type!==outputType||candidate.size<=0)continue;
+    if(!best||candidate.size<best.size){best=candidate;bestQuality=quality}
+    if(!losslessSource&&candidate.size<=file.size*(1-MIN_SAVING_RATIO))break;
    }
    if(!best||best.size>file.size*(1-MIN_SAVING_RATIO))return {blob:file,optimized:false,reason:'insufficient-savings',originalBytes:file.size,optimizedBytes:file.size,width,height};
-   return {blob:best,optimized:true,reason:scale<1?'resize-and-compress':'compress',originalBytes:file.size,optimizedBytes:best.size,width:outWidth,height:outHeight,mimeType:outputType,quality:losslessSource?null:bestQuality};
+   return {blob:best,optimized:true,reason:scale<1?'resize-and-compress':'compress',originalBytes:file.size,optimizedBytes:best.size,width:outWidth,height:outHeight,mimeType:outputType,quality:bestQuality};
   }catch(error){return {blob:file,optimized:false,reason:'optimization-failed',error,originalBytes:file.size,optimizedBytes:file.size,width:null,height:null}}
   finally{try{bitmap?.close?.()}catch{}}
  }
