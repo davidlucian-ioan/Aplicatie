@@ -35,7 +35,7 @@ test('task edit accepts timezone offsets and rejects timezone-less timestamps',(
 });
 
 test('task edit clears optional deadline values',()=>{
- const base=taskFrom(create('clear-edit',{dueDate:'2026-11-27'})),state={entities:[base],relations:[]};
+ const base=taskFrom(create('clear-edit',{dueDate:'2026-11-27',dueTime:'09:00',timezone:'Europe/Bucharest'})),state={entities:[base],relations:[]};
  const edited=editTaskCommand({taskId:'clear-edit',dueDate:null,dueTime:null,timezone:null,idempotencyKey:'clear-edit-1',occurredAt:'2026-11-26T18:11:00Z'},state);
  assert.ok(edited.operations.some(op=>op.operation==='attribute.set'&&op.data.name==='dueDate'&&op.data.value===null));
  assert.ok(edited.operations.some(op=>op.operation==='attribute.set'&&op.data.name==='dueTime'&&op.data.value===null));

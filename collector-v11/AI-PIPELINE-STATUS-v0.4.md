@@ -178,3 +178,8 @@ Cloud API PASS; Node/Core/property/Replay PASS; Chromium and Firefox E2E PASS; i
 - Optional task fields are normalized for equality (`undefined` and `null`, default priority/recurrence) before no-op detection.
 - Regression fixtures are canonical and explicit. Timestamp tests perform an actual edit; clear tests start with existing time/timezone; no-op test uses a complete canonical fixture.
 - Chromium acceptance uses a task with no deadline to ensure untouched editor defaults; an unexpected confirmation is trapped, and the expected no-op warning is checked before performing the real edit.
+
+
+### Final fixture correction
+
+- The optional-deadline clearing test must begin with a real time + timezone to verify the null-clearing operations. The fixture was corrected to provide both; this does not change product code.
