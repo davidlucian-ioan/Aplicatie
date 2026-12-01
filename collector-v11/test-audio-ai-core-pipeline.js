@@ -154,8 +154,8 @@ test('audio source identity is passed to exactly one AI invocation and is never 
  assert.match(app,/sourceRecordingId=typeof audioRecordingId==='string'/);
 });
 
-test('audio retention defaults to delete-after-verified-memory and fails closed to keep on preference read errors',()=>{
- const app=fs.readFileSync(require('node:path').join(__dirname,'app.js'),'utf8');
+test('audio retention defaults to delete-after-verified-memory and fails closed to keep on preference read errors',async()=>{
+ const app=await fs.readFile(require('node:path').join(__dirname,'app.js'),'utf8');
  assert.match(app,/keepAudioAfterCommit=false/,'default policy should remove source audio after verified structured commit');
  const preference=app.slice(app.indexOf('async function initializeAudioRetentionPreference'),app.indexOf('async function initializeAudioRetentionPreference')+2200);
  assert.match(preference,/saved==='keep'/);
