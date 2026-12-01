@@ -42,3 +42,10 @@ test('photo records validate identifiers, image MIME, non-empty blob and 15 MB c
  assert.throws(()=>PhotoMemory.validateRecord({...valid,blob:new Blob(['x'],{type:'text/plain'})}),/MIME/);
  assert.throws(()=>PhotoMemory.validateRecord({...valid,blob:new Blob([new Uint8Array(15*1024*1024+1)],{type:'image/jpeg'})}),/15 MB/);
 });
+test('photo optimization metadata must match actual blob size and original cannot be smaller',()=>{
+ const valid={id:'p1',entityId:'e1',photoEntityId:'pe1',blob:new Blob(['optimized'],{type:'image/webp'}),mimeType:'image/webp',originalBytes:100,optimizedBytes:9};
+ assert.equal(PhotoMemory.validateRecord(valid),valid);
+ assert.throws(()=>PhotoMemory.validateRecord({...valid,optimizedBytes:8}),/size metadata mismatch/);
+ assert.throws(()=>PhotoMemory.validateRecord({...valid,originalBytes:5}),/original size metadata invalid/);
+ assert.throws(()=>PhotoMemory.validateRecord({...valid,originalBytes:16*1024*1024}),/original size metadata invalid/);
+});
