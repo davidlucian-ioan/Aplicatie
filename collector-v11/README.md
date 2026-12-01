@@ -70,3 +70,8 @@ Direcția de produs confirmată este distribuția prin Google Play și Apple App
 - Sesiune Supabase anonimă prin Secure Storage; Cloud API separat cu autentificare și OpenAI server-side.
 - Configurarea proiectului Supabase și deploy-ul backend-ului rămân necesare înainte ca AI cloud să fie disponibil în build-ul mobil.
 - Vezi [planul comercial mobil](MOBILE-APP-AND-COMMERCIAL-ROADMAP.md) și [auditul compatibilității](MOBILE-COMPATIBILITY-AUDIT.md).
+
+
+## Fotografii — optimizare locală
+
+Fotografiile asociate entităților sunt optimizate local, fără upload către servicii externe. Fotografiile mari sunt redimensionate la maximum 2048 px pe latura lungă; fotografiile obișnuite sunt codate adaptiv în WebP, iar PNG-urile sunt recomprimate lossless. Originalul este păstrat dacă optimizarea nu economisește cel puțin 5%, dacă encoderul nu este disponibil sau dacă formatul este animat/SVG. Nu se modifică fotografia sursă din galeria telefonului.
