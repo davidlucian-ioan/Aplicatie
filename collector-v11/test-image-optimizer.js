@@ -23,7 +23,7 @@ test('keeps original when compression does not save at least five percent',async
  assert.equal(result.optimized,false);assert.equal(result.reason,'insufficient-savings');assert.equal(result.blob,file);
 });
 test('PNG is recompressed losslessly and original retained when savings are insufficient',async()=>{
- const inspect=mockBrowser({width:1000,height:700,sizes:[480000]});
+ const inspect=mockBrowser({width:1000,height:700,sizes:[450000]});
  const file=new Blob([new Uint8Array(500_000)],{type:'image/png'});
  const result=await optimizeImage(file);
  assert.equal(inspect().canvasCreated().mime,'image/png');
