@@ -27,6 +27,8 @@ const WEB_FILES=[
  'ai/reminder-intent.js',
  'ai/reminder-task.js',
  'ai/task-command.js',
+ 'photo-memory.js',
+ 'ai/photo-chronology.js',
  'image-optimizer.js'
 ];
 
