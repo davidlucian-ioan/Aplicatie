@@ -27,7 +27,14 @@ test('large PNG optimization never resizes source pixels',async()=>{
  const file=new Blob([new Uint8Array(2_000_000)],{type:'image/png'});
  const result=await optimizeImage(file);
  assert.equal(result.optimized,true);assert.equal(result.blob.type,'image/png');
- assert.deepEqual(inspect().drawn,{w:4000,h:3000});assert.equal(result.width,4000);assert.equal(result.height,3000);
+ assert.deepEqual(inspect().drawn(),{w:4000,h:3000});assert.equal(result.width,4000);assert.equal(result.height,3000);
+});
+test('very large PNG skips canvas to avoid memory-heavy lossless re-encoding',async()=>{
+ const inspect=mockBrowser({width:5000,height:4000,sizes:[1_000_000]});
+ const file=new Blob([new Uint8Array(2_000_000)],{type:'image/png'});
+ const result=await optimizeImage(file);
+ assert.equal(result.optimized,false);assert.equal(result.reason,'png-too-large-lossless');
+ assert.equal(inspect().canvasCreated(),null);assert.equal(result.blob,file);
 });
 test('PNG is recompressed losslessly and original retained when savings are insufficient',async()=>{
  const inspect=mockBrowser({width:1000,height:700,sizes:[450000]});
