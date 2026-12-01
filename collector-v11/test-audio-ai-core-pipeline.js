@@ -153,3 +153,16 @@ test('audio source identity is passed to exactly one AI invocation and is never 
  assert.match(app,/runAICommand\(\{audioRecordingId:recordingId\}\)/);
  assert.match(app,/sourceRecordingId=typeof audioRecordingId==='string'/);
 });
+
+test('audio retention defaults to delete-after-verified-memory and fails closed to keep on preference read errors',()=>{
+ const app=fs.readFileSync(require('node:path').join(__dirname,'app.js'),'utf8');
+ assert.match(app,/keepAudioAfterCommit=false/,'default policy should remove source audio after verified structured commit');
+ const preference=app.slice(app.indexOf('async function initializeAudioRetentionPreference'),app.indexOf('async function initializeAudioRetentionPreference')+2200);
+ assert.match(preference,/saved==='keep'/);
+ assert.match(preference,/keepAudioAfterCommit=true/,'uncertain preference read must retain the source');
+ assert.match(preference,/writeRaw\(AUDIO_RETENTION_KEY,'keep'\)/,'fail-closed fallback should persist keep where possible');
+ const confirm=app.slice(app.indexOf('async function confirmCoreCommand'),app.indexOf('async function confirmCoreCommand')+6500);
+ assert.ok(confirm.indexOf('audioCheckpointReady&&audioDraftCleared&&audioTranscriptCheckpointCleared')>=0,'audio deletion requires checkpoint and temporary transcript cleanup');
+ assert.ok(confirm.indexOf('if(keepAudioAfterCommit)')<confirm.indexOf('deleteAudioFromVerifiedCheckpoint'),'retention opt-out must bypass deletion');
+ assert.match(confirm,/deleteAudioFromVerifiedCheckpoint\(extrasState\.audioRecordingId,\{confirmBeforeDelete:false\}\)/);
+});
