@@ -28,7 +28,7 @@ Obligatorii pentru AI și billing:
 Alte variabile:
 - `PORT` — implicit 8080.
 - `OPENAI_MODEL` — implicit `gpt-6.2-sol`.
-- `OPENAI_TRANSCRIPTION_MODEL` — implicit `gpt-4o-mini-transcribe`.
+- `OPENAI_TRANSCRIPTION_MODEL` — implicit `gpt-transcribe`.
 - `COLLECTOR_TRANSCRIPTION_MAX_CONCURRENCY` — numărul maxim de transcrieri concurente per proces Cloud API; implicit 4, plafon tehnic 8.
 - `COLLECTOR_ALLOWED_ORIGINS` — listă separată prin virgulă, de ex. `capacitor://localhost,https://localhost,https://app.example.com`.
 - `COLLECTOR_RATE_LIMIT_MAX_USERS` — capacitatea maximă a cache-ului rate-limit per utilizator; implicit 10.000. Intrările expirate sunt curățate, iar la atingerea plafonului este eliminată cea mai veche intrare.
