@@ -804,14 +804,17 @@ test('full local erasure requires confirmation and removes Core journal plus Wor
 });
 
 test('entity photo gallery releases object URLs when leaving the entity detail',async({page})=>{
- await page.evaluate(()=>{
+ await page.evaluate(async()=>{
+  await window.CollectorPhotoMemory.clearAll();
   window.__collectorRevokedPhotoUrls=[];
   const original=URL.revokeObjectURL.bind(URL);
   URL.revokeObjectURL=url=>{window.__collectorRevokedPhotoUrls.push(url);return original(url)};
  });
  const entityId=await createEntity(page,'Photo gallery URL lifecycle','plant');
  await page.evaluate(async entityId=>{
-  await window.CollectorPhotoMemory.add({id:'photo:e2e-lifecycle',entityId,photoEntityId:'photo-entity:e2e-lifecycle',blob:new Blob(['image bytes'],{type:'image/png'}),mimeType:'image/png',caption:'lifecycle-test.png',createdAt:'2026-12-01T10:00:00.000Z',source:'e2e'});
+  const suffix=String(entityId).replace(/[^a-z0-9-]/gi,'');
+  const png=Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/pWQAAAAASUVORK5CYII='),c=>c.charCodeAt(0));
+  await window.CollectorPhotoMemory.add({id:'photo:e2e-lifecycle:'+suffix,entityId,photoEntityId:'photo-entity:e2e-lifecycle:'+suffix,blob:new Blob([png],{type:'image/png'}),mimeType:'image/png',caption:'lifecycle-test.png',createdAt:'2026-12-01T10:00:00.000Z',source:'e2e'});
  },entityId);
  await page.locator('#entityList').getByRole('button',{name:'Deschide'}).first().click();
  const gallery=page.locator('#entityPhotoGallery');
