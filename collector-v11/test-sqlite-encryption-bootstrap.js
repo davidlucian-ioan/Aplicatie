@@ -204,3 +204,23 @@ test('cleanup migrare nu șterge legacy keys modificate după snapshot',()=>{
  assert.equal(backup.getItem('collector_cloud_opt_out'),'1','opt-out must never be migrated or deleted');
  assert.equal(backup.getItem(BACKUP_KEY),null);
 });
+
+test('migration cleanup fails closed if legacy key deletion is not verified and keeps the backup',()=>{
+ const {completeSQLiteEncryptionMigration}=require('./sqlite-encryption-bootstrap');
+ const backup=mockStorage({
+  collector_mvp_v2:'captured',
+  [BACKUP_KEY]:JSON.stringify({version:1,database:'collector',phase:'prepared',createdAt:'x',entries:[],legacyEntries:[{key:'collector_mvp_v2',value:'captured'}]})
+ });
+ const remove=backup.removeItem.bind(backup);
+ backup.removeItem=key=>{if(key==='collector_mvp_v2')return;remove(key)};
+ assert.throws(()=>completeSQLiteEncryptionMigration({backupStorage:backup}),/legacy migration cleanup read-back failed/);
+ assert.notEqual(backup.getItem(BACKUP_KEY),null,'backup must remain available for recovery');
+});
+test('migration cleanup fails closed if backup deletion is not verified',()=>{
+ const {completeSQLiteEncryptionMigration}=require('./sqlite-encryption-bootstrap');
+ const backup=mockStorage({[BACKUP_KEY]:JSON.stringify({version:1,database:'collector',phase:'prepared',createdAt:'x',entries:[],legacyEntries:[]})});
+ const remove=backup.removeItem.bind(backup);
+ backup.removeItem=key=>{if(key===BACKUP_KEY)return;remove(key)};
+ assert.throws(()=>completeSQLiteEncryptionMigration({backupStorage:backup}),/backup cleanup read-back failed/);
+ assert.notEqual(backup.getItem(BACKUP_KEY),null,'unverified backup deletion must never be treated as complete');
+});
