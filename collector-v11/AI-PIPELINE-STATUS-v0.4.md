@@ -145,3 +145,9 @@ Cloud API PASS; Node/Core/property/Replay PASS; Chromium and Firefox E2E PASS; i
 - E2E Chromium: seed local verificat, deschidere Think → edit modal → dialog de confirmare respins (datele rămân neschimbate) → confirmare acceptată → readback și Replay confirmă toate câmpurile.
 - Validarea este automatizată; nu înlocuiește testarea fizică Android/iOS sau verificarea manuală a notificărilor.
 - CI pentru acest batch este pending până la finalizarea run-urilor declanșate pe noul HEAD.
+
+
+### CI feedback pentru batch task edit
+
+- Primul run Quality Suite a identificat un fixture de test no-op incomplet: `createTaskCommand` nu setează `assignedTo`, iar testul presupunea că atributul era deja pe task. Testul a fost corectat prin seed explicit al atributului; nu este o regresie de produs.
+- Rerun-ul va valida fix-ul și E2E browser nou introdus pe HEAD actualizat.
