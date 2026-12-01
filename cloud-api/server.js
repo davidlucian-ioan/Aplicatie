@@ -9,6 +9,7 @@ const {OpenAIVisionProvider}=require('../collector-v11/ai/provider-openai-vision
 
 const MAX_BODY=128*1024;
 const MAX_AUDIO_BODY=25*1024*1024;
+function configuredAudioBodyLimit(env){const value=Number(env.COLLECTOR_AUDIO_MAX_BYTES);return Number.isFinite(value)&&value>=1024?Math.min(MAX_AUDIO_BODY,Math.floor(value)):MAX_AUDIO_BODY;}
 const MAX_VISION_BODY=12*1024*1024;
 const MAX_VISION_COMPARE_BODY=24*1024*1024;
 const MAX_VISION_IMAGE_BYTES=8*1024*1024;
@@ -76,15 +77,16 @@ function createCloudServer({env=process.env,fetchImpl=global.fetch,providerFacto
  function readAudio(req){
  return new Promise((resolve,reject)=>{
   const declared=Number(req.headers['content-length']||0);
-  let size=0,tooLarge=Number.isFinite(declared)&&declared>MAX_AUDIO_BODY;
+  const limit=configuredAudioBodyLimit(env);
+  let size=0,tooLarge=Number.isFinite(declared)&&declared>limit;
   const chunks=[];
   req.on('data',chunk=>{
    size+=chunk.length;
-   if(size>MAX_AUDIO_BODY){tooLarge=true;chunks.length=0;return}
+   if(size>limit){tooLarge=true;chunks.length=0;return}
    if(!tooLarge)chunks.push(chunk);
   });
   req.on('end',()=>{
-   if(tooLarge){reject(Object.assign(new Error('Audio depășește limita de 25 MB.'),{status:413}));return}
+   if(tooLarge){reject(Object.assign(new Error('Audio depășește limita configurată de upload.'),{status:413}));return}
    if(!size){reject(Object.assign(new Error('Fișier audio gol.'),{status:400}));return}
    resolve(Buffer.concat(chunks,size));
   });
