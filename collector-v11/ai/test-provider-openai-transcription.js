@@ -61,3 +61,15 @@ test('transcription provider aborts an upstream request at its timeout', async (
   });
   await assert.rejects(()=>provider.transcribe({audio:Buffer.from('audio'),contentType:'audio/webm'}),/aborted/);
 });
+
+test('new transcription provider default is the recommended GPT-Transcribe model',()=>{
+ const previous=process.env.OPENAI_TRANSCRIPTION_MODEL;
+ try{
+  delete process.env.OPENAI_TRANSCRIPTION_MODEL;
+  const provider=new OpenAITranscriptionProvider({apiKey:'x',fetchImpl:async()=>{}});
+  assert.equal(provider.model,'gpt-transcribe');
+ }finally{
+  if(previous===undefined)delete process.env.OPENAI_TRANSCRIPTION_MODEL;
+  else process.env.OPENAI_TRANSCRIPTION_MODEL=previous;
+ }
+});
