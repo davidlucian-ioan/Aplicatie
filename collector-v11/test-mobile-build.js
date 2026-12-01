@@ -292,3 +292,8 @@ test('mobile installer package pins exactly match the toolchain verifier',async(
  assert.ok(install.includes('--no-save'),'toolchain dependencies must not mutate the app manifest');
  assert.ok(manifest.scripts['mobile:verify-toolchain'].includes('verify-mobile-toolchain.js'),'installer must expose the version verification gate');
 });
+
+test('mobile builds do not cancel an in-progress simulator build when newer commits arrive',async()=>{
+ const workflow=await fs.readFile(path.join(__dirname,'../.github/workflows/collector-mobile-build.yml'),'utf8');
+ assert.match(workflow,/concurrency:\s+group:[^\n]+\n\s+cancel-in-progress:\s*false/);
+});
