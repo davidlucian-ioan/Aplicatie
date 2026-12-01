@@ -8,10 +8,6 @@ on:
       - '.github/workflows/collector-cloud-api.yml'
   pull_request:
     branches: [main]
-    paths:
-      - 'cloud-api/**'
-      - 'collector-v11/ai/**'
-      - '.github/workflows/collector-cloud-api.yml'
 permissions:
   contents: read
 
