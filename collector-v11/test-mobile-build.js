@@ -29,7 +29,7 @@ test('mobile bundle include doar activele runtime necesare',async()=>{
   await assert.rejects(fs.access(path.join(out,'.env')));
   await assert.rejects(fs.access(path.join(out,'test-engine.js')));
   const html=await fs.readFile(path.join(out,'index.html'),'utf8');
-  assert.match(html,/photo-memory\\.js[^"]*"><\\/script><script src="image-optimizer\\.js/,'photo storage and optimizer must load before app.js');
+  assert.match(html,/photo-memory\.js[^"]*"><\/script><script src="image-optimizer\.js/,'photo storage and optimizer must load before app.js');
   // Regression gate: the distributable mobile bundle must not contain server-side credentials.
   const bundleFiles=[];
   async function collectFiles(directory){
