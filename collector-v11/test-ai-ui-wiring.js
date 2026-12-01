@@ -546,3 +546,14 @@ test('Work trimite dovezi de corecție bounded și afișează valoarea veche, no
  assert.ok(app.includes('Eveniment-sursă:'));
  assert.ok(app.includes('correctsEventId'));
 });
+
+test('entity photo gallery revokes URLs and rejects stale async renders after DOM replacement',()=>{
+ const app=fs.readFileSync('app.js','utf8');
+ assert.ok(app.includes('function releaseEntityPhotoGallery(box)'));
+ assert.ok(app.includes('for(const url of box._photoObjectUrls||[])URL.revokeObjectURL(url)'));
+ assert.ok(app.includes('releaseEntityPhotoGallery(document.getElementById(\'entityPhotoGallery\'))'),'entity view replacement releases gallery URLs');
+ assert.ok(app.includes('const renderToken={};box._photoRenderToken=renderToken'),'each async render has a token');
+ assert.ok(app.includes('document.getElementById(\'entityPhotoGallery\')!==box'),'stale detached gallery render is discarded');
+ assert.ok(app.includes('box._photoRenderToken!==renderToken'),'superseded render is discarded');
+ assert.ok(app.includes('box._photoRenderToken===renderToken'),'error UI only updates the active render');
+});
