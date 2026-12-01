@@ -151,3 +151,9 @@ Cloud API PASS; Node/Core/property/Replay PASS; Chromium and Firefox E2E PASS; i
 
 - Primul run Quality Suite a identificat un fixture de test no-op incomplet: `createTaskCommand` nu setează `assignedTo`, iar testul presupunea că atributul era deja pe task. Testul a fost corectat prin seed explicit al atributului; nu este o regresie de produs.
 - Rerun-ul va valida fix-ul și E2E browser nou introdus pe HEAD actualizat.
+
+
+### Root cause corectat — no-op task edit
+
+- CI a arătat că atributele opționale absente (`undefined`) erau comparate direct cu valorile UI (`null`), deci un task cu termen doar pe dată putea produce un eveniment de editare la salvare fără schimbări.
+- Comparațiile sunt normalizate pentru deadline/time/timezone, priority, assignee și recurrence înainte de a decide dacă există modificări. Testul no-op acoperă această formă exactă.

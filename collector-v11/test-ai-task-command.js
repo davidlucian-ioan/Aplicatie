@@ -21,7 +21,7 @@ test('task edit validates title, deadline and priority and journals changes',()=
 });
 
 test('task edit rejects no-op saves instead of adding meaningless history events',()=>{
- const base=taskFrom(create('no-op-edit',{dueDate:'2026-11-27',priority:'high',recurrence:'weekly'})),state={entities:[base],relations:[]};base.attributes.assignedTo='Ana';
+ const base=taskFrom(create('no-op-edit',{dueDate:'2026-11-27',priority:'high',recurrence:'weekly',assignedTo:'Ana'})),state={entities:[base],relations:[]};
  assert.throws(()=>editTaskCommand({taskId:'no-op-edit',title:base.name,dueDate:'2026-11-27',dueTime:null,timezone:null,priority:'high',assignedTo:'Ana',recurrence:'weekly',idempotencyKey:'no-op',occurredAt:'2026-11-26T18:12:00Z'},state),/Nu există modificări de salvat/);
 });
 
