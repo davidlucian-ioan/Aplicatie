@@ -12,12 +12,12 @@
    bitmap=await root.createImageBitmap(file);
    const width=bitmap.width,height=bitmap.height;
    if(!width||!height)return {blob:file,optimized:false,reason:'invalid-dimensions',originalBytes:file.size,optimizedBytes:file.size,width,height};
-   const scale=Math.min(1,maxEdge/Math.max(width,height)),outWidth=Math.max(1,Math.round(width*scale)),outHeight=Math.max(1,Math.round(height*scale));
+   const losslessSource=file.type==='image/png',scale=losslessSource?1:Math.min(1,maxEdge/Math.max(width,height)),outWidth=Math.max(1,Math.round(width*scale)),outHeight=Math.max(1,Math.round(height*scale));
    if(scale===1&&file.size<256*1024)return {blob:file,optimized:false,reason:'already-small',originalBytes:file.size,optimizedBytes:file.size,width,height};
    const canvas=document.createElement('canvas');canvas.width=outWidth;canvas.height=outHeight;
    const context=canvas.getContext('2d',{alpha:true});if(!context)return {blob:file,optimized:false,reason:'canvas-unavailable',originalBytes:file.size,optimizedBytes:file.size,width,height};
    context.drawImage(bitmap,0,0,outWidth,outHeight);
-   const losslessSource=file.type==='image/png',outputType=losslessSource?'image/png':'image/webp',candidates=losslessSource?[null]:PHOTO_QUALITIES;
+   const outputType=losslessSource?'image/png':'image/webp',candidates=losslessSource?[null]:PHOTO_QUALITIES;
    let best=null,bestQuality=null;
    for(const quality of candidates){
     const candidate=await blobFromCanvas(canvas,outputType,quality);
