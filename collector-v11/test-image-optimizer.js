@@ -36,6 +36,7 @@ test('unsupported encoder fallback is safe and keeps original',async()=>{
  assert.equal(result.optimized,false);assert.equal(result.blob,file);
 });
 test('small image bypasses canvas processing',async()=>{
+ mockBrowser({width:1000,height:700});
  const file=new Blob([new Uint8Array(100_000)],{type:'image/jpeg'});
  const result=await optimizeImage(file);
  assert.equal(result.reason,'already-small');assert.equal(result.blob,file);
