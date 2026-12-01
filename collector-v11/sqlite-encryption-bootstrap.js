@@ -54,7 +54,7 @@
   const raw=storage.getItem(BACKUP_KEY);if(raw===null)return null;
   let backup;
   try{backup=JSON.parse(raw)}catch(error){throw new Error('SQLite migration recovery backup is unreadable; original data was not modified.')}
-  if(backup?.version!==1||!Array.isArray(backup.entries))throw new Error('SQLite migration recovery backup is invalid; original data was not modified.');
+  if(backup?.version!==1||backup.database!==DB||backup.phase!=='prepared'||typeof backup.createdAt!=='string'||!backup.createdAt||!Array.isArray(backup.entries))throw new Error('SQLite migration recovery backup is invalid; original data was not modified.');
   return {raw,backup:{...backup,entries:normalizedEntries(backup.entries),legacyEntries:normalizedEntries(backup.legacyEntries||[])}};
  }
  function writeBackup(storage,entries,legacyEntries=[]){
