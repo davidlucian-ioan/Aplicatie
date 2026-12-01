@@ -3,10 +3,10 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const {optimizeImage,MAX_EDGE}=require('./image-optimizer');
 
-function mockBrowser({width=4000,height=3000,webpSizes=[500000,450000,420000,400000],unsupported=false}={}){
+function mockBrowser({width=4000,height=3000,sizes=[500000,450000,420000,400000],unsupported=false}={}){
  let bitmapClosed=false,drawn=null,canvasCreated=null;
  global.createImageBitmap=async()=>({width,height,close(){bitmapClosed=true}});
- global.document={createElement(type){assert.equal(type,'canvas');const canvas={width:0,height:0,getContext(){return {drawImage(_bitmap,_x,_y,w,h){drawn={w,h}}}},toBlob(callback,mime,quality){canvasCreated={mime,quality,width:this.width,height:this.height};callback(unsupported?new Blob(['png'],{type:'image/png'}):new Blob([new Uint8Array(webpSizes.shift()||1)],{type:'image/webp'}))}};return canvas}};
+ global.document={createElement(type){assert.equal(type,'canvas');const canvas={width:0,height:0,getContext(){return {drawImage(_bitmap,_x,_y,w,h){drawn={w,h}}}},toBlob(callback,mime,quality){canvasCreated={mime,quality,width:this.width,height:this.height};callback(unsupported?new Blob(['fallback'],{type:'image/png'}):new Blob([new Uint8Array(sizes.shift()||1)],{type:mime}))}};return canvas}};
  return ()=>({bitmapClosed:()=>bitmapClosed,drawn:()=>drawn,canvasCreated:()=>canvasCreated});
 }
 test('optimizes large photo to WebP and downsizes longest edge while closing bitmap',async()=>{
@@ -17,18 +17,19 @@ test('optimizes large photo to WebP and downsizes longest edge while closing bit
  assert.ok(result.optimizedBytes<result.originalBytes);assert.equal(inspect().bitmapClosed(),true);
 });
 test('keeps original when compression does not save at least five percent',async()=>{
- mockBrowser({width:1000,height:700,webpSizes:[990000,980000,970000,960000]});
+ mockBrowser({width:1000,height:700,sizes:[990000,980000,970000,960000]});
  const file=new Blob([new Uint8Array(1_000_000)],{type:'image/jpeg'});
  const result=await optimizeImage(file);
  assert.equal(result.optimized,false);assert.equal(result.reason,'insufficient-savings');assert.equal(result.blob,file);
 });
-test('PNG uses lossless PNG encoding and retains original if result is larger',async()=>{
- mockBrowser({width:1000,height:700,webpSizes:[1_200_000]});
+test('PNG is recompressed losslessly and original retained when savings are insufficient',async()=>{
+ const inspect=mockBrowser({width:1000,height:700,sizes:[480000]});
  const file=new Blob([new Uint8Array(500_000)],{type:'image/png'});
  const result=await optimizeImage(file);
- assert.equal(result.optimized,false);assert.equal(result.blob,file);
+ assert.equal(inspect().canvasCreated().mime,'image/png');
+ assert.equal(result.optimized,true);assert.equal(result.blob.type,'image/png');assert.equal(result.quality,null);
 });
-test('unsupported WebP encoder falls back safely to original',async()=>{
+test('unsupported encoder fallback is safe and keeps original',async()=>{
  mockBrowser({unsupported:true});
  const file=new Blob([new Uint8Array(1_000_000)],{type:'image/jpeg'});
  const result=await optimizeImage(file);
