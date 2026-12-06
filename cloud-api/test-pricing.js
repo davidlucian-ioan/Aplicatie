@@ -22,3 +22,10 @@ test('plafonul global este convertit din RON în micro-USD',()=>{
  assert.equal(globalBudgetMicrousd({AI_GLOBAL_MONTHLY_BUDGET_RON:'200',AI_BUDGET_USD_TO_RON:'4'}),50_000_000);
  assert.throws(()=>globalBudgetMicrousd({AI_GLOBAL_MONTHLY_BUDGET_RON:'0'}));
 });
+
+test('modelul implicit gpt-6.2-sol folosește tariful standard publicat, nu fallback generic',()=>{
+ const rates=ratesForModel('gpt-6.2-sol',{});
+ assert.equal(rates.inputUsdPerMillion,2);
+ assert.equal(rates.outputUsdPerMillion,10);
+ assert.equal(rates.source,'official_builtin');
+});
