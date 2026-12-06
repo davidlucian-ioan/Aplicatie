@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {ratesForModel,estimateTextCostMicrousd,globalBudgetMicrousd}=require('./pricing');
+const {ratesForModel,estimateTextCostMicrousd,transcriptionRateForModel,estimateTranscriptionCostMicrousd,globalBudgetMicrousd}=require('./pricing');
 
 test('pricing folosește tarifele configurate pentru modelul exact',()=>{
  const env={OPENAI_MODEL_PRICING_JSON:JSON.stringify({'gpt-test':{inputUsdPerMillion:0.4,outputUsdPerMillion:1.6}})};
@@ -36,6 +36,20 @@ test('tarifele built-in corespund catalogului Standard publicat',()=>{
 });
 test('cost calculation rounds up to the nearest micro-USD',()=>{
  assert.equal(estimateTextCostMicrousd({inputTokens:1,outputTokens:1,model:'gpt-6.2-sol',env:{}}).costMicrousd,12);
+});
+test('transcription pricing uses the model rate and measured duration',()=>{
+ const oneMinute=estimateTranscriptionCostMicrousd({durationSeconds:60,model:'gpt-transcribe',env:{}});
+ assert.equal(oneMinute.costMicrousd,4500);
+ assert.equal(oneMinute.rates.usdPerMinute,0.0045);
+ const twoMinutes=estimateTranscriptionCostMicrousd({durationSeconds:120,model:'gpt-4o-transcribe',env:{}});
+ assert.equal(twoMinutes.costMicrousd,12000);
+ assert.equal(estimateTranscriptionCostMicrousd({durationSeconds:30,model:'gpt-4o-mini-transcribe',env:{}}).costMicrousd,1500);
+});
+test('unknown transcription models fail closed unless explicitly priced',()=>{
+ assert.throws(()=>transcriptionRateForModel('custom-audio-model',{}),/Nu există tarif verificat/);
+ const rates=transcriptionRateForModel('custom-audio-model',{OPENAI_TRANSCRIPTION_PRICING_JSON:JSON.stringify({'custom-audio-model':{usdPerMinute:0.01}})});
+ assert.equal(rates.usdPerMinute,0.01);
+ assert.throws(()=>estimateTranscriptionCostMicrousd({durationSeconds:0,model:'gpt-transcribe',env:{}}));
 });
 test('plafonul global este convertit din RON în micro-USD',()=>{
  assert.equal(globalBudgetMicrousd({AI_GLOBAL_MONTHLY_BUDGET_RON:'200',AI_BUDGET_USD_TO_RON:'4'}),50_000_000);
