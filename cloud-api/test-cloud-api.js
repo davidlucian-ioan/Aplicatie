@@ -304,7 +304,7 @@ test('expired Pro entitlement cannot reach the AI provider even if is_active rem
 });
 
 
-test('transcription cloud endpoint authenticates, reserves a fixed cost ceiling and settles after success',async()=>{
+test('transcription cloud endpoint authenticates, reserves measured duration cost and settles after success',async()=>{
  const calls={reserve:[],settle:[],provider:0};
  const billingService={configured:true,
   reserve:async value=>{calls.reserve.push(value);return {allowed:true}},
