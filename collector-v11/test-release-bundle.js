@@ -52,3 +52,24 @@ test('release audit scans nested files rather than only the bundle root',async()
   assert.deepEqual(scan(root).violations,['Forbidden file: nested/deep/openai-provider-server.js']);
  });
 });
+
+test('release audit rejects symbolic links instead of silently skipping their targets',async()=>{
+ await withBundle(async root=>{
+  await fs.writeFile(path.join(root,'outside-secret.txt'),'OPENAI_API_KEY="placeholder"');
+  await fs.symlink(path.join(root,'outside-secret.txt'),path.join(root,'linked-config.js'));
+  const result=scan(root);
+  assert.equal(result.files,1);
+  assert.deepEqual(result.violations,['Symbolic link: linked-config.js']);
+ });
+});
+
+test('release audit rejects symbolic-link directories without traversing outside the bundle',async()=>{
+ await withBundle(async root=>{
+  const outside=await fs.mkdtemp(path.join(os.tmpdir(),'collector-outside-'));
+  try{
+   await fs.writeFile(path.join(outside,'server.js'),'');
+   await fs.symlink(outside,path.join(root,'linked-dir'));
+   assert.deepEqual(scan(root),{files:0,violations:['Symbolic link: linked-dir']});
+  }finally{await fs.rm(outside,{recursive:true,force:true})}
+ });
+});
