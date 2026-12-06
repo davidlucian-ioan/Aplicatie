@@ -3,7 +3,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const ROOT=path.resolve(process.argv[2]||path.join(__dirname,'www'));
 const FORBIDDEN_NAMES=new Set(['.env','.env.local','.env.production','server.js','openai-provider-server.js','test-engine.js','test-openai-server-integration.js']);
-const SECRET_PATTERNS=[/OPENAI_API_KEY\\s*[:=]/i,/SUPABASE_SERVICE_ROLE_KEY\\s*[:=]/i,/REVENUECAT_WEBHOOK_AUTHORIZATION\\s*[:=]/i,/sk-[A-Za-z0-9]{24,}/,/service-role-test|server-only-secret/i];
+const SECRET_PATTERNS=[/OPENAI_API_KEY\s*[:=]/i,/SUPABASE_SERVICE_ROLE_KEY\s*[:=]/i,/REVENUECAT_WEBHOOK_AUTHORIZATION\s*[:=]/i,/sk-[A-Za-z0-9]{24,}/,/service-role-test|server-only-secret/i];
 function scan(root){
  const files=[],violations=[];
  function walk(dir){
