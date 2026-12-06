@@ -1,5 +1,5 @@
 -- Collector global AI spend cap and per-model cost attribution.
--- Apply after 001_billing_and_ai_usage.sql. No existing usage rows are rewritten.
+-- Apply after 001_billing_and_ai_usage.sql. Existing usage is backfilled into the global ledger.
 create table if not exists public.collector_ai_global_budgets (
   period_start date primary key,
   period_end date not null,
@@ -12,6 +12,23 @@ create table if not exists public.collector_ai_global_budgets (
 alter table public.collector_ai_usage
   add column if not exists operation text not null default 'interpret',
   add column if not exists global_budget_microusd bigint;
+-- Preserve this month's spend when enabling the global cap on an existing installation.
+-- The max-bigint budget is a temporary sentinel: the first new reservation clamps it to
+-- the configured global cap via the trigger below. Mark legacy rows so their later settlement
+-- (or stale-reservation cleanup) also updates the global ledger.
+lock table public.collector_ai_usage in share row exclusive mode;
+update public.collector_ai_usage
+  set global_budget_microusd=9223372036854775807
+  where global_budget_microusd is null;
+insert into public.collector_ai_global_budgets(
+  period_start,period_end,budget_microusd,used_microusd,reserved_microusd
+)
+select period_start,(period_start + interval '1 month')::date,9223372036854775807,
+  coalesce(sum(case when status<>'reserved' then actual_microusd else 0 end),0)::bigint,
+  coalesce(sum(case when status='reserved' then reserved_microusd else 0 end),0)::bigint
+from public.collector_ai_usage
+group by period_start
+on conflict(period_start) do nothing;
 
 create or replace function public.collector_sync_global_ai_usage()
 returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
