@@ -25,7 +25,7 @@ Obligatorii pentru AI și billing:
 - `AI_MONTHLY_BUDGET_USD` — buget maxim AI inclus per utilizator/lună; implicit 1 USD.
 - `AI_GLOBAL_MONTHLY_BUDGET_RON` — plafon global pentru consumul AI al întregii aplicații; implicit 200 RON/lună (din plafonul operațional total de 500 RON, restul fiind rezervat infrastructurii și costurilor fixe).
 - `AI_BUDGET_USD_TO_RON` — cursul de conversie buget USD→RON folosit pentru rezervarea atomică; implicit 4,5. Actualizează-l înainte de fiecare lună dacă rata de schimb s-a modificat.
-- `OPENAI_MODEL_PRICING_JSON` — catalog JSON opțional pentru modele fără tarif built-in verificat, de forma `{"gpt-custom":{"inputUsdPerMillion":0.4,"outputUsdPerMillion":1.6}}`. Modelele necunoscute sunt blocate fail-closed; nu există tarif generic de rezervă. Tarifele Standard built-in (USD/1M tokeni) verificate la 06.12.2026: `gpt-6.2-sol` 2/10, `gpt-6.2-astra` 8/40, `gpt-6.1-sol` 2/10, `gpt-6-astra` 10/50, `gpt-6.1-terra` 0.5/2.5, `gpt-6-luna` 0.05/0.25. Verifică sursa oficială înainte de actualizări.
+- `OPENAI_TRANSCRIPTION_PRICING_JSON` — catalog JSON opțional pentru tarife per minut ale modelelor de transcriere personalizate; modelele necunoscute sunt blocate fail-closed.\n- `OPENAI_MODEL_PRICING_JSON` — catalog JSON opțional pentru modele fără tarif built-in verificat, de forma `{"gpt-custom":{"inputUsdPerMillion":0.4,"outputUsdPerMillion":1.6}}`. Modelele necunoscute sunt blocate fail-closed; nu există tarif generic de rezervă. Tarifele Standard built-in (USD/1M tokeni) verificate la 06.12.2026: `gpt-6.2-sol` 2/10, `gpt-6.2-astra` 8/40, `gpt-6.1-sol` 2/10, `gpt-6-astra` 10/50, `gpt-6.1-terra` 0.5/2.5, `gpt-6-luna` 0.05/0.25. Verifică sursa oficială înainte de actualizări.
 
 ### Buget global și estimare
 
