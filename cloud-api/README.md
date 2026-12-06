@@ -23,7 +23,18 @@ Obligatorii pentru AI și billing:
 - `REVENUECAT_PRO_PRODUCT_IDS` — lista separată prin virgulă a product ID-urilor care acordă Collector Pro. Nu acceptăm automat orice produs din RevenueCat.
 - `REVENUECAT_PRO_ENTITLEMENT_ID` — identificatorul entitlement-ului din RevenueCat; implicit `pro`.
 - `AI_MONTHLY_BUDGET_USD` — buget maxim AI inclus per utilizator/lună; implicit 1 USD.
-- `OPENAI_INPUT_USD_PER_MILLION` și `OPENAI_OUTPUT_USD_PER_MILLION` — tarifele modelului configurat, exprimate în USD per milion tokeni; defaulturile sunt 2 și 10 și trebuie sincronizate cu tariful real al modelului.
+- `AI_GLOBAL_MONTHLY_BUDGET_RON` — plafon global pentru consumul AI al întregii aplicații; implicit 200 RON/lună (din plafonul operațional total de 500 RON, restul fiind rezervat infrastructurii și costurilor fixe).
+- `AI_BUDGET_USD_TO_RON` — cursul de conversie buget USD→RON folosit pentru rezervarea atomică; implicit 4,5. Actualizează-l înainte de fiecare lună dacă rata de schimb s-a modificat.
+- `OPENAI_MODEL_PRICING_JSON` — catalog JSON cu tarife per model, de forma `{"gpt-6.2-sol":{"inputUsdPerMillion":2,"outputUsdPerMillion":10}}`. Aceste valori sunt exemplificative; setează tarifele publicate pentru modelul exact folosit. Catalogul are prioritate față de variabilele legacy.
+- `OPENAI_INPUT_USD_PER_MILLION` și `OPENAI_OUTPUT_USD_PER_MILLION` — fallback legacy pentru modele fără intrare în catalog; defaulturile sunt 2 și 10 și trebuie sincronizate cu tariful real al modelului.
+
+### Buget global și estimare
+
+- Aplică în ordine `001_billing_and_ai_usage.sql`, apoi `002_global_ai_budget_and_pricing.sql`. Migrarea 002 adaugă contorizare globală atomică în aceeași tranzacție ca rezervarea per-utilizator.
+- Toate operațiunile AI (interpretare, transcriere, analiză foto și comparație foto) rezervă plafonul global și plafonul individual înainte de apelul providerului. La atingerea plafonului global, API răspunde cu `429 global_monthly_budget_exceeded`; funcțiile locale Core rămân disponibile.
+- Interpretarea și Vision se regularizează după tokenii raportați de OpenAI, folosind tariful asociat modelului efectiv. Dacă usage lipsește/incomplet, se aplică estimarea conservatoare și răspunsul marchează `usageSource=conservative_fallback`.
+- Transcrierea nu expune token usage echivalent; succesul este taxat la plafonul per-request configurat, nu la o durată pretins exactă. Această limitare este explicită până la o măsurare fiabilă a duratei audio.
+- Coloana `operation` și tabelul `collector_ai_global_budgets` permit auditarea consumului total și pe categorii, fără a muta date personale în analytics.
 
 Alte variabile:
 - `PORT` — implicit 8080.
