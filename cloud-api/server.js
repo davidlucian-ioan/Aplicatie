@@ -5,7 +5,8 @@ const {OpenAIProvider}=require('../collector-v11/ai/provider-openai');
 const {OpenAITranscriptionProvider,AUDIO_FORMATS}=require('../collector-v11/ai/provider-openai-transcription');
 const {safeContext}=require('../collector-v11/ai/context-sanitizer');
 const {SupabaseBillingService}=require('./billing-service');
-const {estimateTextCostMicrousd,globalBudgetMicrousd,ratesForModel}=require('./pricing');
+const {estimateTextCostMicrousd,estimateTranscriptionCostMicrousd,transcriptionRateForModel,globalBudgetMicrousd,ratesForModel}=require('./pricing');
+const {probeAudioDurationSeconds}=require('./audio-duration');
 const {OpenAIVisionProvider}=require('../collector-v11/ai/provider-openai-vision');
 
 const MAX_BODY=128*1024;
@@ -34,7 +35,7 @@ function timestampToIso(value){
  const date=new Date(timestamp);
  return Number.isFinite(date.getTime())?date.toISOString():null;
 }
-function createCloudServer({env=process.env,fetchImpl=global.fetch,providerFactory=()=>new OpenAIProvider(),transcriptionProviderFactory=null,visionProviderFactory=null,billingService=null,now=()=>Date.now()}={}){
+function createCloudServer({env=process.env,fetchImpl=global.fetch,providerFactory=()=>new OpenAIProvider(),transcriptionProviderFactory=null,visionProviderFactory=null,audioDurationProbe=probeAudioDurationSeconds,billingService=null,now=()=>Date.now()}={}){
  const hits=new Map();
  let activeTranscriptions=0;
  const billing=billingService||new SupabaseBillingService({supabaseUrl:env.SUPABASE_URL,serviceRoleKey:env.SUPABASE_SERVICE_ROLE_KEY,fetchImpl});
@@ -168,7 +169,14 @@ function readJson(req,limit=MAX_BODY){
     activeTranscriptions++;
     try{
      const audio=await readAudio(req);
-     const reserveMicrousd=Math.ceil(maxRequestUsd*1_000_000),budgetMicrousd=Math.floor(positiveNumber(env.AI_MONTHLY_BUDGET_USD,1)*1_000_000);
+     const transcriptionModel=env.OPENAI_TRANSCRIPTION_MODEL||'gpt-transcribe';
+     const durationSeconds=await audioDurationProbe(audio,contentType);
+     const estimate=estimateTranscriptionCostMicrousd({durationSeconds,model:transcriptionModel,env});
+     const reserveMicrousd=estimate.costMicrousd;
+     if(reserveMicrousd>Math.ceil(maxRequestUsd*1_000_000)){
+      send(res,413,{error:'Înregistrarea depășește durata maximă permisă de plafonul de cost configurat.',code:'transcription_cost_cap_exceeded',durationSeconds,maxRequestUsd});return;
+     }
+     const budgetMicrousd=Math.floor(positiveNumber(env.AI_MONTHLY_BUDGET_USD,1)*1_000_000);
      const {periodStart,periodEnd}=monthWindow(now()),requestId=randomUUID();
      const reservation=await billing.reserve({userId,requestId,periodStart,periodEnd,budgetMicrousd,reserveMicrousd,...budgetReservationOptions('transcribe')});
      if(!reservation?.allowed){
@@ -189,7 +197,7 @@ function readJson(req,limit=MAX_BODY){
      // The transcription API does not provide usage tokens. Charge the configured per-request ceiling conservatively.
      const settled=await billing.settle({userId,requestId,actualMicrousd:reserveMicrousd,inputTokens:0,outputTokens:0,model:transcriptionProvider?.model||env.OPENAI_TRANSCRIPTION_MODEL||'gpt-transcribe'});
      send(res,200,{provider:'openai',model:transcriptionProvider?.model||env.OPENAI_TRANSCRIPTION_MODEL||'gpt-transcribe',text:result.text,
-      usage:{estimatedCostUsd:reserveMicrousd/1_000_000,transcriptionCostCapUsd:maxRequestUsd,monthlyBudgetUsd:budgetMicrousd/1_000_000,usedUsd:Number(settled?.used_microusd||0)/1_000_000}});
+      usage:{durationSeconds,estimatedCostUsd:reserveMicrousd/1_000_000,transcriptionCostCapUsd:maxRequestUsd,pricingSource:estimate.rates.source,monthlyBudgetUsd:budgetMicrousd/1_000_000,usedUsd:Number(settled?.used_microusd||0)/1_000_000}});
     }finally{activeTranscriptions=Math.max(0,activeTranscriptions-1)}
     return;
    }
@@ -247,7 +255,10 @@ function readJson(req,limit=MAX_BODY){
     }:null;
     const configured=providerConfigured&&billingConfigured&&hasPro;
     const transcriptionMaxRequestUsd=Number(env.OPENAI_TRANSCRIPTION_MAX_REQUEST_USD);
-    const transcriptionConfigured=providerConfigured&&billingConfigured&&Number.isFinite(transcriptionMaxRequestUsd)&&transcriptionMaxRequestUsd>0;
+    const transcriptionModel=env.OPENAI_TRANSCRIPTION_MODEL||'gpt-transcribe';
+    let transcriptionPricingConfigured=true;
+    try{transcriptionRateForModel(transcriptionModel,env)}catch{transcriptionPricingConfigured=false}
+    const transcriptionConfigured=providerConfigured&&billingConfigured&&transcriptionPricingConfigured&&Number.isFinite(transcriptionMaxRequestUsd)&&transcriptionMaxRequestUsd>0;
     const visionMaxRequestUsd=Number(env.OPENAI_VISION_MAX_REQUEST_USD||0.05),visionConfigured=providerConfigured&&billingConfigured&&Number.isFinite(visionMaxRequestUsd)&&visionMaxRequestUsd>0&&visionMaxRequestUsd<=1;
     const visionCompareMaxRequestUsd=Number(env.OPENAI_VISION_COMPARE_MAX_REQUEST_USD||0.08),visionCompareConfigured=providerConfigured&&billingConfigured&&Number.isFinite(visionCompareMaxRequestUsd)&&visionCompareMaxRequestUsd>0&&visionCompareMaxRequestUsd<=1;
     send(res,200,{provider:'openai',configured,aiAvailable:configured,transcriptionAvailable:transcriptionConfigured&&hasPro,transcriptionConfigured,transcriptionMaxRequestUsd:transcriptionConfigured?transcriptionMaxRequestUsd:null,visionAvailable:visionConfigured&&hasPro,visionConfigured,visionMaxRequestUsd:visionConfigured?visionMaxRequestUsd:null,visionCompareAvailable:visionCompareConfigured&&hasPro,visionCompareConfigured,visionCompareMaxRequestUsd:visionCompareConfigured?visionCompareMaxRequestUsd:null,providerConfigured,billingConfigured,
