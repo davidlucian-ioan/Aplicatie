@@ -1,7 +1,1 @@
-FROM node:22-alpine
-WORKDIR /app
-COPY collector-v11/ai ./collector-v11/ai
-COPY cloud-api ./cloud-api
-ENV NODE_ENV=production PORT=8080
-EXPOSE 8080
-CMD ["node","cloud-api/server.js"]
+FROM node:22-alpine\nRUN apk add --no-cache ffmpeg\nWORKDIR /app\nCOPY collector-v11/ai ./collector-v11/ai\nCOPY cloud-api ./cloud-api\nENV NODE_ENV=production PORT=8080\nEXPOSE 8080\nCMD ["node","cloud-api/server.js"]\n
