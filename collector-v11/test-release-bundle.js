@@ -55,11 +55,15 @@ test('release audit scans nested files rather than only the bundle root',async()
 
 test('release audit rejects symbolic links instead of silently skipping their targets',async()=>{
  await withBundle(async root=>{
-  await fs.writeFile(path.join(root,'outside-secret.txt'),'OPENAI_API_KEY="placeholder"');
-  await fs.symlink(path.join(root,'outside-secret.txt'),path.join(root,'linked-config.js'));
-  const result=scan(root);
-  assert.equal(result.files,1);
-  assert.deepEqual(result.violations,['Symbolic link: linked-config.js']);
+  const outside=await fs.mkdtemp(path.join(os.tmpdir(),'collector-outside-file-'));
+  try{
+   const target=path.join(outside,'secret.js');
+   await fs.writeFile(target,'OPENAI_API_KEY="placeholder"');
+   await fs.symlink(target,path.join(root,'linked-config.js'));
+   const result=scan(root);
+   assert.equal(result.files,0);
+   assert.deepEqual(result.violations,['Symbolic link: linked-config.js']);
+  }finally{await fs.rm(outside,{recursive:true,force:true})}
  });
 });
 
