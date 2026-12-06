@@ -97,9 +97,16 @@ begin
       'used_microusd',v_budget.used_microusd,'reserved_microusd',v_budget.reserved_microusd,
       'budget_microusd',v_budget.budget_microusd);
   end if;
-  insert into public.collector_ai_usage(request_id,user_id,period_start,reserved_microusd,status,
-    operation,global_budget_microusd)
-    values(p_request_id,p_user_id,p_period_start,p_reserve_microusd,'reserved',p_operation,p_global_budget_microusd);
+  begin
+    insert into public.collector_ai_usage(request_id,user_id,period_start,reserved_microusd,status,
+      operation,global_budget_microusd)
+      values(p_request_id,p_user_id,p_period_start,p_reserve_microusd,'reserved',p_operation,p_global_budget_microusd);
+  exception when others then
+    if sqlerrm='global_ai_budget_exceeded' then
+      return jsonb_build_object('allowed',false,'reason','global_monthly_budget_exceeded');
+    end if;
+    raise;
+  end;
   update public.collector_ai_budgets set reserved_microusd=reserved_microusd+p_reserve_microusd,updated_at=now()
     where user_id=p_user_id and period_start=p_period_start;
   return jsonb_build_object('allowed',true,'budget_microusd',v_budget.budget_microusd,
