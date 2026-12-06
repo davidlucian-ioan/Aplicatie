@@ -117,3 +117,6 @@ revoke all on function public.collector_reserve_ai_usage_v2(uuid,uuid,date,date,
 grant execute on function public.collector_reserve_ai_usage_v2(uuid,uuid,date,date,bigint,bigint,bigint,text) to service_role;
 alter table public.collector_ai_global_budgets enable row level security;
 revoke all on public.collector_ai_global_budgets from anon,authenticated;
+
+revoke all on function public.collector_sync_global_ai_usage() from public,anon,authenticated;
+revoke all on function public.collector_reserve_ai_usage(uuid,uuid,date,date,bigint,bigint) from public,anon,authenticated,service_role;
