@@ -7,7 +7,7 @@ Backend Node.js separat pentru aplicația mobilă. API-ul nu trebuie expus publi
 - `GET /health` — health check public, fără date personale.
 - `GET /api/ai/status` — necesită token Supabase; returnează starea providerului, entitlement-ul Pro verificat server-side și disponibilitatea AI pentru utilizator.
 - `POST /api/ai/interpret` — necesită sesiune Supabase validă, entitlement Pro activ și buget lunar disponibil; rezervă bugetul înainte de OpenAI și regularizează consumul după răspuns.
-- `POST /api/ai/transcribe` — necesită sesiune Supabase validă, entitlement Pro și plafon de cost per înregistrare configurat; acceptă doar formatele audio permise, limitează fișierul la 25 MB și contabilizează conservator plafonul înainte de a apela OpenAI.
+- `POST /api/ai/transcribe` — necesită sesiune Supabase validă, entitlement Pro și plafon de cost per înregistrare configurat; acceptă formatele audio permise, limitează fișierul la 25 MB, măsoară durata server-side și rezervă costul estimat înainte de apelul OpenAI.
 - `POST /api/billing/revenuecat-webhook` — webhook RevenueCat autentificat cu secret; evenimentele sunt persistate idempotent.
 - `DELETE /api/account` — șterge utilizatorul Supabase autentificat; cere cheia administrativă server-side.
 
