@@ -8,12 +8,14 @@ test('Supabase billing RPC folosește service role numai server-side',async()=>{
  const service=new SupabaseBillingService({supabaseUrl:'https://project.supabase.co/',serviceRoleKey:'server-secret',fetchImpl:async(url,options)=>{
   call={url,options};return {ok:true,json:async()=>({allowed:true})};
  }});
- const result=await service.reserve({userId:'user-uuid',requestId:'request-uuid',periodStart:'2026-11-01',periodEnd:'2026-12-01',budgetMicrousd:1000000,reserveMicrousd:20000});
+ const result=await service.reserve({userId:'user-uuid',requestId:'request-uuid',periodStart:'2026-11-01',periodEnd:'2026-12-01',budgetMicrousd:1000000,reserveMicrousd:20000,globalBudgetMicrousd:50000000,operation:'interpret'});
  assert.equal(result.allowed,true);
  assert.equal(call.url,'https://project.supabase.co/rest/v1/rpc/collector_reserve_ai_usage');
  assert.equal(call.options.headers.apikey,'server-secret');
  assert.equal(call.options.headers.Authorization,'Bearer server-secret');
  assert.equal(JSON.parse(call.options.body).p_reserve_microusd,20000);
+ assert.equal(JSON.parse(call.options.body).p_global_budget_microusd,50000000);
+ assert.equal(JSON.parse(call.options.body).p_operation,'interpret');
 });
 test('entitlement lookup is scoped to the authenticated user',async()=>{
  let url='';
@@ -106,4 +108,14 @@ test('monthly AI budget reductions apply immediately while increases wait for ne
  const reselect=sql.indexOf('select \* into v_budget from public.collector_ai_budgets',clamp);
  const usageCheck=sql.indexOf('v_budget.used_microusd + v_budget.reserved_microusd + p_reserve_microusd > v_budget.budget_microusd');
  assert.ok(select<clamp&&clamp<reselect&&reselect<usageCheck,'budget must be clamped and re-read before the atomic allowance check');
+});
+
+test('global AI budget migration atomically accounts reservations and settlements',()=>{
+ const fs=require('node:fs'),path=require('node:path');
+ const sql=fs.readFileSync(path.join(__dirname,'migrations','002_global_ai_budget_and_pricing.sql'),'utf8');
+ assert.match(sql,/collector_ai_global_budgets/);
+ assert.match(sql,/collector_sync_global_ai_usage/);
+ assert.match(sql,/used_microusd=used_microusd\+new\.actual_microusd/);
+ assert.match(sql,/global_ai_budget_exceeded/);
+ assert.match(sql,/collector_reserve_ai_usage_v2/);
 });
