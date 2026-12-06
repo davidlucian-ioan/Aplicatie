@@ -29,7 +29,7 @@ Obligatorii pentru AI și billing:
 
 ### Buget global și estimare
 
-- Aplică în ordine `001_billing_and_ai_usage.sql`, apoi `002_global_ai_budget_and_pricing.sql`. Migrarea 002 adaugă contorizare globală atomică în aceeași tranzacție ca rezervarea per-utilizator.
+- Aplică în ordine `001_billing_and_ai_usage.sql`, apoi `002_global_ai_budget_and_pricing.sql`. Migrarea 002 preia și istoricul existent (consum și rezervări active) în ledger-ul global, apoi aplică plafonul atomic în aceeași tranzacție ca rezervarea per-utilizator.
 - Toate operațiunile AI (interpretare, transcriere, analiză foto și comparație foto) rezervă plafonul global și plafonul individual înainte de apelul providerului. La atingerea plafonului global, API răspunde cu `429 global_monthly_budget_exceeded`; funcțiile locale Core rămân disponibile.
 - Interpretarea și Vision se regularizează după tokenii raportați de OpenAI, folosind tariful Standard asociat modelului efectiv (catalog configurat sau catalog built-in verificat). Dacă usage lipsește/incomplet, se aplică estimarea conservatoare și răspunsul marchează `usageSource=conservative_fallback`.
 - Transcrierea nu expune token usage echivalent; succesul este taxat la plafonul per-request configurat, nu la o durată pretins exactă. Prețul publicat pentru `gpt-transcribe` este per minut ($0.0045/min), însă endpoint-ul actual nu primește o durată audio verificată din răspuns; până la implementarea măsurării server-side a duratei, Collector contabilizează plafonul configurat per cerere, conservator, nu pretinde că este costul exact. Tarifele sunt documentate la https://developers.openai.com/api/docs/pricing.
