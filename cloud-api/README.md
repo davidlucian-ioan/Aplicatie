@@ -25,15 +25,15 @@ Obligatorii pentru AI și billing:
 - `AI_MONTHLY_BUDGET_USD` — buget maxim AI inclus per utilizator/lună; implicit 1 USD.
 - `AI_GLOBAL_MONTHLY_BUDGET_RON` — plafon global pentru consumul AI al întregii aplicații; implicit 200 RON/lună (din plafonul operațional total de 500 RON, restul fiind rezervat infrastructurii și costurilor fixe).
 - `AI_BUDGET_USD_TO_RON` — cursul de conversie buget USD→RON folosit pentru rezervarea atomică; implicit 4,5. Actualizează-l înainte de fiecare lună dacă rata de schimb s-a modificat.
-- `OPENAI_MODEL_PRICING_JSON` — catalog JSON cu tarife per model, de forma `{"gpt-6.2-sol":{"inputUsdPerMillion":2,"outputUsdPerMillion":10}}`. Aceste valori sunt exemplificative; setează tarifele publicate pentru modelul exact folosit. Catalogul are prioritate față de variabilele legacy.
+- `OPENAI_MODEL_PRICING_JSON` — catalog JSON cu tarife per model, de forma `{"gpt-custom":{"inputUsdPerMillion":0.4,"outputUsdPerMillion":1.6}}`. Catalogul are prioritate față de tarifele built-in și variabilele legacy. Codul include tarife Standard pentru modelele OpenAI documentate `gpt-6.2-sol` ($2/$10), `gpt-6-luna` ($0.10/$0.50), `gpt-6.1-terra` ($1/$5) și `gpt-6.2-astra` ($8/$40) per milion de tokeni; verifică tarifele înainte de deploy.
 - `OPENAI_INPUT_USD_PER_MILLION` și `OPENAI_OUTPUT_USD_PER_MILLION` — fallback legacy pentru modele fără intrare în catalog; defaulturile sunt 2 și 10 și trebuie sincronizate cu tariful real al modelului.
 
 ### Buget global și estimare
 
 - Aplică în ordine `001_billing_and_ai_usage.sql`, apoi `002_global_ai_budget_and_pricing.sql`. Migrarea 002 adaugă contorizare globală atomică în aceeași tranzacție ca rezervarea per-utilizator.
 - Toate operațiunile AI (interpretare, transcriere, analiză foto și comparație foto) rezervă plafonul global și plafonul individual înainte de apelul providerului. La atingerea plafonului global, API răspunde cu `429 global_monthly_budget_exceeded`; funcțiile locale Core rămân disponibile.
-- Interpretarea și Vision se regularizează după tokenii raportați de OpenAI, folosind tariful asociat modelului efectiv. Dacă usage lipsește/incomplet, se aplică estimarea conservatoare și răspunsul marchează `usageSource=conservative_fallback`.
-- Transcrierea nu expune token usage echivalent; succesul este taxat la plafonul per-request configurat, nu la o durată pretins exactă. Această limitare este explicită până la o măsurare fiabilă a duratei audio.
+- Interpretarea și Vision se regularizează după tokenii raportați de OpenAI, folosind tariful Standard asociat modelului efectiv (catalog configurat sau catalog built-in). Dacă usage lipsește/incomplet, se aplică estimarea conservatoare și răspunsul marchează `usageSource=conservative_fallback`.
+- Transcrierea nu expune token usage echivalent; succesul este taxat la plafonul per-request configurat, nu la o durată pretins exactă. Prețul publicat pentru `gpt-transcribe` este per minut ($0.0045/min), însă endpoint-ul actual nu primește o durată audio verificată din răspuns; până la implementarea măsurării server-side a duratei, Collector contabilizează plafonul configurat per cerere, conservator, nu pretinde că este costul exact. Tarifele sunt documentate la https://developers.openai.com/api/docs/pricing.
 - Coloana `operation` și tabelul `collector_ai_global_budgets` permit auditarea consumului total și pe categorii, fără a muta date personale în analytics.
 
 Alte variabile:
