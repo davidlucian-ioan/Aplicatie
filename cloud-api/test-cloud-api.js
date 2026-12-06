@@ -308,7 +308,7 @@ test('transcription cloud endpoint authenticates, reserves a fixed cost ceiling 
  const calls={reserve:[],settle:[],provider:0};
  const billingService={configured:true,
   reserve:async value=>{calls.reserve.push(value);return {allowed:true}},
-  settle:async value=>{calls.settle.push(value);return {used_microusd:40_000}}
+  settle:async value=>{calls.settle.push(value);return {used_microusd:4_500}}
  };
  const env={...baseEnv,OPENAI_TRANSCRIPTION_MAX_REQUEST_USD:'0.04'};
  await withServer({env,fetchImpl:authFetch(),billingService,
