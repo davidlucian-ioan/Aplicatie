@@ -52,10 +52,11 @@ class SupabaseBillingService {
       p_is_pro_product:isProProduct,p_cancel_reason:cancelReason||null
     });
   }
-  async reserve({userId,requestId=randomUUID(),periodStart,periodEnd,budgetMicrousd,reserveMicrousd}){
-    const result=await this.rpc('collector_reserve_ai_usage',{
+  async reserve({userId,requestId=randomUUID(),periodStart,periodEnd,budgetMicrousd,reserveMicrousd,globalBudgetMicrousd,operation='interpret'}){
+    const result=await this.rpc('collector_reserve_ai_usage_v2',{
       p_user_id:userId,p_request_id:requestId,p_period_start:periodStart,p_period_end:periodEnd,
-      p_budget_microusd:budgetMicrousd,p_reserve_microusd:reserveMicrousd
+      p_budget_microusd:budgetMicrousd,p_reserve_microusd:reserveMicrousd,
+      p_global_budget_microusd:globalBudgetMicrousd,p_operation:operation
     });
     return {requestId,...(result||{})};
   }
