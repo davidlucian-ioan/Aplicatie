@@ -277,6 +277,7 @@ function readJson(req,limit=MAX_BODY){
     const reason=reservation?.reason;
     if(reason==='subscription_required'){send(res,403,{error:'Collector Pro este necesar pentru interpretarea AI.',code:'subscription_required'});return}
     if(reason==='monthly_budget_exceeded'){send(res,429,{error:'Ai atins bugetul AI inclus în abonament pentru această lună.',code:'monthly_budget_exceeded'});return}
+    if(reason==='global_monthly_budget_exceeded'){send(res,429,{error:'Bugetul AI global al aplicației pentru această lună a fost atins. Funcțiile locale rămân disponibile.',code:'global_monthly_budget_exceeded'});return}
     send(res,409,{error:'Cererea AI nu a putut fi rezervată în siguranță.',code:reason||'reservation_rejected'});return;
    }
    let provider=null,interpretation=null;
