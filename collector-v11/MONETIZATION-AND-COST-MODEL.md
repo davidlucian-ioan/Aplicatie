@@ -203,3 +203,17 @@ This replaces the earlier one-Pro-tier pricing hypothesis:
 - One authoritative capability/entitlement model, server-side quota reservation/settlement and tier budget enforcement; test trial, each tier, expiry, cancellation, grace/billing issue, refund and restore.
 
 Implementation audit: current branch has one RevenueCat `pro` entitlement and active-Pro cloud AI gate; tier mapping, tier budgets, trial onboarding/paywall and validated store intro-offer configuration are gaps. See `PRODUCT-DECISIONS-2026-11-26.md`.
+
+
+## 7. Implementare buget global și cost efectiv — 2026-12-06
+
+În branch-ul `feature/openai-provider-integration` a fost adăugată migrarea `cloud-api/migrations/002_global_ai_budget_and_pricing.sql`:
+- Plafon global AI configurabil, implicit **200 RON/lună**, separat de plafonul individual implicit de 1 USD/utilizator/lună.
+- Conversie RON→USD configurabilă prin `AI_BUDGET_USD_TO_RON` (implicit 4,5); limita globală este rezervată atomic în aceeași tranzacție PostgreSQL ca limita individuală.
+- Evidență globală per lună și categorie operațională: interpret, transcribe, vision, vision_compare.
+- Costul interpretării și Vision se regularizează din tokenii raportați de provider și tariful modelului folosit; catalog built-in pentru GPT-6.2 Sol, GPT-6 Luna, GPT-6.1 Terra și GPT-6.2 Astra, cu override per model prin `OPENAI_MODEL_PRICING_JSON`.
+- Când providerul nu raportează usage complet, se folosește fallback conservator, marcat explicit în răspuns.
+- Transcrierea este contabilizată la plafonul maxim configurat per cerere, deoarece endpoint-ul actual nu furnizează o durată audio verificată; nu este prezentată ca estimare exactă per minut.
+- La epuizarea plafonului global, Cloud API refuză operațiunile AI înainte de apelul providerului; Core local rămâne funcțional.
+
+**Limitare operațională:** migrarea 002 și variabilele de mediu trebuie aplicate/configurate în proiectul Supabase și hostul real înainte ca plafonul să protejeze consumul din producție. CI validează logica și contractele cu mock-uri; nu confirmă un deploy sau tranzacții reale.
