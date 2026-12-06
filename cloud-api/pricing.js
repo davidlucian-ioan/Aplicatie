@@ -1,0 +1,38 @@
+'use strict';
+
+function positiveRate(value,label){
+  const n=Number(value);
+  if(!Number.isFinite(n)||n<0||n>100000)throw new TypeError('Tarif OpenAI invalid pentru '+label+'.');
+  return n;
+}
+function loadPricing(env=process.env){
+  let configured={};
+  if(env.OPENAI_MODEL_PRICING_JSON){
+    try{configured=JSON.parse(env.OPENAI_MODEL_PRICING_JSON)}catch{throw new TypeError('OPENAI_MODEL_PRICING_JSON trebuie să fie JSON valid.')}
+    if(!configured||typeof configured!=='object'||Array.isArray(configured))throw new TypeError('OPENAI_MODEL_PRICING_JSON trebuie să fie un obiect indexat după model.');
+  }
+  return configured;
+}
+function ratesForModel(model,env=process.env){
+  const configured=loadPricing(env),entry=configured[model];
+  if(entry){
+    return {model,inputUsdPerMillion:positiveRate(entry.inputUsdPerMillion,'input '+model),outputUsdPerMillion:positiveRate(entry.outputUsdPerMillion,'output '+model),source:'model_catalog'};
+  }
+  const input=positiveRate(env.OPENAI_INPUT_USD_PER_MILLION??2,'input fallback');
+  const output=positiveRate(env.OPENAI_OUTPUT_USD_PER_MILLION??10,'output fallback');
+  return {model,inputUsdPerMillion:input,outputUsdPerMillion:output,source:'legacy_fallback'};
+}
+function estimateTextCostMicrousd({inputTokens,outputTokens,model,env=process.env}){
+  if(!Number.isSafeInteger(inputTokens)||inputTokens<0||!Number.isSafeInteger(outputTokens)||outputTokens<0)throw new TypeError('Numărul de tokeni pentru estimarea costului este invalid.');
+  const rate=ratesForModel(model,env);
+  const cost=Math.ceil(inputTokens*rate.inputUsdPerMillion+outputTokens*rate.outputUsdPerMillion);
+  if(!Number.isSafeInteger(cost))throw new RangeError('Costul estimat depășește limita numerică sigură.');
+  return {costMicrousd:cost,rates:rate};
+}
+function globalBudgetMicrousd(env=process.env){
+  const ron=Number(env.AI_GLOBAL_MONTHLY_BUDGET_RON??200);
+  const fx=Number(env.AI_BUDGET_USD_TO_RON??4.5);
+  if(!Number.isFinite(ron)||ron<=0||ron>10000000||!Number.isFinite(fx)||fx<=0||fx>1000)throw new TypeError('Configurația plafonului global AI este invalidă.');
+  return Math.floor((ron/fx)*1_000_000);
+}
+module.exports={ratesForModel,estimateTextCostMicrousd,globalBudgetMicrousd};
