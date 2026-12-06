@@ -10,7 +10,7 @@ test('Supabase billing RPC folosește service role numai server-side',async()=>{
  }});
  const result=await service.reserve({userId:'user-uuid',requestId:'request-uuid',periodStart:'2026-11-01',periodEnd:'2026-12-01',budgetMicrousd:1000000,reserveMicrousd:20000,globalBudgetMicrousd:50000000,operation:'interpret'});
  assert.equal(result.allowed,true);
- assert.equal(call.url,'https://project.supabase.co/rest/v1/rpc/collector_reserve_ai_usage');
+ assert.equal(call.url,'https://project.supabase.co/rest/v1/rpc/collector_reserve_ai_usage_v2');
  assert.equal(call.options.headers.apikey,'server-secret');
  assert.equal(call.options.headers.Authorization,'Bearer server-secret');
  assert.equal(JSON.parse(call.options.body).p_reserve_microusd,20000);
