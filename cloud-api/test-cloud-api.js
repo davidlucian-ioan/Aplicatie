@@ -558,3 +558,33 @@ test('cloud transcription upload cap cannot be configured above the hard 25 MB c
   assert.equal(response.status,413);assert.equal(called,false);
  });
 });
+
+test('interpretarea regularizează costul din usage provider și tariful modelului',async()=>{
+ let reservation=null,settlement=null;
+ const billingService={...defaultBilling,
+  reserve:async value=>{reservation=value;return {allowed:true}},
+  settle:async value=>{settlement=value;return {settled:true,used_microusd:value.actualMicrousd}}
+ };
+ const env={...baseEnv,OPENAI_MODEL:'test-model',OPENAI_MODEL_PRICING_JSON:JSON.stringify({'test-model':{inputUsdPerMillion:0.4,outputUsdPerMillion:1.6}}),AI_GLOBAL_MONTHLY_BUDGET_RON:'200',AI_BUDGET_USD_TO_RON:'4.5'};
+ await withServer({env,fetchImpl:authFetch(),billingService,providerFactory:()=>({model:'test-model',interpret:async()=>({kind:'answer',usage:{inputTokens:1000,outputTokens:500}})})},async base=>{
+  const response=await fetch(base+'/api/ai/interpret',{method:'POST',headers:{Authorization:'Bearer valid-token','Content-Type':'application/json'},body:JSON.stringify({text:'Test cost' })});
+  assert.equal(response.status,200);
+  const body=await response.json();
+  assert.equal(body.usage.estimatedCostUsd,0.0012);
+  assert.equal(body.usage.usageSource,'provider_reported');
+  assert.equal(reservation.operation,'interpret');
+  assert.equal(reservation.globalBudgetMicrousd,Math.floor(200/4.5*1_000_000));
+  assert.equal(settlement.actualMicrousd,1200);
+  assert.equal(settlement.model,'test-model');
+ });
+});
+test('plafonul global oprește AI înainte de provider fără să atingă Core',async()=>{
+ let providerCalled=false;
+ const billingService={...defaultBilling,reserve:async()=>({allowed:false,reason:'global_monthly_budget_exceeded'})};
+ await withServer({env:baseEnv,fetchImpl:authFetch(),billingService,providerFactory:()=>({model:'test-model',interpret:async()=>{providerCalled=true;return {kind:'answer'}}})},async base=>{
+  const response=await fetch(base+'/api/ai/interpret',{method:'POST',headers:{Authorization:'Bearer valid-token','Content-Type':'application/json'},body:JSON.stringify({text:'Nu apela AI' })});
+  assert.equal(response.status,429);
+  assert.equal((await response.json()).code,'global_monthly_budget_exceeded');
+  assert.equal(providerCalled,false);
+ });
+});
