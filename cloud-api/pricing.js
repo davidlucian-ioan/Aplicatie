@@ -13,11 +13,18 @@ function loadPricing(env=process.env){
   }
   return configured;
 }
+const BUILTIN_STANDARD_PRICING=Object.freeze({
+  'gpt-6.2-sol':Object.freeze({inputUsdPerMillion:2,outputUsdPerMillion:10}),
+  'gpt-6-luna':Object.freeze({inputUsdPerMillion:0.1,outputUsdPerMillion:0.5}),
+  'gpt-6.1-terra':Object.freeze({inputUsdPerMillion:1,outputUsdPerMillion:5}),
+  'gpt-6.2-astra':Object.freeze({inputUsdPerMillion:8,outputUsdPerMillion:40})
+});
 function ratesForModel(model,env=process.env){
   const configured=loadPricing(env),entry=configured[model];
   if(entry){
     return {model,inputUsdPerMillion:positiveRate(entry.inputUsdPerMillion,'input '+model),outputUsdPerMillion:positiveRate(entry.outputUsdPerMillion,'output '+model),source:'model_catalog'};
   }
+  if(BUILTIN_STANDARD_PRICING[model])return {model,...BUILTIN_STANDARD_PRICING[model],source:'official_builtin'};
   const input=positiveRate(env.OPENAI_INPUT_USD_PER_MILLION??2,'input fallback');
   const output=positiveRate(env.OPENAI_OUTPUT_USD_PER_MILLION??10,'output fallback');
   return {model,inputUsdPerMillion:input,outputUsdPerMillion:output,source:'legacy_fallback'};
