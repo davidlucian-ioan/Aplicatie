@@ -9,23 +9,35 @@ test('pricing folosește tarifele configurate pentru modelul exact',()=>{
  assert.equal(result.costMicrousd,1200);
  assert.equal(result.rates.source,'model_catalog');
 });
-test('pricing indică explicit fallback-ul legacy când nu există tarif per model',()=>{
- const rates=ratesForModel('unmapped',{OPENAI_INPUT_USD_PER_MILLION:'2',OPENAI_OUTPUT_USD_PER_MILLION:'10'});
- assert.equal(rates.source,'legacy_fallback');
- assert.equal(rates.inputUsdPerMillion,2);
+test('pricing respinge modelele necunoscute în loc să folosească un tarif generic',()=>{
+ assert.throws(()=>ratesForModel('unmapped',{}),/Nu există tarif verificat/);
+ assert.throws(()=>ratesForModel('unmapped',{OPENAI_INPUT_USD_PER_MILLION:'2',OPENAI_OUTPUT_USD_PER_MILLION:'10'}),/Nu există tarif verificat/);
 });
-test('pricing respinge JSON invalid și tarife negative',()=>{
+test('pricing respinge JSON invalid, tarife negative și intrări incomplete',()=>{
  assert.throws(()=>ratesForModel('m',{OPENAI_MODEL_PRICING_JSON:'{' }));
  assert.throws(()=>ratesForModel('m',{OPENAI_MODEL_PRICING_JSON:JSON.stringify({m:{inputUsdPerMillion:-1,outputUsdPerMillion:1}})}));
+ assert.throws(()=>ratesForModel('m',{OPENAI_MODEL_PRICING_JSON:JSON.stringify({m:{inputUsdPerMillion:1}})}));
+});
+test('tarifele built-in corespund catalogului Standard publicat',()=>{
+ const expected={
+  'gpt-6.2-sol':[2,10],
+  'gpt-6.2-astra':[8,40],
+  'gpt-6.1-sol':[2,10],
+  'gpt-6-astra':[10,50],
+  'gpt-6.1-terra':[0.5,2.5],
+  'gpt-6-luna':[0.05,0.25]
+ };
+ for(const [model,[input,output]] of Object.entries(expected)){
+  const rates=ratesForModel(model,{});
+  assert.equal(rates.inputUsdPerMillion,input,model+' input');
+  assert.equal(rates.outputUsdPerMillion,output,model+' output');
+  assert.equal(rates.source,'official_builtin');
+ }
+});
+test('cost calculation rounds up to the nearest micro-USD',()=>{
+ assert.equal(estimateTextCostMicrousd({inputTokens:1,outputTokens:1,model:'gpt-6.2-sol',env:{}}).costMicrousd,12);
 });
 test('plafonul global este convertit din RON în micro-USD',()=>{
  assert.equal(globalBudgetMicrousd({AI_GLOBAL_MONTHLY_BUDGET_RON:'200',AI_BUDGET_USD_TO_RON:'4'}),50_000_000);
  assert.throws(()=>globalBudgetMicrousd({AI_GLOBAL_MONTHLY_BUDGET_RON:'0'}));
-});
-
-test('modelul implicit gpt-6.2-sol folosește tariful standard publicat, nu fallback generic',()=>{
- const rates=ratesForModel('gpt-6.2-sol',{});
- assert.equal(rates.inputUsdPerMillion,2);
- assert.equal(rates.outputUsdPerMillion,10);
- assert.equal(rates.source,'official_builtin');
 });
