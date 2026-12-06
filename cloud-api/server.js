@@ -253,7 +253,9 @@ function readJson(req,limit=MAX_BODY){
       remainingUsd:Math.max(0,Number(usage.budget_microusd||0)-Number(usage.used_microusd||0)-Number(usage.reserved_microusd||0))/1_000_000,
       periodEnd:usage.period_end
     }:null;
-    const configured=providerConfigured&&billingConfigured&&hasPro;
+    let modelPricing=null,modelPricingConfigured=true;
+    try{modelPricing=ratesForModel(env.OPENAI_MODEL||'gpt-6.2-sol',env)}catch{modelPricingConfigured=false}
+    const configured=providerConfigured&&billingConfigured&&hasPro&&modelPricingConfigured;
     const transcriptionMaxRequestUsd=Number(env.OPENAI_TRANSCRIPTION_MAX_REQUEST_USD);
     const transcriptionModel=env.OPENAI_TRANSCRIPTION_MODEL||'gpt-transcribe';
     let transcriptionPricingConfigured=true;
@@ -264,7 +266,7 @@ function readJson(req,limit=MAX_BODY){
     send(res,200,{provider:'openai',configured,aiAvailable:configured,transcriptionAvailable:transcriptionConfigured&&hasPro,transcriptionConfigured,transcriptionMaxRequestUsd:transcriptionConfigured?transcriptionMaxRequestUsd:null,visionAvailable:visionConfigured&&hasPro,visionConfigured,visionMaxRequestUsd:visionConfigured?visionMaxRequestUsd:null,visionCompareAvailable:visionCompareConfigured&&hasPro,visionCompareConfigured,visionCompareMaxRequestUsd:visionCompareConfigured?visionCompareMaxRequestUsd:null,providerConfigured,billingConfigured,
       entitlement:hasPro?'pro':'free',subscriptionExpiresAt:hasPro?entitlement.expires_at||null:null,
       aiUsage:usageSummary,accountDeletionEnabled:Boolean(env.SUPABASE_SERVICE_ROLE_KEY),
-      model:env.OPENAI_MODEL||'gpt-6.2-sol',pricing:ratesForModel(env.OPENAI_MODEL||'gpt-6.2-sol',env),globalAiBudgetRon:positiveNumber(env.AI_GLOBAL_MONTHLY_BUDGET_RON,200)});return;
+      model:env.OPENAI_MODEL||'gpt-6.2-sol',pricing:modelPricing,pricingConfigured:modelPricingConfigured,globalAiBudgetRon:positiveNumber(env.AI_GLOBAL_MONTHLY_BUDGET_RON,200)});return;
    }
    if(req.method!=='POST'){send(res,405,{error:'Metodă nepermisă.'});return}
    if(!String(req.headers['content-type']||'').toLowerCase().includes('application/json')){send(res,415,{error:'Content-Type trebuie să fie application/json.'});return}
