@@ -5,7 +5,7 @@ const {createCloudServer}=require('./server');
 
 const defaultBilling={configured:true,getEntitlement:async()=>({entitlement:'pro',is_active:true,expires_at:null}),getUsage:async()=>({budget_microusd:1000000,used_microusd:125000,reserved_microusd:25000,period_end:'2026-12-01'}),reserve:async()=>({allowed:true}),settle:async()=>({settled:true,used_microusd:13000})};
 async function withServer(options,run){
- const server=createCloudServer({...options,billingService:options.billingService||defaultBilling});
+ const server=createCloudServer({...options,audioDurationProbe:options.audioDurationProbe|| (async()=>60),billingService:options.billingService||defaultBilling});
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const address=server.address(),base='http://127.0.0.1:'+address.port;
  try{return await run(base)}finally{await new Promise(resolve=>server.close(resolve))}
@@ -312,22 +312,43 @@ test('transcription cloud endpoint authenticates, reserves a fixed cost ceiling 
  };
  const env={...baseEnv,OPENAI_TRANSCRIPTION_MAX_REQUEST_USD:'0.04'};
  await withServer({env,fetchImpl:authFetch(),billingService,
-  transcriptionProviderFactory:()=>({model:'test-transcribe-model',transcribe:async({audio,contentType})=>{
+  transcriptionProviderFactory:()=>({model:'gpt-transcribe',transcribe:async({audio,contentType})=>{
    calls.provider++;assert.equal(audio.toString(),'audio-bytes');assert.equal(contentType,'audio/webm');return {text:'Am notat două plante.'};
   }})},async base=>{
   const unauthorized=await fetch(base+'/api/ai/transcribe',{method:'POST',headers:{'Content-Type':'audio/webm'},body:Buffer.from('audio-bytes')});
   assert.equal(unauthorized.status,401);
   const response=await fetch(base+'/api/ai/transcribe',{method:'POST',headers:{Authorization:'Bearer valid-token','Content-Type':'audio/webm',Origin:'capacitor://localhost'},body:Buffer.from('audio-bytes')});
   assert.equal(response.status,200);const body=await response.json();
-  assert.equal(body.text,'Am notat două plante.');assert.equal(body.model,'test-transcribe-model');
-  assert.equal(body.usage.transcriptionCostCapUsd,0.04);assert.equal(body.usage.estimatedCostUsd,0.04);
+  assert.equal(body.text,'Am notat două plante.');assert.equal(body.model,'gpt-transcribe');
+  assert.equal(body.usage.transcriptionCostCapUsd,0.04);assert.equal(body.usage.estimatedCostUsd,0.0045);assert.equal(body.usage.durationSeconds,60);
   assert.equal(calls.provider,1);assert.equal(calls.reserve.length,1);assert.equal(calls.settle.length,1);
-  assert.equal(calls.reserve[0].reserveMicrousd,40_000);
-  assert.equal(calls.settle[0].actualMicrousd,40_000);assert.notEqual(calls.settle[0].failed,true);
-  assert.equal(calls.settle[0].model,'test-transcribe-model');
+  assert.equal(calls.reserve[0].reserveMicrousd,4_500);
+  assert.equal(calls.settle[0].actualMicrousd,4_500);assert.notEqual(calls.settle[0].failed,true);
+  assert.equal(calls.settle[0].model,'gpt-transcribe');
  });
 });
 
+test('transcription cost is calculated from verified audio duration and blocks above the request cap',async()=>{
+ let reserved=0,providerCalls=0;
+ const billingService={configured:true,reserve:async()=>{reserved++;return {allowed:true}},settle:async()=>({})};
+ await withServer({env:{...baseEnv,OPENAI_TRANSCRIPTION_MAX_REQUEST_USD:'0.04'},fetchImpl:authFetch(),billingService,
+  audioDurationProbe:async()=>600,
+  transcriptionProviderFactory:()=>({model:'gpt-transcribe',transcribe:async()=>{providerCalls++;return {text:'x'}}})},async base=>{
+  const response=await fetch(base+'/api/ai/transcribe',{method:'POST',headers:{Authorization:'Bearer valid-token','Content-Type':'audio/webm'},body:Buffer.from('audio')});
+  assert.equal(response.status,413);assert.equal((await response.json()).code,'transcription_cost_cap_exceeded');
+  assert.equal(reserved,0);assert.equal(providerCalls,0);
+ });
+});
+test('transcription duration probe failure fails closed before reservation or provider call',async()=>{
+ let reserved=0,providerCalls=0;
+ const billingService={configured:true,reserve:async()=>{reserved++;return {allowed:true}},settle:async()=>({})};
+ await withServer({env:{...baseEnv,OPENAI_TRANSCRIPTION_MAX_REQUEST_USD:'0.05'},fetchImpl:authFetch(),billingService,
+  audioDurationProbe:async()=>{throw Object.assign(new Error('probe failed'),{status:422})},
+  transcriptionProviderFactory:()=>({transcribe:async()=>{providerCalls++;return {text:'x'}}})},async base=>{
+  const response=await fetch(base+'/api/ai/transcribe',{method:'POST',headers:{Authorization:'Bearer valid-token','Content-Type':'audio/webm'},body:Buffer.from('audio')});
+  assert.equal(response.status,422);assert.equal(reserved,0);assert.equal(providerCalls,0);
+ });
+});
 test('cloud transcription stays disabled without a configured per-recording cost ceiling',async()=>{
  let providerCalls=0,reserveCalls=0;
  const billingService={configured:true,reserve:async()=>{reserveCalls++;return {allowed:true}},settle:async()=>({})};
@@ -363,9 +384,9 @@ test('cloud transcription releases its reservation after a provider failure',asy
  let settled=null;
  const billingService={configured:true,reserve:async()=>({allowed:true}),settle:async value=>{settled=value;return {}}};
  await withServer({env:{...baseEnv,OPENAI_TRANSCRIPTION_MAX_REQUEST_USD:'0.05'},fetchImpl:authFetch(),billingService,
-  transcriptionProviderFactory:()=>({model:'test-transcribe-model',transcribe:async()=>{throw Error('provider offline')}})},async base=>{
+  transcriptionProviderFactory:()=>({model:'gpt-transcribe',transcribe:async()=>{throw Error('provider offline')}})},async base=>{
   const response=await fetch(base+'/api/ai/transcribe',{method:'POST',headers:{Authorization:'Bearer valid-token','Content-Type':'audio/mp4'},body:Buffer.from('audio')});
-  assert.equal(response.status,502);assert.equal(settled.failed,true);assert.equal(settled.actualMicrousd,0);assert.equal(settled.model,'test-transcribe-model');
+  assert.equal(response.status,502);assert.equal(settled.failed,true);assert.equal(settled.actualMicrousd,0);assert.equal(settled.model,'gpt-transcribe');
  });
 });
 
