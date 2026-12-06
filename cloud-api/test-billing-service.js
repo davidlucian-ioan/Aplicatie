@@ -114,10 +114,10 @@ test('global AI budget migration atomically accounts reservations and settlement
  const fs=require('node:fs'),path=require('node:path');
  const sql=fs.readFileSync(path.join(__dirname,'migrations','002_global_ai_budget_and_pricing.sql'),'utf8');
  assert.match(sql,/collector_ai_global_budgets/);
- assert.match(sql,/lock table public\\.collector_ai_usage in share row exclusive mode/i);
- assert.match(sql,/sum\\(case when status='reserved' then reserved_microusd else 0 end\\)/i);
+ assert.match(sql,/lock table public\.collector_ai_usage in share row exclusive mode/i);
+ assert.match(sql,/sum\(case when status='reserved' then reserved_microusd else 0 end\)/i);
  assert.match(sql,/set global_budget_microusd=9223372036854775807/i);
- assert.match(sql,/on conflict\\(period_start\\) do nothing/i);
+ assert.match(sql,/on conflict\(period_start\) do nothing/i);
  assert.match(sql,/collector_sync_global_ai_usage/);
  assert.match(sql,/used_microusd=used_microusd\+new\.actual_microusd/);
  assert.match(sql,/global_ai_budget_exceeded/);
