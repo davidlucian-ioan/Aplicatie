@@ -314,3 +314,5 @@ header p{color:#687487;font-size:13px}
 /* Entity-linked local photo memory */
 .entity-photo-section{margin:1rem 0;padding:1rem;border:1px solid var(--border,#ddd);border-radius:1rem}.entity-photo-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:.8rem;margin-top:.8rem}.entity-photo-card{margin:0;min-width:0;border:1px solid var(--border,#ddd);border-radius:.8rem;overflow:hidden;background:var(--surface,#fff)}.entity-photo-card img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;background:#f3f4f6}.entity-photo-card figcaption{padding:.55rem;font-size:.78rem;overflow-wrap:anywhere}.entity-photo-section button{min-height:44px}.photo-analyze-button{width:100%;margin:.45rem 0 .55rem;font-size:.82rem}
 @media(max-width:640px){.entity-photo-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.collector-language-control{display:inline-flex;align-items:center;margin-right:.35rem}.collector-language-control select{min-width:5.8rem;max-width:7.5rem;padding:.45rem .55rem;font:inherit;font-size:.85rem}
