@@ -18,7 +18,7 @@ function authFetch(userId='user-1'){
   return {ok:true,json:async()=>({id:userId})};
  };
 }
-const baseEnv={OPENAI_MODEL_PRICING_JSON:JSON.stringify({'test-model':{inputUsdPerMillion:2,outputUsdPerMillion:10}}),SUPABASE_URL:'https://project.supabase.co',SUPABASE_ANON_KEY:'anon-test',OPENAI_API_KEY:'sk-server-only',OPENAI_MODEL:'test-model',SUPABASE_SERVICE_ROLE_KEY:'service-role-test',COLLECTOR_ALLOWED_ORIGINS:'capacitor://localhost,https://app.example.test'};
+const baseEnv={OPENAI_MODEL_PRICING_JSON:JSON.stringify({'test-model':{inputUsdPerMillion:2,outputUsdPerMillion:10},'vision-test':{inputUsdPerMillion:2,outputUsdPerMillion:10},'compare-test':{inputUsdPerMillion:2,outputUsdPerMillion:10}}),SUPABASE_URL:'https://project.supabase.co',SUPABASE_ANON_KEY:'anon-test',OPENAI_API_KEY:'sk-server-only',OPENAI_MODEL:'test-model',SUPABASE_SERVICE_ROLE_KEY:'service-role-test',COLLECTOR_ALLOWED_ORIGINS:'capacitor://localhost,https://app.example.test'};
 test('health este public, dar endpoint-urile AI cer sesiune autentificată',async()=>{
  await withServer({env:baseEnv,fetchImpl:authFetch(),providerFactory:()=>({model:'test-model',interpret:async()=>({kind:'answer'})})},async base=>{
   const health=await fetch(base+'/health');assert.equal(health.status,200);assert.equal((await health.json()).ok,true);
