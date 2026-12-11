@@ -16,6 +16,7 @@ const WEB_FILES=[
  'auth-client.js',
  'collector-auth-bundle.js',
  'subscriptions.js',
+ 'i18n.js',
  'app.js',
  'ai/core-port-browser.js',
  'ai/provider-openai-browser.js',
