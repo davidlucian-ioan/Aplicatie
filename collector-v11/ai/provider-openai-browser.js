@@ -55,7 +55,7 @@
     const auth=await authHeaders();if(!auth)throw new Error('Autentificarea cloud nu este configurată.');
     const imageDataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('Nu pot citi fotografia locală.'));reader.readAsDataURL(blob)});
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),75_000);let response;
-    try{response=await fetch(apiUrl('/api/ai/vision'),{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json',...auth},body:JSON.stringify({imageDataUrl,entity:{name:String(entity?.name||'').slice(0,120),type:String(entity?.type||'').slice(0,80)}}),signal:controller.signal})}
+    try{response=await fetch(apiUrl('/api/ai/vision'),{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json',...auth},body:JSON.stringify({imageDataUrl,locale:root.CollectorI18n?.locale()||'ro-RO',entity:{name:String(entity?.name||'').slice(0,120),type:String(entity?.type||'').slice(0,80)}}),signal:controller.signal})}
     catch(error){if(error?.name==='AbortError')throw new Error('Analiza fotografiei a depășit timpul de așteptare. Fotografia locală rămâne păstrată.');throw error}
     finally{clearTimeout(timer)}
     const body=await response.json().catch(()=>({}));
@@ -69,7 +69,7 @@
     const toDataUrl=blob=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error('Nu pot citi fotografia.'));reader.readAsDataURL(blob)});
     const [beforeDataUrl,afterDataUrl]=await Promise.all([toDataUrl(beforeBlob),toDataUrl(afterBlob)]);
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),90_000);
-    let response;try{response=await fetch(apiUrl('/api/ai/vision/compare'),{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json',...auth},body:JSON.stringify({beforeDataUrl,afterDataUrl,entity:{name:String(entity?.name||'').slice(0,120),type:String(entity?.type||'').slice(0,80)}}),signal:controller.signal})}catch(error){if(error?.name==='AbortError')throw Error('Comparația a expirat; fotografiile rămân salvate local.');throw error}finally{clearTimeout(timer)}
+    let response;try{response=await fetch(apiUrl('/api/ai/vision/compare'),{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json',...auth},body:JSON.stringify({beforeDataUrl,afterDataUrl,locale:root.CollectorI18n?.locale()||'ro-RO',entity:{name:String(entity?.name||'').slice(0,120),type:String(entity?.type||'').slice(0,80)}}),signal:controller.signal})}catch(error){if(error?.name==='AbortError')throw Error('Comparația a expirat; fotografiile rămân salvate local.');throw error}finally{clearTimeout(timer)}
     const body=await response.json().catch(()=>({}));if(!response.ok)throw Error(body.error||'Comparația fotografiilor a eșuat.');if(!body.comparison||typeof body.comparison.summary!=='string')throw Error('Răspuns comparație invalid.');return body;
   }
   root.CollectorOpenAIProvider={status,interpret,transcribe,analyzePhoto,comparePhotos};
