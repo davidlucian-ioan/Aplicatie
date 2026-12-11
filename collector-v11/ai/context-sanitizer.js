@@ -46,7 +46,7 @@ function safeContext(input) {
   const entities = Array.isArray(source.entities) ? source.entities.slice(0, 150) : [];
   const attributes = Array.isArray(source.attributes) ? source.attributes.slice(0, 100) : [];
   const safe = {
-    locale: typeof source.locale==='string' && /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,2}$/.test(source.locale) ? source.locale.slice(0,35) : 'ro-RO',
+    locale: ['ro-RO','en-GB'].includes(source.locale) ? source.locale : 'ro-RO',
     entities: entities.filter(isRecord).map(entity => ({
       id: String(entity.id || '').slice(0, 128),
       name: String(entity.name || '').slice(0, 160),
