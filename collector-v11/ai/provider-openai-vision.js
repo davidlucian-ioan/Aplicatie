@@ -25,13 +25,13 @@ class OpenAIVisionProvider{
   if(typeof fetchImpl!=='function')throw new TypeError('Fetch API indisponibil.');
   this.apiKey=apiKey;this.model=model;this.fetch=fetchImpl;this.timeoutMs=timeoutMs;
  }
- async analyze({imageDataUrl,entity={}}){
+ async analyze({imageDataUrl,entity={},locale='ro-RO'}){
   if(typeof imageDataUrl!=='string'||!/^data:image\/(jpeg|png|webp|gif);base64,/i.test(imageDataUrl))throw new TypeError('Imaginea trebuie să fie un data URL valid JPEG, PNG, WebP sau GIF.');
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),this.timeoutMs);
   try{
    const response=await this.fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:'Bearer '+this.apiKey,'Content-Type':'application/json'},signal:controller.signal,
     body:JSON.stringify({model:this.model,store:false,max_output_tokens:1200,
-     instructions:'Analizează imaginea pentru Collector, o memorie personală structurată. Descrie numai elementele vizibile; nu inventa identități, cauze, diagnostic, date sau contexte. Distinge observația de interpretare și exprimă incertitudinea. Dacă imaginea conține text, transcrie numai textul vizibil relevant. Nu deduce atribute sensibile ale persoanelor. Pentru plante/obiecte/proiecte, notează semne vizibile, schimbări, stare și detalii utile pentru urmărire în timp. Răspunde în română.',
+     instructions:'Analizează imaginea pentru Collector, o memorie personală structurată. Descrie numai elementele vizibile; nu inventa identități, cauze, diagnostic, date sau contexte. Distinge observația de interpretare și exprimă incertitudinea. Dacă imaginea conține text, transcrie numai textul vizibil relevant. Nu deduce atribute sensibile ale persoanelor. Pentru plante/obiecte/proiecte, notează semne vizibile, schimbări, stare și detalii utile pentru urmărire în timp. Răspunde în limba indicată de locale ${locale || 'ro-RO'}.',
      input:[{role:'user',content:[{type:'input_text',text:'Analizează fotografia. Entitate asociată: '+String(entity.name||'nespecificată')+'; tip: '+String(entity.type||'nespecificat')+'. Returnează observații vizuale concise și structurate.'},{type:'input_image',image_url:imageDataUrl,detail:'high'}]}],
      text:{format:{type:'json_schema',name:'collector_vision_observation',strict:true,schema:VISION_SCHEMA}}})});
    const body=await response.json().catch(()=>({}));
@@ -46,7 +46,7 @@ class OpenAIVisionProvider{
   }catch(error){if(error.name==='AbortError')throw new Error('Analiza fotografiei a depășit timpul de așteptare.');throw error}
   finally{clearTimeout(timeout)}
  }
- async compare({beforeDataUrl,afterDataUrl,entity={}}){
+ async compare({beforeDataUrl,afterDataUrl,entity={},locale='ro-RO'}){
   for(const [label,url] of [['before',beforeDataUrl],['after',afterDataUrl]])if(typeof url!=='string'||!/^data:image\/(jpeg|png|webp|gif);base64,/i.test(url))throw new TypeError('Ambele imagini trebuie să fie data URL valide.');
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),this.timeoutMs);
   try{const response=await this.fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:'Bearer '+this.apiKey,'Content-Type':'application/json'},signal:controller.signal,body:JSON.stringify({model:this.model,store:false,max_output_tokens:1400,instructions:'Compară două fotografii ale aceleiași entități pentru Collector. Imaginea 1 este mai veche, imaginea 2 mai nouă. Raportează doar schimbări vizibile, nu inventa cauze, măsurători sau context. Nu deduce atribute sensibile ale persoanelor. Separă schimbările de elementele stabile și exprimă incertitudinea. Răspunde în română.',input:[{role:'user',content:[{type:'input_text',text:'Compară cronologic fotografiile entității '+String(entity.name||'nespecificată')+' ('+String(entity.type||'nespecificat')+'). Prima este înainte, a doua după.'},{type:'input_image',image_url:beforeDataUrl,detail:'high'},{type:'input_image',image_url:afterDataUrl,detail:'high'}]}],text:{format:{type:'json_schema',name:'collector_vision_comparison',strict:true,schema:COMPARE_SCHEMA}}})});
