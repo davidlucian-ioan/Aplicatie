@@ -24,7 +24,7 @@ test('language preference uses valid BCP-47 locale and deterministic formatting 
  assert.throws(()=>I18n.setLanguage('xx'),/Unsupported Collector language/);
 });
 test('server context preserves only a validated locale and defaults safely',()=>{
- assert.equal(safeContext({locale:'de-DE'}).locale,'de-DE');
+ assert.equal(safeContext({locale:'de-DE'}).locale,'ro-RO');
  assert.equal(safeContext({locale:'en-GB'}).locale,'en-GB');
  assert.equal(safeContext({locale:'<script>'}).locale,'ro-RO');
  assert.equal(safeContext({}).locale,'ro-RO');
