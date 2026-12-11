@@ -135,5 +135,5 @@ test('providerul normalizează propunerea de corectare numai cu eventId explicit
 test('providerul respectă limba selectată de interfață în instrucțiunile AI',async()=>{
  let payload=null;const provider=new OpenAIProvider({apiKey:'x',fetchImpl:async(url,options)=>{payload=JSON.parse(options.body);return {ok:true,status:200,json:async()=>apiResponse(base)}}});
  await provider.interpret({text:'Remember this in English',context:{locale:'en-GB'}});
- assert.ok(payload.instructions.some(line=>line.includes('locale en-GB')));
+ assert.ok(String(payload.instructions).includes('locale en-GB'));
 });
