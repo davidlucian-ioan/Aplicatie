@@ -11,6 +11,7 @@ test('mobile bundle păstrează explicit encryption gate dezactivat până la ac
  const outDir=await fs.mkdtemp(path.join(__dirname,'.tmp-mobile-config-'));
  try{
   await buildMobile(outDir);
+  await fs.access(path.join(outDir,'i18n.js'));
   const generated=await fs.readFile(path.join(outDir,'collector-config.js'),'utf8');
   const context={};
   vm.runInNewContext(generated,context);
