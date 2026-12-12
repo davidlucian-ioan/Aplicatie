@@ -627,7 +627,7 @@ test('RevenueCat tier product webhook maps to a server-side plan tier',async()=>
  let received=null;
  const billingService={configured:true,reserve:async()=>({allowed:true}),settle:async()=>({}),
   applyRevenueCatEvent:async value=>{received=value;return {processed:true,active:true}}};
- const env={...baseEnv,REVENUECAT_SMALL_PRODUCT_IDS:'collector_small_monthly,collector_small_yearly'};
+ const env={...baseEnv,REVENUECAT_WEBHOOK_AUTHORIZATION:'Bearer webhook-secret',REVENUECAT_SMALL_PRODUCT_IDS:'collector_small_monthly,collector_small_yearly'};
  await withServer({env,fetchImpl:authFetch(),billingService},async base=>{
   const response=await fetch(base+'/api/billing/revenuecat-webhook',{method:'POST',
    headers:{Authorization:'Bearer webhook-secret','Content-Type':'application/json'},
@@ -639,7 +639,7 @@ test('RevenueCat tier product webhook maps to a server-side plan tier',async()=>
 test('RevenueCat rejects ambiguous product tier mapping instead of guessing',async()=>{
  let called=false;
  const billingService={configured:true,applyRevenueCatEvent:async()=>{called=true;return {processed:true}}};
- const env={...baseEnv,REVENUECAT_SMALL_PRODUCT_IDS:'same_product',REVENUECAT_LARGE_PRODUCT_IDS:'same_product'};
+ const env={...baseEnv,REVENUECAT_WEBHOOK_AUTHORIZATION:'Bearer webhook-secret',REVENUECAT_SMALL_PRODUCT_IDS:'same_product',REVENUECAT_LARGE_PRODUCT_IDS:'same_product'};
  await withServer({env,fetchImpl:authFetch(),billingService},async base=>{
   const response=await fetch(base+'/api/billing/revenuecat-webhook',{method:'POST',
    headers:{Authorization:'Bearer webhook-secret','Content-Type':'application/json'},
