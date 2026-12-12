@@ -215,7 +215,7 @@ function readJson(req,limit=MAX_BODY){
     if(!match){send(res,400,{error:'Fotografia trebuie să fie JPEG, PNG, WebP sau GIF validă.'});return}
     const imageBytes=Buffer.from(match[2],'base64');if(!imageBytes.length||imageBytes.length>MAX_VISION_IMAGE_BYTES||imageBytes.toString('base64')!==match[2]){send(res,413,{error:'Fotografia depășește limita de 8 MB sau este invalidă.'});return}
     const entity={name:typeof body.entity?.name==='string'?body.entity.name.slice(0,120):'',type:typeof body.entity?.type==='string'?body.entity.type.slice(0,80):''};
-    const inputEstimate=12_000,outputEstimate=1_200,budgetMicrousd=Math.floor(positiveNumber(env.AI_MONTHLY_BUDGET_USD,1)*1_000_000),reserveMicrousd=Math.ceil(ceiling*1_000_000);
+    const inputEstimate=12_000,outputEstimate=1_200,budgetMicrousd=toBudgetMicrousd(env.AI_MONTHLY_BUDGET_USD===undefined?1:env.AI_MONTHLY_BUDGET_USD),reserveMicrousd=Math.ceil(ceiling*1_000_000);
     const {periodStart,periodEnd}=monthWindow(now()),requestId=randomUUID();
     const reservation=await billing.reserve({userId,requestId,periodStart,periodEnd,budgetMicrousd,reserveMicrousd,...budgetReservationOptions('vision')});
     if(!reservation?.allowed){const reason=reservation?.reason;if(reason==='plan_budget_not_configured'){send(res,503,{error:'Limita AI pentru acest plan nu este configurată încă.',code:reason});return}if(reason==='subscription_required'){send(res,403,{error:'Collector Pro este necesar pentru analiza fotografiilor.',code:'subscription_required'});return}if(reason==='monthly_budget_exceeded'){send(res,429,{error:'Ai atins bugetul AI inclus în abonament pentru această lună.',code:'monthly_budget_exceeded'});return}if(reason==='global_monthly_budget_exceeded'){send(res,429,{error:'Bugetul AI global al aplicației pentru această lună a fost atins. Funcțiile locale rămân disponibile.',code:'global_monthly_budget_exceeded'});return}send(res,409,{error:'Analiza nu a putut fi rezervată în siguranță.',code:reason||'reservation_rejected'});return}
@@ -235,7 +235,7 @@ function readJson(req,limit=MAX_BODY){
     if(matches.some(x=>!x)){send(res,400,{error:'Ambele fotografii trebuie să fie imagini valide.'});return}
     const buffers=matches.map(m=>Buffer.from(m[2],'base64'));if(buffers.some((b,i)=>!b.length||b.length>MAX_VISION_IMAGE_BYTES||b.toString('base64')!==matches[i][2])){send(res,413,{error:'Fiecare fotografie trebuie să fie validă și sub 8 MB.'});return}
     const entity={name:typeof body.entity?.name==='string'?body.entity.name.slice(0,120):'',type:typeof body.entity?.type==='string'?body.entity.type.slice(0,80):''};
-    const budgetMicrousd=Math.floor(positiveNumber(env.AI_MONTHLY_BUDGET_USD,1)*1_000_000),reserveMicrousd=Math.ceil(ceiling*1_000_000),{periodStart,periodEnd}=monthWindow(now()),requestId=randomUUID();
+    const budgetMicrousd=toBudgetMicrousd(env.AI_MONTHLY_BUDGET_USD===undefined?1:env.AI_MONTHLY_BUDGET_USD),reserveMicrousd=Math.ceil(ceiling*1_000_000),{periodStart,periodEnd}=monthWindow(now()),requestId=randomUUID();
     const reservation=await billing.reserve({userId,requestId,periodStart,periodEnd,budgetMicrousd,reserveMicrousd,...budgetReservationOptions('vision_compare')});
     if(!reservation?.allowed){const reason=reservation?.reason;if(reason==='subscription_required'){send(res,403,{error:'Collector Pro este necesar pentru comparația fotografiilor.',code:'subscription_required'});return}if(reason==='monthly_budget_exceeded'){send(res,429,{error:'Bugetul AI lunar inclus în abonament a fost atins.',code:'monthly_budget_exceeded'});return}if(reason==='global_monthly_budget_exceeded'){send(res,429,{error:'Bugetul AI global al aplicației pentru această lună a fost atins. Funcțiile locale rămân disponibile.',code:'global_monthly_budget_exceeded'});return}send(res,409,{error:'Comparația nu a putut fi rezervată în siguranță.',code:reason||'reservation_rejected'});return}
     let visionProvider=null,result=null;try{visionProvider=visionProviderFactory?visionProviderFactory():new OpenAIVisionProvider({apiKey:env.OPENAI_API_KEY,model:env.OPENAI_VISION_MODEL||env.OPENAI_MODEL||'gpt-6.2-sol',fetchImpl});result=await visionProvider.compare({beforeDataUrl:urls[0],afterDataUrl:urls[1],entity,locale:/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,2}$/.test(String(body.locale||''))?String(body.locale).slice(0,35):'ro-RO'})}
@@ -288,7 +288,7 @@ function readJson(req,limit=MAX_BODY){
    const inputEstimate=Math.max(1,inputBytes+PROVIDER_PROMPT_RESERVE_BYTES);
    const pricingModel=env.OPENAI_MODEL||'gpt-6.2-sol';
     const reserveMicrousd=costMicrousd(inputEstimate,MAX_OUTPUT_TOKENS,pricingModel);
-   const budgetMicrousd=Math.floor(positiveNumber(env.AI_MONTHLY_BUDGET_USD,1)*1_000_000);
+   const budgetMicrousd=toBudgetMicrousd(env.AI_MONTHLY_BUDGET_USD===undefined?1:env.AI_MONTHLY_BUDGET_USD);
    const {periodStart,periodEnd}=monthWindow(now());
    const requestId=randomUUID();
    const reservation=await billing.reserve({userId,requestId,periodStart,periodEnd,budgetMicrousd,reserveMicrousd,...budgetReservationOptions('interpret')});
