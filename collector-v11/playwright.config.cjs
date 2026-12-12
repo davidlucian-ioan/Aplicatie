@@ -16,6 +16,7 @@ module.exports = defineConfig({
   outputDir: 'test-results/playwright',
   use: {
     baseURL: 'http://127.0.0.1:4173',
+    locale: 'ro-RO',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure'
