@@ -609,3 +609,42 @@ test('plafonul global oprește AI înainte de provider fără să atingă Core',
   assert.equal(providerCalled,false);
  });
 });
+
+test('AI status exposes the authoritative tier and requires its configured quota',async()=>{
+ const tierBilling={...defaultBilling,getEntitlement:async()=>({entitlement:'pro',plan_tier:'small',is_active:true,expires_at:null})};
+ await withServer({env:{...baseEnv,AI_MONTHLY_BUDGET_USD_SMALL:'0.75'},fetchImpl:authFetch(),billingService:tierBilling},async base=>{
+  const response=await fetch(base+'/api/ai/status',{headers:{Authorization:'Bearer valid-token'}});
+  const body=await response.json();
+  assert.equal(body.planTier,'small');assert.equal(body.planBudgetConfigured,true);assert.equal(body.aiAvailable,true);
+ });
+ await withServer({env:baseEnv,fetchImpl:authFetch(),billingService:tierBilling},async base=>{
+  const response=await fetch(base+'/api/ai/status',{headers:{Authorization:'Bearer valid-token'}});
+  const body=await response.json();
+  assert.equal(body.planTier,'small');assert.equal(body.planBudgetConfigured,false);assert.equal(body.aiAvailable,false);
+ });
+});
+test('RevenueCat tier product webhook maps to a server-side plan tier',async()=>{
+ let received=null;
+ const billingService={configured:true,reserve:async()=>({allowed:true}),settle:async()=>({}),
+  applyRevenueCatEvent:async value=>{received=value;return {processed:true,active:true}}};
+ const env={...baseEnv,REVENUECAT_SMALL_PRODUCT_IDS:'collector_small_monthly,collector_small_yearly'};
+ await withServer({env,fetchImpl:authFetch(),billingService},async base=>{
+  const response=await fetch(base+'/api/billing/revenuecat-webhook',{method:'POST',
+   headers:{Authorization:'Bearer webhook-secret','Content-Type':'application/json'},
+   body:JSON.stringify({event:{id:'evt-small',type:'INITIAL_PURCHASE',app_user_id:'123e4567-e89b-42d3-a456-426614174000',
+    product_id:'collector_small_monthly',entitlement_ids:['pro'],store:'APP_STORE',expiration_at_ms:1893456000000}})});
+  assert.equal(response.status,200);assert.equal(received.isProProduct,true);assert.equal(received.planTier,'small');
+ });
+});
+test('RevenueCat rejects ambiguous product tier mapping instead of guessing',async()=>{
+ let called=false;
+ const billingService={configured:true,applyRevenueCatEvent:async()=>{called=true;return {processed:true}}};
+ const env={...baseEnv,REVENUECAT_SMALL_PRODUCT_IDS:'same_product',REVENUECAT_LARGE_PRODUCT_IDS:'same_product'};
+ await withServer({env,fetchImpl:authFetch(),billingService},async base=>{
+  const response=await fetch(base+'/api/billing/revenuecat-webhook',{method:'POST',
+   headers:{Authorization:'Bearer webhook-secret','Content-Type':'application/json'},
+   body:JSON.stringify({event:{id:'evt-ambiguous',type:'INITIAL_PURCHASE',app_user_id:'123e4567-e89b-42d3-a456-426614174000',
+    product_id:'same_product',entitlement_ids:['pro'],store:'APP_STORE',expiration_at_ms:1893456000000}})});
+  assert.equal(response.status,503);assert.equal(called,false);
+ });
+});
