@@ -3,6 +3,7 @@
 const { test, expect } = require('@playwright/test');
 
 test('language selector switches the complete UI between Romanian and English', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/index-server.html');
   await expect(page.locator('html')).toHaveAttribute('lang', 'ro-RO');
   const language = page.locator('#collectorLanguage');
