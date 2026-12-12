@@ -140,6 +140,7 @@ test('tier migration adds allowlisted tier values and fail-closed atomic budget 
  assert.match(sql,/elsif v_tier='medium' then\s+v_budget := p_medium_budget_microusd/i);
  assert.match(sql,/elsif v_tier='large' then\s+v_budget := p_large_budget_microusd/i);
  assert.match(sql,/plan_budget_not_configured/);
- assert.match(sql,/collector_reserve_ai_usage_v2\(/);\n assert.match(sql,/where user_id=p_user_id for share/i);
+ assert.match(sql,/collector_reserve_ai_usage_v2\(/);
+ assert.match(sql,/where user_id=p_user_id for share/i);
  assert.match(sql,/grant execute on function public\.collector_reserve_ai_usage_v3[\s\S]{0,300}to service_role/i);
 });
