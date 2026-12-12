@@ -648,3 +648,17 @@ test('RevenueCat rejects ambiguous product tier mapping instead of guessing',asy
   assert.equal(response.status,503);assert.equal(called,false);
  });
 });
+
+test('AI interpretation sends all three tier allowances to the atomic reservation and fails closed if missing',async()=>{
+ let reservation=null,providerCalls=0;
+ const billingService={...defaultBilling,reserve:async value=>{reservation=value;return {allowed:false,reason:'plan_budget_not_configured'}}};
+ await withServer({env:{...baseEnv,AI_MONTHLY_BUDGET_USD_SMALL:'0.75',AI_MONTHLY_BUDGET_USD_MEDIUM:'2.5',AI_MONTHLY_BUDGET_USD_LARGE:'10'},
+  fetchImpl:authFetch(),billingService,providerFactory:()=>{providerCalls++;return {model:'test-model',interpret:async()=>({kind:'answer'})}}},async base=>{
+  const response=await fetch(base+'/api/ai/interpret',{method:'POST',headers:{Authorization:'Bearer valid-token','Content-Type':'application/json'},body:JSON.stringify({text:'test'})});
+  assert.equal(response.status,503);assert.equal((await response.json()).code,'plan_budget_not_configured');
+  assert.equal(reservation.tierBudgetsMicrousd.small,750000);
+  assert.equal(reservation.tierBudgetsMicrousd.medium,2500000);
+  assert.equal(reservation.tierBudgetsMicrousd.large,10000000);
+  assert.equal(providerCalls,0);
+ });
+});
