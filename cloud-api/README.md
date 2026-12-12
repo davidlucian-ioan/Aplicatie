@@ -47,27 +47,29 @@ Alte variabile:
 
 ## Configurare Supabase — obligatoriu înainte de deploy
 
-1. Aplică manual sau prin pipeline migrarea `migrations/001_billing_and_ai_usage.sql` în proiectul Supabase.
-2. Migrarea creează tabelele `collector_entitlements`, `collector_ai_budgets`, `collector_ai_usage` și `collector_billing_events`.
-3. RPC-urile `collector_reserve_ai_usage`, `collector_settle_ai_usage` și `collector_apply_revenuecat_event` folosesc tranzacții/lock-uri pentru rezervarea atomică a bugetului și procesarea idempotentă a webhook-urilor.
-4. RLS este activat; accesul clientului anon/authenticated la tabele este revocat. API-ul folosește service-role key exclusiv server-side.
-5. Configurează anonymous sign-in în Supabase doar dacă produsul încă folosește conturi anonime. Pentru lansare trebuie implementată și testată asocierea contului la o identitate recuperabilă.
+1. Aplică în ordine `migrations/001_billing_and_ai_usage.sql`, `migrations/002_global_ai_budget_and_pricing.sql`, apoi `migrations/003_subscription_tiers.sql` în proiectul Supabase.
+2. Migrarea 001 creează tabelele de entitlement, buget individual, usage și billing events; migrarea 002 adaugă plafonul global și rezervarea atomică; migrarea 003 adaugă `plan_tier` și RPC-urile tier-aware.
+3. `collector_reserve_ai_usage_v3` selectează limita Small/Medium/Large din tier-ul salvat în baza de date, în aceeași tranzacție cu rezervarea. Un tier fără buget configurat este refuzat cu `plan_budget_not_configured`.
+4. Webhook-ul RevenueCat mapează doar product ID-uri din allowlist-urile explicite Small/Medium/Large și persistă tier-ul. Un product ID configurat în mai multe tier-uri este respins.
+5. RLS este activat; accesul clientului anon/authenticated la tabele este revocat. API-ul folosește service-role key exclusiv server-side.
+6. Configurează anonymous sign-in în Supabase doar dacă produsul încă folosește conturi anonime. Pentru lansare trebuie implementată și testată asocierea contului la o identitate recuperabilă.
 
 ## Configurare RevenueCat
 
-1. Creează produsele lunare/anuale în App Store Connect și Google Play Console.
-2. Configurează entitlement-ul RevenueCat cu numele `pro`.
-3. Setează App User ID din SDK la UUID-ul utilizatorului Supabase autentificat; aplicația blochează achiziția până când utilizatorul asociază contul anonim cu email/parolă. Webhook-ul caută UUID-ul și în aliases/original_app_user_id, nu doar în app_user_id.
-4. Configurează webhook-ul RevenueCat către `/api/billing/revenuecat-webhook` și aceeași valoare secretă pentru Authorization ca `REVENUECAT_WEBHOOK_AUTHORIZATION`.
-5. Setează lista exactă de product IDs în `REVENUECAT_PRO_PRODUCT_IDS`.
-6. În Project Settings → General setează Restore Behavior la Keep with original App User ID. Aplicația cere cont recuperabil înainte de cumpărare, iar backend-ul nu transferă entitlement între conturi; utilizatorul trebuie să restaureze după autentificarea în același cont Collector. Ștergerea contului nu anulează abonamentul din magazin.
-7. Testează achiziție, reînnoire, anulare, expirare, refund și restore în sandbox.
+1. Creează produsele trial și planurile lunare Small, Medium și Large în App Store Connect și Google Play Console; identificatorii exacți se păstrează în configurația serverului, nu se deduc din titluri.
+2. Configurează entitlement-ul RevenueCat comun `pro` pentru toate cele trei planuri plătite. Trial-ul acordă același entitlement pe durata trialului store-managed.
+3. Completează allowlist-urile `REVENUECAT_SMALL_PRODUCT_IDS`, `REVENUECAT_MEDIUM_PRODUCT_IDS` și `REVENUECAT_LARGE_PRODUCT_IDS`; nu reutiliza același product ID între tier-uri.
+4. Configurează plafoanele interne `AI_MONTHLY_BUDGET_USD_SMALL`, `AI_MONTHLY_BUDGET_USD_MEDIUM`, `AI_MONTHLY_BUDGET_USD_LARGE` numai după modelarea costului și aprobarea limitelor. Fără o valoare pozitivă, AI rămâne dezactivat pentru tierul respectiv.
+5. Setează App User ID din SDK la UUID-ul utilizatorului Supabase autentificat; aplicația blochează achiziția până când utilizatorul asociază contul anonim cu email/parolă. Webhook-ul caută UUID-ul și în aliases/original_app_user_id, nu doar în app_user_id.
+6. Configurează webhook-ul RevenueCat către `/api/billing/revenuecat-webhook` și aceeași valoare secretă pentru Authorization ca `REVENUECAT_WEBHOOK_AUTHORIZATION`.
+7. În Project Settings → General setează Restore Behavior la Keep with original App User ID. Aplicația cere cont recuperabil înainte de cumpărare, iar backend-ul nu transferă entitlement între conturi; utilizatorul trebuie să restaureze după autentificarea în același cont Collector. Ștergerea contului nu anulează abonamentul din magazin.
+8. Testează trial, achiziție pentru fiecare tier, upgrade/downgrade, reînnoire, anulare, expirare, refund, billing issue/grace period și restore în sandbox.
 
 Backend-ul tratează achiziția/reînnoirea, schimbarea produsului, reactivarea, anularea până la expirare, billing issue/grace period, pauza programată (păstrează Pro până la expirarea perioadei curente), refund-ul RevenueCat cu motivul `CUSTOMER_SUPPORT` (revocare imediată) și expirarea. Evenimentele duplicate sunt idempotente. Transferul între conturi este intenționat dezactivat prin Restore Behavior Keep with original App User ID; aliasurile normale sunt rezolvate din webhook. Nu schimba această setare fără implementarea și testarea unui handler TRANSFER.
 
 ## Protecție costuri
 
-- AI este refuzat dacă lipsește entitlement-ul Pro activ.
+- AI este refuzat dacă lipsește entitlement-ul Pro activ sau dacă plafonul de cost pentru tier nu este configurat.
 - Bugetul lunar este rezervat atomic înainte de apelul OpenAI; cererile concurente nu pot depăși plafonul printr-un simplu race. O reducere de buget configurată de server se aplică imediat și perioadei curente; o creștere se aplică la următoarea perioadă, pentru a evita majorarea retroactivă a cotei în mijlocul lunii. Rezerva include și 20.000 bytes de overhead conservator pentru instrucțiunile fixe și schema JSON trimise la fiecare apel, pe lângă text/context și plafonul de output.
 - După răspuns, tokenii raportați de OpenAI și costul estimat sunt salvați. Dacă providerul nu returnează usage, se taxează conservator rezerva calculată.
 - La buget epuizat, API răspunde cu `429 monthly_budget_exceeded`; Work/Think și datele locale nu sunt afectate.
@@ -77,7 +79,7 @@ Backend-ul tratează achiziția/reînnoirea, schimbarea produsului, reactivarea,
 
 ## Limitări încă deschise
 
-Status-ul AI expune bugetul lunar, suma consumată, suma rezervată și suma rămasă. Defaultul tehnic este 1 USD/utilizator/lună; tarifele input/output și bugetul sunt configurabile în variabilele de mediu. Rezervările cunoscute ca eșuate la provider sunt eliberate imediat; rezervările rămase nefinalizate peste 10 minute sunt contabilizate conservator la valoarea maximă rezervată, deoarece workerul poate fi căzut după un răspuns billable și înainte de settlement.
+Status-ul AI expune bugetul lunar, suma consumată, suma rezervată și suma rămasă, plus tier-ul server-side. Pentru Small/Medium/Large, plafoanele trebuie configurate separat și nu există valori comerciale implicite. Defaultul tehnic de 1 USD/utilizator/lună se aplică numai produselor Pro legacy; nu reprezintă o limită aprobată pentru noile planuri. Rezervările cunoscute ca eșuate la provider sunt eliberate imediat; rezervările rămase nefinalizate peste 10 minute sunt contabilizate conservator la valoarea maximă rezervată, deoarece workerul poate fi căzut după un răspuns billable și înainte de settlement.
 
 - Migrarea trebuie aplicată într-un proiect Supabase real; nu există încă proiect conectat/deploy.
 - Aplicația mobilă include bridge-ul RevenueCat Capacitor 14.1.2, afișarea ofertelor curente, purchase, restore și asocierea/recuperarea contului prin email/parolă. Codul nu este încă validat cu produse și chei reale în sandbox; funcțiile de achiziție rămân dezactivate până la configurarea variabilelor publice din build și a produselor în magazine/RevenueCat.
