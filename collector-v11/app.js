@@ -772,7 +772,9 @@ async function refreshSubscriptionStatus(){
   }
   if(restoreButton)restoreButton.disabled=false;if(refreshButton)refreshButton.disabled=false;
   if(state.isPro){
-   let planTier=null;try{const serverStatus=await window.CollectorOpenAIProvider?.status?.();planTier=serverStatus?.planTier||null}catch{}\n   const planName=({small:'Small',medium:'Medium',large:'Large'})[planTier]||'Pro';\n   status.textContent=(state.isTrial?'Trial Collector '+planName+' activ':'Collector '+planName+' activ')+(state.expiresAt?' · expiră '+new Date(state.expiresAt).toLocaleDateString(window.CollectorI18n?.locale()||'ro-RO'):'')+'.';
+   let planTier=null;try{const serverStatus=await window.CollectorOpenAIProvider?.status?.();planTier=serverStatus?.planTier||null}catch{}
+   const planName=({small:'Small',medium:'Medium',large:'Large'})[planTier]||'Pro';
+   status.textContent=(state.isTrial?'Trial Collector '+planName+' activ':'Collector '+planName+' activ')+(state.expiresAt?' · expiră '+new Date(state.expiresAt).toLocaleDateString(window.CollectorI18n?.locale()||'ro-RO'):'')+'.';
    if(state.managementUrl){const manage=document.createElement('a');manage.href=state.managementUrl;manage.target='_blank';manage.rel='noopener noreferrer';manage.textContent='Gestionează abonamentul în magazin';list.append(manage)}
   }
   else{
