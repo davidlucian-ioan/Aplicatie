@@ -82,7 +82,7 @@ declare
   v_tier text;
   v_budget bigint;
 begin
-  select plan_tier into v_tier from public.collector_entitlements where user_id=p_user_id;
+  select plan_tier into v_tier from public.collector_entitlements where user_id=p_user_id for share;
   if not found then
     v_budget := p_legacy_budget_microusd;
   elsif v_tier='small' then
