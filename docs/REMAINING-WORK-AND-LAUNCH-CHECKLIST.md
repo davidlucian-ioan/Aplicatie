@@ -1,9 +1,9 @@
 # Collector — Remaining Work and Launch Checklist
 
-Last reviewed: 2026-12-06  
+Last reviewed: 2026-12-12  
 Tracking branch: `feature/openai-provider-integration`  
 Pull request: [#55](https://github.com/davidlucian-ioan/Aplicatie/pull/55)  
-Reviewed HEAD: `21bd50b1c0bc8c693abdfa7223e0a94a6f712da5`
+Reviewed HEAD: `85abf1f9b9a354b18fa8a72c031e3353c539f7b8`
 
 > This is a delivery checklist, not a claim that the items below are already implemented or validated. Update each item only after inspecting the implementation and recording test evidence. Keep work on the feature branch; do not merge, deploy, publish, or run real billing without explicit approval.
 
@@ -11,9 +11,9 @@ Reviewed HEAD: `21bd50b1c0bc8c693abdfa7223e0a94a6f712da5`
 
 At the reviewed HEAD, the following PR-triggered workflows completed successfully:
 
-- Cloud API — run [#1188](https://github.com/davidlucian-ioan/Aplicatie/actions/runs/46679378008)
-- Quality Suite — run [#2839](https://github.com/davidlucian-ioan/Aplicatie/actions/runs/46679377967)
-- Mobile Build — run [#1938](https://github.com/davidlucian-ioan/Aplicatie/actions/runs/46679377960)
+- Cloud API + container — run [#48963543349](https://github.com/davidlucian-ioan/Aplicatie/actions/runs/48963543349)
+- Quality Suite — run [#48963543345](https://github.com/davidlucian-ioan/Aplicatie/actions/runs/48963543345): 571 Node tests, 52 Chromium E2E, 51 Firefox E2E, and 51 WebKit E2E passed; zero failures.
+- Mobile Build — run [#48963543341](https://github.com/davidlucian-ioan/Aplicatie/actions/runs/48963543341): Android debug APK and iOS simulator build passed.
 
 CI success validates the automated checks represented by those workflows. It does **not** prove production service configuration, physical-device behavior, store transactions, security certification, or launch readiness.
 
@@ -21,7 +21,7 @@ CI success validates the automated checks represented by those workflows. It doe
 
 ### P0 — Release blockers / reliability
 
-- [ ] **Reproducible mobile builds:** verify and document lockfile consistency, Node/package-manager versions, Capacitor/native toolchain versions, and clean Android/iOS build reproduction.
+- [ ] **Reproducible mobile builds:** Android debug APK and iOS simulator builds pass on CI. Still open: mobile Capacitor/native packages are installed by a separate `npm install --no-save --no-package-lock` step, so their transitive dependency graph is not fully lockfile-reproducible. Move the native toolchain into a committed lockfile and pin/document Node, npm, Java, Gradle and Xcode before release.
 - [ ] **SQLite at-rest protection:** assess current storage threat model and platform support; design secure key generation/storage and a versioned, recoverable migration to encrypted storage (e.g. SQLCipher if compatible). Do not enable encryption by simply flipping a setting.
 - [ ] **Recovery and data integrity:** exercise interrupted writes, app termination, schema upgrades, corrupt/partial local state, and recovery paths; add regression tests.
 - [ ] **Deletion guarantees:** verify account deletion and local data deletion across Core journal, attachments, cached AI context, cloud records, and provider identity; document what cannot be deleted by Collector (e.g. store subscription records).
@@ -33,7 +33,7 @@ CI success validates the automated checks represented by those workflows. It doe
 - [ ] **Voice/TTS playback:** define supported languages, playback controls, interruption behavior, accessibility, and offline behavior; implement only after product scope is agreed.
 - [ ] **Offline retry/recovery queue:** durable queue for eligible AI requests, idempotency, retry/backoff, cancellation, expiry, and clear user-visible states. Never silently duplicate billable requests.
 - [ ] **Task Manager extensions:** assess and implement the agreed scope for recurrence, assignment, richer history, and task/reminder editing; preserve stable task identity and event-journal semantics.
-- [ ] **Subscription model decision:** current code/PR describes a Pro entitlement and monthly AI metering. Decide whether launch uses one Pro tier or multiple tiers before implementing Small/Medium/Large plans. Do not treat proposed prices or tiers as approved.
+- [ ] **Authoritative subscription tiers and metering:** product decision is confirmed in `collector-v11/PRODUCT-DECISIONS-2026-11-26.md`: trial, then Small (€5/month), Medium (€15/month), Large (€30/month); all tiers include AI, with capacity/usage limits to be derived from observed costs. Current code is still Pro-only (`pro` entitlement and common technical budget). Implement exact RevenueCat product-to-tier mapping, server-authoritative entitlements/capabilities and per-tier cost-based quotas. Do not invent numerical quotas or activate products until product IDs and measured usage are configured.
 - [ ] **Entitlement lifecycle UX:** verify upgrade/downgrade, renewal, grace period, billing issue, expiration, cancellation, restore, and account switching; align UI states with server-authoritative entitlement state.
 - [ ] **Sync and backup decision:** define whether launch is local-first only or includes multi-device cloud sync. If sync is required, specify backup, encryption, conflict resolution, retention, and restore semantics before implementation.
 
@@ -76,13 +76,14 @@ CI success validates the automated checks represented by those workflows. It doe
 ## 5. Suggested execution order
 
 1. Re-read actual PR HEAD and CI; preserve branch-only workflow.
-2. Finish reproducible builds, SQLite encryption design/migration, recovery, deletion, and security regression coverage.
-3. Implement the agreed offline recovery and voice/task product scope.
-4. Decide subscription tiers and sync/backup scope; implement only after those decisions.
-5. Configure Supabase and RevenueCat staging; run integration and billing sandbox tests.
-6. Run the full physical-device acceptance matrix.
-7. Complete privacy/legal/store materials and signed release builds.
-8. Obtain explicit release approval before production deployment, PR merge, or store submission.
+2. Make mobile builds fully reproducible with a committed native dependency lockfile and pinned toolchain.
+3. Implement the already-approved trial + Small/Medium/Large model: RevenueCat product mapping, server-authoritative tier/capability state, and measured-cost quotas; keep numeric limits unset until validated.
+4. Finish SQLite encryption migration design/implementation, recovery, deletion, and security regression coverage without enabling encryption before physical-device acceptance.
+5. Implement the agreed offline recovery and voice/task product scope; prioritize grounded Recall with source navigation and task/reminder lifecycle integration.
+6. Configure Supabase and RevenueCat staging; run integration and billing sandbox tests.
+7. Run the full physical-device acceptance matrix.
+8. Complete privacy/legal/store materials and signed release builds.
+9. Obtain explicit release approval before production deployment, PR merge, or store submission.
 
 ## 6. Explicit approval gates
 
