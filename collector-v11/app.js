@@ -762,7 +762,7 @@ async function refreshSubscriptionStatus(){
   if(!user?.id){status.textContent='Activează contul cloud pentru a verifica abonamentul.';return}
   if(user.is_anonymous||!user.email_confirmed_at){
    status.textContent=user.is_anonymous?'Înainte de achiziție, asociază contul curent cu email și parolă în secțiunea Recuperare cont cloud. Astfel poți recupera abonamentul pe alt telefon.':
-    'Confirmă adresa de email din mesajul trimis de Supabase înainte de a cumpăra Collector Pro.';
+    'Confirmă adresa de email din mesajul trimis de Supabase înainte de a cumpăra un abonament Collector.';
    if(restoreButton)restoreButton.disabled=true;if(refreshButton)refreshButton.disabled=true;return;
   }
   const state=await window.CollectorSubscriptions.initialize(user.id);
@@ -772,11 +772,11 @@ async function refreshSubscriptionStatus(){
   }
   if(restoreButton)restoreButton.disabled=false;if(refreshButton)refreshButton.disabled=false;
   if(state.isPro){
-   status.textContent=(state.isTrial?'Trial Collector Pro activ':'Collector Pro activ')+(state.expiresAt?' · expiră '+new Date(state.expiresAt).toLocaleDateString(window.CollectorI18n?.locale()||'ro-RO'):'')+'.';
+   let planTier=null;try{const serverStatus=await window.CollectorOpenAIProvider?.status?.();planTier=serverStatus?.planTier||null}catch{}\n   const planName=({small:'Small',medium:'Medium',large:'Large'})[planTier]||'Pro';\n   status.textContent=(state.isTrial?'Trial Collector '+planName+' activ':'Collector '+planName+' activ')+(state.expiresAt?' · expiră '+new Date(state.expiresAt).toLocaleDateString(window.CollectorI18n?.locale()||'ro-RO'):'')+'.';
    if(state.managementUrl){const manage=document.createElement('a');manage.href=state.managementUrl;manage.target='_blank';manage.rel='noopener noreferrer';manage.textContent='Gestionează abonamentul în magazin';list.append(manage)}
   }
   else{
-   status.textContent='Collector Basic · datele și funcțiile locale rămân disponibile. Collector Pro oferă AI și servicii cloud.';
+   status.textContent='Collector Basic · datele și funcțiile locale rămân disponibile. Planurile Small, Medium și Large includ AI și servicii cloud.';
    const packages=await window.CollectorSubscriptions.offerings();
    if(!packages.length){const empty=document.createElement('p');empty.className='muted';empty.textContent='Nu există oferte active în RevenueCat. Configurează offering-ul curent și produsele din dashboard.';list.append(empty)}
    for(const item of packages){
@@ -792,7 +792,7 @@ async function purchaseCollectorPackage(identifier,button){
  if(button)button.disabled=true;if(status)status.textContent='Se procesează achiziția prin magazin…';
  try{
   const result=await window.CollectorSubscriptions.purchase(identifier);
-  if(status)status.textContent=result.isPro?'Collector Pro a fost activat.':'Achiziția a fost procesată; verific drepturile pe server.';
+  if(status)status.textContent=result.isPro?'Abonamentul Collector a fost activat.':'Achiziția a fost procesată; verific drepturile pe server.';
   await refreshSubscriptionStatus();await refreshAIProviderStatus();
  }catch(error){if(status)status.textContent='Achiziția nu a fost finalizată: '+error.message}
  finally{if(button)button.disabled=false}
@@ -852,7 +852,7 @@ async function enableCloudAccount(){
 async function refreshAIProviderStatus(){
  const status=document.getElementById('aiProviderStatus');if(!status||!window.CollectorOpenAIProvider)return;
  const button=document.getElementById('parseWithAI'),deleteButton=document.getElementById('deleteCloudAccount'),enableButton=document.getElementById('enableCloudAccount');
- try{const info=await CollectorOpenAIProvider.status();status.textContent=info.unavailable?'AI cloud nu este configurat pentru această versiune. Funcțiile locale rămân active.':info.unauthenticated?'Autentificarea cloud nu este configurată. AI rămâne dezactivat.':info.configured?'Collector Pro activ · AI disponibil · '+info.model:info.entitlement==='free'?'Collector Basic · AI cloud este disponibil cu Collector Pro.':'AI cloud indisponibil: verifică backend-ul, abonamentul și configurarea providerului.';const usageLabel=document.getElementById('subscriptionUsage');if(usageLabel){const usage=info.aiUsage;usageLabel.textContent=usage?'Buget AI lunar: '+usage.usedUsd.toFixed(3)+' / '+usage.budgetUsd.toFixed(2)+' USD utilizat · '+usage.remainingUsd.toFixed(3)+' USD rămas.':''}status.dataset.ready=String(info.configured);collectorVisionAvailable=Boolean(info.visionAvailable);if(currentEntityId)renderEntityPhotoGallery(currentEntityId);if(button)button.disabled=!info.configured;if(deleteButton)deleteButton.disabled=!(info.accountDeletionEnabled&&window.CollectorAuth?.isConfigured?.());if(enableButton)enableButton.hidden=!window.CollectorAuth?.isOptedOut?.()}
+ try{const info=await CollectorOpenAIProvider.status();const planName=({small:'Small',medium:'Medium',large:'Large'})[info.planTier]||'Pro';status.textContent=info.unavailable?'AI cloud nu este configurat pentru această versiune. Funcțiile locale rămân active.':info.unauthenticated?'Autentificarea cloud nu este configurată. AI rămâne dezactivat.':info.configured?'Collector '+planName+' activ · AI disponibil · '+info.model:info.entitlement==='free'?'Collector Basic · AI cloud este disponibil cu planurile Small, Medium și Large.':info.planTier&&!info.planBudgetConfigured?'Collector '+planName+' activ, dar plafonul de utilizare AI nu este configurat. AI rămâne dezactivat.':'AI cloud indisponibil: verifică backend-ul, abonamentul și configurarea providerului.';const usageLabel=document.getElementById('subscriptionUsage');if(usageLabel){const usage=info.aiUsage;usageLabel.textContent=usage?'Buget AI lunar: '+usage.usedUsd.toFixed(3)+' / '+usage.budgetUsd.toFixed(2)+' USD utilizat · '+usage.remainingUsd.toFixed(3)+' USD rămas.':''}status.dataset.ready=String(info.configured);collectorVisionAvailable=Boolean(info.visionAvailable);if(currentEntityId)renderEntityPhotoGallery(currentEntityId);if(button)button.disabled=!info.configured;if(deleteButton)deleteButton.disabled=!(info.accountDeletionEnabled&&window.CollectorAuth?.isConfigured?.());if(enableButton)enableButton.hidden=!window.CollectorAuth?.isOptedOut?.()}
  catch{status.textContent='Server AI indisponibil. Funcțiile locale rămân active.';status.dataset.ready='false';if(button)button.disabled=true;if(deleteButton)deleteButton.disabled=true;if(enableButton)enableButton.hidden=!window.CollectorAuth?.isOptedOut?.()}
 }
 document.getElementById('memoryRecallForm')?.addEventListener('submit',event=>{event.preventDefault();runStructuredRecall(document.getElementById('memoryRecallQuery').value)});
