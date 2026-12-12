@@ -5,6 +5,7 @@ const {OpenAIProvider}=require('../collector-v11/ai/provider-openai');
 const {OpenAITranscriptionProvider,AUDIO_FORMATS}=require('../collector-v11/ai/provider-openai-transcription');
 const {safeContext}=require('../collector-v11/ai/context-sanitizer');
 const {SupabaseBillingService}=require('./billing-service');
+const {resolveRevenueCatProduct,budgetMicrousd:toBudgetMicrousd,configuredTierBudgets,planBudgetConfigured}=require('./plan-catalog');
 const {estimateTextCostMicrousd,estimateTranscriptionCostMicrousd,transcriptionRateForModel,globalBudgetMicrousd,ratesForModel}=require('./pricing');
 const {probeAudioDurationSeconds}=require('./audio-duration');
 const {OpenAIVisionProvider}=require('../collector-v11/ai/provider-openai-vision');
@@ -108,7 +109,7 @@ function readJson(req,limit=MAX_BODY){
   return estimateTextCostMicrousd({inputTokens,outputTokens,model,env}).costMicrousd;
  }
  function budgetReservationOptions(operation){
-  return {globalBudgetMicrousd:globalBudgetMicrousd(env),operation};
+  return {globalBudgetMicrousd:globalBudgetMicrousd(env),tierBudgetsMicrousd:configuredTierBudgets(env),operation};
  }
  const server=http.createServer(async(req,res)=>{
   const url=new URL(req.url,'http://collector-api.local');
@@ -128,7 +129,7 @@ function readJson(req,limit=MAX_BODY){
     const userId=identityCandidates.find(value=>/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value))||null;
     const productId=typeof event.product_id==='string'?event.product_id:null;
     const cancelReason=typeof event.cancel_reason==='string'?event.cancel_reason:null;
-    const allowedProducts=new Set(String(env.REVENUECAT_PRO_PRODUCT_IDS||'').split(',').map(x=>x.trim()).filter(Boolean));
+    const productAccess=resolveRevenueCatProduct(productId,env);
     const proEntitlement=String(env.REVENUECAT_PRO_ENTITLEMENT_ID||'pro');
     const hasProEntitlement=Array.isArray(event.entitlement_ids)&&event.entitlement_ids.includes(proEntitlement);
     // Revocations and lifecycle events must still reach the ledger when RevenueCat omits entitlement_ids.
@@ -141,7 +142,7 @@ function readJson(req,limit=MAX_BODY){
     const expiresAt=timestampToIso(effectiveExpirationMs);
     const eventTimestamp=timestampToIso(event.event_timestamp_ms)||new Date(now()).toISOString();
     const result=await billing.applyRevenueCatEvent({eventId:event.id,userId,eventType:event.type,
-      productId,cancelReason,store:storeMap[event.store]||null,expiresAt,eventTimestamp,isProProduct:Boolean(productId&&allowedProducts.has(productId)&&(hasProEntitlement||entitlementIndependentEvents.has(event.type)))});
+      productId,cancelReason,store:storeMap[event.store]||null,expiresAt,eventTimestamp,isProProduct:Boolean(productAccess.allowed&&(hasProEntitlement||entitlementIndependentEvents.has(event.type))),planTier:productAccess.planTier});
     send(res,200,{ok:true,processed:Boolean(result?.processed),duplicate:Boolean(result?.duplicate),ignored:Boolean(result?.ignored),stale:Boolean(result?.stale)});return;
    }catch(error){send(res,503,{error:'Evenimentul de billing nu a putut fi procesat.'});return}
   }
@@ -178,11 +179,12 @@ function readJson(req,limit=MAX_BODY){
      if(reserveMicrousd>Math.ceil(maxRequestUsd*1_000_000)){
       send(res,413,{error:'Înregistrarea depășește durata maximă permisă de plafonul de cost configurat.',code:'transcription_cost_cap_exceeded',durationSeconds,maxRequestUsd});return;
      }
-     const budgetMicrousd=Math.floor(positiveNumber(env.AI_MONTHLY_BUDGET_USD,1)*1_000_000);
+     const budgetMicrousd=toBudgetMicrousd(env.AI_MONTHLY_BUDGET_USD===undefined?1:env.AI_MONTHLY_BUDGET_USD);
      const {periodStart,periodEnd}=monthWindow(now()),requestId=randomUUID();
      const reservation=await billing.reserve({userId,requestId,periodStart,periodEnd,budgetMicrousd,reserveMicrousd,...budgetReservationOptions('transcribe')});
      if(!reservation?.allowed){
       const reason=reservation?.reason;
+      if(reason==='plan_budget_not_configured'){send(res,503,{error:'Limita AI pentru acest plan nu este configurată încă.',code:reason});return}
       if(reason==='subscription_required'){send(res,403,{error:'Collector Pro este necesar pentru transcrierea AI.',code:'subscription_required'});return}
       if(reason==='monthly_budget_exceeded'){send(res,429,{error:'Ai atins bugetul AI inclus în abonament pentru această lună.',code:'monthly_budget_exceeded'});return}
       if(reason==='global_monthly_budget_exceeded'){send(res,429,{error:'Bugetul AI global al aplicației pentru această lună a fost atins. Funcțiile locale rămân disponibile.',code:'global_monthly_budget_exceeded'});return}
@@ -216,7 +218,7 @@ function readJson(req,limit=MAX_BODY){
     const inputEstimate=12_000,outputEstimate=1_200,budgetMicrousd=Math.floor(positiveNumber(env.AI_MONTHLY_BUDGET_USD,1)*1_000_000),reserveMicrousd=Math.ceil(ceiling*1_000_000);
     const {periodStart,periodEnd}=monthWindow(now()),requestId=randomUUID();
     const reservation=await billing.reserve({userId,requestId,periodStart,periodEnd,budgetMicrousd,reserveMicrousd,...budgetReservationOptions('vision')});
-    if(!reservation?.allowed){const reason=reservation?.reason;if(reason==='subscription_required'){send(res,403,{error:'Collector Pro este necesar pentru analiza fotografiilor.',code:'subscription_required'});return}if(reason==='monthly_budget_exceeded'){send(res,429,{error:'Ai atins bugetul AI inclus în abonament pentru această lună.',code:'monthly_budget_exceeded'});return}if(reason==='global_monthly_budget_exceeded'){send(res,429,{error:'Bugetul AI global al aplicației pentru această lună a fost atins. Funcțiile locale rămân disponibile.',code:'global_monthly_budget_exceeded'});return}send(res,409,{error:'Analiza nu a putut fi rezervată în siguranță.',code:reason||'reservation_rejected'});return}
+    if(!reservation?.allowed){const reason=reservation?.reason;if(reason==='plan_budget_not_configured'){send(res,503,{error:'Limita AI pentru acest plan nu este configurată încă.',code:reason});return}if(reason==='subscription_required'){send(res,403,{error:'Collector Pro este necesar pentru analiza fotografiilor.',code:'subscription_required'});return}if(reason==='monthly_budget_exceeded'){send(res,429,{error:'Ai atins bugetul AI inclus în abonament pentru această lună.',code:'monthly_budget_exceeded'});return}if(reason==='global_monthly_budget_exceeded'){send(res,429,{error:'Bugetul AI global al aplicației pentru această lună a fost atins. Funcțiile locale rămân disponibile.',code:'global_monthly_budget_exceeded'});return}send(res,409,{error:'Analiza nu a putut fi rezervată în siguranță.',code:reason||'reservation_rejected'});return}
     let visionProvider=null,result=null;try{visionProvider=visionProviderFactory?visionProviderFactory():new OpenAIVisionProvider({apiKey:env.OPENAI_API_KEY,model:env.OPENAI_VISION_MODEL||env.OPENAI_MODEL||'gpt-6.2-sol',fetchImpl});result=await visionProvider.analyze({imageDataUrl,entity,locale:['ro-RO','en-GB'].includes(body.locale)?body.locale:'ro-RO'})}
     catch(error){try{await billing.settle({userId,requestId,actualMicrousd:0,inputTokens:0,outputTokens:0,model:visionProvider?.model||env.OPENAI_VISION_MODEL||'gpt-6.2-sol',failed:true})}catch{}throw error}
     const usage=result.usage||{},inputTokens=Number.isInteger(usage.inputTokens)&&usage.inputTokens>0?usage.inputTokens:inputEstimate,outputTokens=Number.isInteger(usage.outputTokens)&&usage.outputTokens>0?usage.outputTokens:outputEstimate,actualMicrousd=costMicrousd(inputTokens,outputTokens,visionProvider.model);
@@ -257,7 +259,9 @@ function readJson(req,limit=MAX_BODY){
     }:null;
     let modelPricing=null,modelPricingConfigured=true;
     try{modelPricing=ratesForModel(env.OPENAI_MODEL||'gpt-6.2-sol',env)}catch{modelPricingConfigured=false}
-    const configured=providerConfigured&&billingConfigured&&hasPro&&modelPricingConfigured;
+    const planTier=hasPro?(entitlement?.plan_tier||null):null;
+    const planConfigured=hasPro&&planBudgetConfigured(planTier,env);
+    const configured=providerConfigured&&billingConfigured&&hasPro&&planConfigured&&modelPricingConfigured;
     const transcriptionMaxRequestUsd=Number(env.OPENAI_TRANSCRIPTION_MAX_REQUEST_USD);
     const transcriptionModel=env.OPENAI_TRANSCRIPTION_MODEL||'gpt-transcribe';
     let transcriptionPricingConfigured=true;
@@ -265,8 +269,8 @@ function readJson(req,limit=MAX_BODY){
     const transcriptionConfigured=providerConfigured&&billingConfigured&&transcriptionPricingConfigured&&Number.isFinite(transcriptionMaxRequestUsd)&&transcriptionMaxRequestUsd>0;
     const visionMaxRequestUsd=Number(env.OPENAI_VISION_MAX_REQUEST_USD||0.05),visionConfigured=providerConfigured&&billingConfigured&&Number.isFinite(visionMaxRequestUsd)&&visionMaxRequestUsd>0&&visionMaxRequestUsd<=1;
     const visionCompareMaxRequestUsd=Number(env.OPENAI_VISION_COMPARE_MAX_REQUEST_USD||0.08),visionCompareConfigured=providerConfigured&&billingConfigured&&Number.isFinite(visionCompareMaxRequestUsd)&&visionCompareMaxRequestUsd>0&&visionCompareMaxRequestUsd<=1;
-    send(res,200,{provider:'openai',configured,aiAvailable:configured,transcriptionAvailable:transcriptionConfigured&&hasPro,transcriptionConfigured,transcriptionMaxRequestUsd:transcriptionConfigured?transcriptionMaxRequestUsd:null,visionAvailable:visionConfigured&&hasPro,visionConfigured,visionMaxRequestUsd:visionConfigured?visionMaxRequestUsd:null,visionCompareAvailable:visionCompareConfigured&&hasPro,visionCompareConfigured,visionCompareMaxRequestUsd:visionCompareConfigured?visionCompareMaxRequestUsd:null,providerConfigured,billingConfigured,
-      entitlement:hasPro?'pro':'free',subscriptionExpiresAt:hasPro?entitlement.expires_at||null:null,
+    send(res,200,{provider:'openai',configured,aiAvailable:configured,transcriptionAvailable:transcriptionConfigured&&hasPro&&planConfigured,transcriptionConfigured,transcriptionMaxRequestUsd:transcriptionConfigured?transcriptionMaxRequestUsd:null,visionAvailable:visionConfigured&&hasPro&&planConfigured,visionConfigured,visionMaxRequestUsd:visionConfigured?visionMaxRequestUsd:null,visionCompareAvailable:visionCompareConfigured&&hasPro&&planConfigured,visionCompareConfigured,visionCompareMaxRequestUsd:visionCompareConfigured?visionCompareMaxRequestUsd:null,providerConfigured,billingConfigured,
+      entitlement:hasPro?'pro':'free',planTier,planBudgetConfigured:planConfigured,subscriptionExpiresAt:hasPro?entitlement.expires_at||null:null,
       aiUsage:usageSummary,accountDeletionEnabled:Boolean(env.SUPABASE_SERVICE_ROLE_KEY),
       model:env.OPENAI_MODEL||'gpt-6.2-sol',pricing:modelPricing,pricingConfigured:modelPricingConfigured,globalAiBudgetRon:positiveNumber(env.AI_GLOBAL_MONTHLY_BUDGET_RON,200)});return;
    }
