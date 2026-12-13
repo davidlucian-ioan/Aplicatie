@@ -13,6 +13,13 @@ async function prepareStorage(){
  })().catch(error=>{storageReady=null;throw error});
  return storageReady;
 }
+function createCollectorSecureStorageAdapter(){
+ return Object.freeze({
+  async getItem(key){await prepareStorage();return await SecureStorage.getItem(String(key))},
+  async setItem(key,value){await prepareStorage();await SecureStorage.setItem(String(key),String(value))},
+  async removeItem(key){await prepareStorage();await SecureStorage.removeItem(String(key))}
+ });
+}
 function createCollectorSupabaseClient(config){
  const storage={
   async getItem(key){await prepareStorage();return await SecureStorage.getItem(key)},
@@ -23,4 +30,4 @@ function createCollectorSupabaseClient(config){
   auth:{storage,storageKey:'collector-auth-session',persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}
  });
 }
-if(typeof window!=='undefined')window.CollectorAuthBundle=Object.freeze({createClient:createCollectorSupabaseClient});
+if(typeof window!=='undefined')window.CollectorAuthBundle=Object.freeze({createClient:createCollectorSupabaseClient,createSecureStorageAdapter:createCollectorSecureStorageAdapter});
