@@ -110,7 +110,7 @@ test('bootstrap fail-closed dacă secure random nu este disponibil',async()=>{
 test('adapterul requireEncryption creează DB encrypted și verifică encryption după open',async()=>{
  const m=mockSQLite({verifySecret:true});
  const bootstrap={prepareSQLiteEncryption:args=>prepareSQLiteEncryption({...args,cryptoImpl:fakeCrypto()})};
- const adapter=createSQLiteStorageAdapter({sqlite:m.sqlite,legacyStorage:mockStorage(),encryptionBootstrap:bootstrap,requireEncryption:true});
+ const adapter=createSQLiteStorageAdapter({sqlite:m.sqlite,legacyStorage:mockStorage(),encryptionBootstrap:bootstrap,requireEncryption:true,protectedMigration:mockProtectedMigration()});
  await adapter.writeRaw('test','secure');
  const create=m.calls.find(c=>c[0]==='createConnection');
  assert.equal(create[1].encrypted,true);
@@ -122,19 +122,20 @@ test('adapterul requireEncryption creează DB encrypted și verifică encryption
 test('adapterul migrează plaintext în encrypted mode înainte să expună read/write',async()=>{
  const m=mockSQLite({exists:true,encrypted:false});m.rows.set('old','preserved');
  const legacy=mockStorage({collector_mvp_v1:'legacy-v6',collector_work_draft_v1:'draft',collector_cloud_opt_out:'1'});
- const adapter=createSQLiteStorageAdapter({sqlite:m.sqlite,legacyStorage:legacy,encryptionBootstrap:{prepareSQLiteEncryption:args=>prepareSQLiteEncryption({...args,cryptoImpl:fakeCrypto()}),completeSQLiteEncryptionMigration:args=>require('./sqlite-encryption-bootstrap').completeSQLiteEncryptionMigration(args)},requireEncryption:true});
+ const migration=mockProtectedMigration({legacy:true});
+ const adapter=createSQLiteStorageAdapter({sqlite:m.sqlite,legacyStorage:legacy,encryptionBootstrap:{prepareSQLiteEncryption:args=>prepareSQLiteEncryption({...args,cryptoImpl:fakeCrypto()})},requireEncryption:true,protectedMigration:migration});
  await adapter.initialize();
- assert.equal(adapter.getEncryptionState().state,'converted-existing');
+ assert.equal(adapter.getEncryptionState().state,'converted-existing-protected');
  assert.equal(await adapter.readRaw('old'),'preserved');
  assert.equal(await adapter.readRaw('collector_mvp_v1'),'legacy-v6');
  assert.equal(await adapter.readRaw('collector_work_draft_v1'),'draft');
  assert.ok(m.calls.some(c=>c[0]==='createConnection'&&c[1].mode==='encryption'));
  assert.ok(m.calls.some(c=>c[0]==='createConnection'&&c[1].mode==='secret'));
- assert.notEqual(legacy.getItem(BACKUP_KEY),null,'migration backup should remain until Core validation');
- assert.equal(adapter.completeEncryptionMigration({coreValidated:true}),true);
- assert.equal(legacy.getItem(BACKUP_KEY),null);
- assert.equal(legacy.getItem('collector_mvp_v1'),null);
- assert.equal(legacy.getItem('collector_work_draft_v1'),null);
+ assert.equal(legacy.getItem(BACKUP_KEY),null,'protected migration must not write a plaintext localStorage snapshot');
+ assert.equal(await adapter.completeEncryptionMigration({coreValidated:true}),true);
+ assert.equal(migration.completions,1);
+ assert.equal(legacy.getItem('collector_mvp_v1'),'legacy-v6');
+ assert.equal(legacy.getItem('collector_work_draft_v1'),'draft');
  assert.equal(legacy.getItem('collector_cloud_opt_out'),'1');
 });
 test('adapterul refuză acces dacă native config nu are encryption activ',async()=>{
@@ -145,8 +146,8 @@ test('adapterul refuză acces dacă native config nu are encryption activ',async
 });
 test('adapterul refuză DB dacă verificarea encryption post-open e falsă',async()=>{
  const m=mockSQLite({verifyEncryption:false});
- const adapter=createSQLiteStorageAdapter({sqlite:m.sqlite,legacyStorage:mockStorage(),encryptionBootstrap:{prepareSQLiteEncryption:args=>prepareSQLiteEncryption({...args,cryptoImpl:fakeCrypto()})},requireEncryption:true});
- await assert.rejects(adapter.initialize(),/verification failed/);
+ const adapter=createSQLiteStorageAdapter({sqlite:m.sqlite,legacyStorage:mockStorage(),encryptionBootstrap:{prepareSQLiteEncryption:args=>prepareSQLiteEncryption({...args,cryptoImpl:fakeCrypto()})},requireEncryption:true,protectedMigration:mockProtectedMigration()});
+ await assert.rejects(adapter.initialize(),/did not produce an encrypted database|verification failed/);
 });
 
 test('auto adapter refuză web storage plaintext când encryption este obligatorie',()=>{
