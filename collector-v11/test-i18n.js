@@ -37,7 +37,10 @@ test('English catalog covers core dynamically rendered CRUD and validation messa
   ['Cantitatea trebuie să fie pozitivă.','Quantity must be positive.'],
   ['Creează mai întâi o locație.','Create a location first.'],
   ['Închizi această relație? Evenimentul original rămâne în istoric.','Close this relationship? The original event remains in history.'],
-  ['Nicio relație activă pentru această entitate.','No active relationships for this entity.']
+  ['Nicio relație activă pentru această entitate.','No active relationships for this entity.'],
+  ['Integritatea datelor nu a putut fi confirmată.','Data integrity could not be verified.'],
+  ['Collector este în mod numai citire: ultima salvare necesită reverificare.','Collector is read-only: the last save must be verified again.'],
+  ['Nu am putut salva datele pe dispozitiv. Exportă datele și eliberează spațiu.','Could not save data on the device. Export your data and free up storage.']
  ]) assert.equal(I18n.t(source),expected,source);
  I18n.setLanguage('ro');
 });
