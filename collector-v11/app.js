@@ -1,7 +1,8 @@
 'use strict';
 const E=window.CollectorEngine, KEY='collector_mvp_v2', OLD_KEY='collector_mvp_v1', AUDIO_RETENTION_KEY='collector_audio_retention_policy_v1';
 const encryptionEnabled=window.CollectorConfig?.sqliteEncryptionEnabled===true;
-const storageAdapter=window.CollectorStorageAdapter.createAutoStorageAdapter({capacitor:window.Capacitor,sqlite:window.Capacitor?.Plugins?.CapacitorSQLite,legacyStorage:window.localStorage,encryptionBootstrap:window.CollectorSQLiteEncryption,requireEncryption:encryptionEnabled});
+const protectedBackupStore=window.CollectorProtectedSQLiteBackup?.createProtectedSQLiteBackupStore({filesystem:window.Capacitor?.Plugins?.Filesystem,secureStorage:window.CollectorAuthBundle?.createSecureStorageAdapter?.()});
+const storageAdapter=window.CollectorStorageAdapter.createAutoStorageAdapter({capacitor:window.Capacitor,sqlite:window.Capacitor?.Plugins?.CapacitorSQLite,legacyStorage:window.localStorage,encryptionBootstrap:window.CollectorSQLiteEncryption,requireEncryption:encryptionEnabled,protectedBackupStore});
 window.CollectorStorage=storageAdapter;
 const titles={dashboard:['Think','Analize, grafice, configurare și administrarea datelor.'],entities:['Entități','Entități universale, atribute temporale și cronologie.'],relations:['Relații & locații','Relații de prim rang, localizare temporală și ierarhie.'],inventory:['Populații & solduri','Cantități anonime și solduri derivate din evenimente.'],finance:['Financiar','Tranzacții pe evenimente și indicatori derivați.'],attributes:['Atribute','Definiții configurabile cu tip, rol, natură, proprietar și reguli.'],events:['Evenimente','Jurnalul de evenimente append-only.'],history:['Istoric','Cronologie completă și filtrabilă.'],assistant:['Work','Înregistrare rapidă, alarme și introducere vocală, cu confirmare înainte de salvare.'],audit:['Audit & date','Replay, export, import și limitele implementării.']};
 let integrityBlocked=false, integrityBlockReason=null, integrityRawBackup=null, integrityCanRebuild=false;
@@ -1380,7 +1381,7 @@ async function initializeCollectorApp(){
   window.CollectorAudioLifecycleCheckpointStore=window.CollectorAudioProcessingLifecycle?.createStorageCheckpointStore(storageAdapter)||null;
   window.CollectorAudioLifecycleRecovery={list:()=>window.CollectorAudioLifecycleCheckpointStore?.list()||Promise.resolve([]),diagnostics:()=>window.CollectorAudioLifecycleCheckpointStore?.diagnostics()||Promise.resolve(null),refresh:refreshAudioLifecycleRecovery};
   db=await loadDb();
-  if(!integrityBlocked&&typeof storageAdapter.completeEncryptionMigration==='function')storageAdapter.completeEncryptionMigration({coreValidated:true});
+  if(!integrityBlocked&&typeof storageAdapter.completeEncryptionMigration==='function')await storageAdapter.completeEncryptionMigration({coreValidated:true});
   try{
    await window.CollectorAudioStore?.initialize({capacitor:window.Capacitor,filesystem:window.Capacitor?.Plugins?.Filesystem,storage:storageAdapter});
    audioStorageReady=true;
