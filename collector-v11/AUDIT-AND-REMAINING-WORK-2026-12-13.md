@@ -1,0 +1,87 @@
+# Collector — audit tehnic și restanțe de lansare
+**Data:** 13 decembrie 2026  
+**Branch auditat:** `feature/openai-provider-integration`  
+**PR:** #55 — Draft, target `main`  
+**Regulă:** auditul și remedierile din acest document nu autorizează merge, deploy, billing live, conversie automată a bazelor locale sau publicare în magazine.
+
+## Rezumat executiv
+
+Collector are deja o bază funcțională considerabilă: aplicație local-first, model Core cu jurnal de evenimente, Work/Think, captură audio temporară, memorie structurată, Recall, provider OpenAI server-side, cloud API, integrare de billing, export/restore și fundație de localizare. Nu este însă gata de lansare publică. Principalele blocaje rămase sunt integrarea serviciilor externe reale, validarea fizică Android/iOS, testarea tranzacțiilor sandbox, pachetele semnate, verificarea legală/privacy și reproductibilitatea completă a toolchain-ului nativ.
+
+## Audit pe domenii
+
+| Domeniu | Stare | Dovezi / limitări |
+|---|---|---|
+| Core local-first și jurnal | Implementat; automatizat | Core rămâne sursa canonică, cu proiecții reconstruibile și teste de integritate/replay. Nu implică sync între dispozitive. |
+| Work / Think și task-uri | Implementat; validare finală necesară | Task Manager și reminder lifecycle au modele și teste dedicate. Notificările native trebuie validate fizic pe ambele platforme. |
+| Audio → transcriere → interpretare → memorie | Parțial validat | Există checkpoint/recovery, provider de transcriere și memorie structurată. E2E live complet pe conturi reale și scenarii native de background/întrerupere rămâne de validat. Audio-ul nu trebuie prezentat ca arhivă implicită. |
+| OpenAI / Recall | Implementare prezentă; live E2E extern restant | Cheia este server-side; contextul este minimizat; promptul primește locale și cere răspuns în limba preferată. Testul Recall live este explicit billable și dezactivat implicit; necesită backend, token, entitlement și buget real. |
+| Multi-language | **Parțial implementat** | UI Romanian + English, selector persistent, `lang`, formatare localizată, speech locale și locale transmis către interpretare/Vision. Nu există traducere completă a tuturor mesajelor dinamice; transcrierea folosește detecția providerului. Nu afirma suport pentru alte limbi încă. |
+| SQLite encryption | Implementare integrată; **activare blocată** | Snapshot paginat criptat, SecureStorage nativ, fișiere app-private, restore tranzacțional, verificare read-back, cleanup reluabil și protecție la întreruperi. Feature flags rămân OFF până la testare fizică pe Android și iOS, inclusiv DB v7 existentă, wrong/missing key, storage pressure și Core replay. |
+| Ștergere date locale | Implementată; testare dispozitiv restantă | Fluxul de ștergere locală verifică eliminarea datelor și tratează separat contul cloud/abonamentul. Testarea notificărilor native și a eșecurilor parțiale pe device rămâne necesară. |
+| Backup audio | Parțial | Export/import nativ v1 are teste automate; validarea pe dispozitive, fișiere mari, quota, restart și playback după restore rămâne deschisă. Fallback-ul browser nu oferă aceeași funcție. |
+| Sync / cloud backup | Lipsă | Nu este implementat. Nu trebuie promis sau comercializat ca funcție disponibilă. |
+| Supabase / Cloud API production | Cod prezent; configurare externă restantă | Necesită proiect staging/prod, Auth, migrări SQL, RLS/RPC, secrets, HTTPS, monitorizare, backup și test de ștergere cont. Nicio configurare reală nu este confirmată de CI. |
+| RevenueCat / abonamente | Cod prezent; sandbox/restant | Necesită produse, entitlement, offering, chei, webhook și teste purchase/restore/renewal/cancel/refund/expiry/account recovery pe Android și iOS. CI nu dovedește tranzacții reale. |
+| Android / iOS | Build-uri CI; release și device validation restante | CI produce Android debug APK și iOS Simulator app. Nu sunt AAB/IPA semnate și nu sunt acceptanță pe telefoane reale. |
+| Dependency reproducibility | Restant | Instalarea toolchain-ului Capacitor folosește `npm install --no-save --no-package-lock`; dependențele tranzitive native nu sunt blocate într-un lockfile complet. |
+| GDPR / Privacy / Terms | Draft | Documentele au placeholder-e și necesită completare, revizie juridică și publicare; trebuie aliniate cu fluxurile reale de date și subprocessori. |
+| TTS / playback vocal | Restant | Nu este demonstrat un flux complet TTS validat. |
+| Store release / observability | Restant | Bundle ID final, semnare, metadata/screenshots, URL-uri publice, crash/health monitoring, alertare cost și rollback sunt necesare. |
+
+## Multi-language — rezultat detaliat
+
+Limbi prezente: **Română (ro-RO)** și **Engleză (en-GB)**.
+
+Sunt implementate:
+- alegerea limbii din interfață și persistența preferinței;
+- sincronizarea atributului documentului și a formatării date/numere;
+- folosirea locale-ului pentru browser speech recognition;
+- transmiterea locale-ului către interpretarea OpenAI și Vision;
+- păstrarea datelor Core, ID-urilor și enum-urilor într-o formă neutră față de limbă.
+
+Limitări:
+- catalogul nu acoperă încă toate textele dinamice și mesajele de eroare;
+- unele mesaje construite dinamic în `app.js` pot rămâne în română când UI este în engleză;
+- transcrierea audio nu forțează limba selectată, ci se bazează pe detecția providerului;
+- nu există încă teste exhaustive pe toate fluxurile și pe build-urile native.
+
+Remediere aplicată în acest audit:
+- extins catalogul englez pentru mesaje uzuale CRUD, relații, atribute, stoc și validare;
+- adăugate teste unitare pentru aceste traduceri;
+- documentată explicit limita: numai ro/en sunt livrate, fără a pretinde acoperire completă.
+
+## Modificări aplicate în acest audit
+
+1. Extins catalogul English pentru mesajele dinamice uzuale din fluxurile CRUD/Think.
+2. Adăugate teste unitare pentru traducerile nou introduse.
+3. Corectate afirmațiile depășite din launch checklist care spuneau că snapshot-ul SQLite protejat nu este integrat sau că backup-ul plaintext localStorage este încă mecanismul curent. Checklist-ul reflectă acum integrarea protejată din 13 decembrie; acceptanța fizică rămâne obligatorie.
+
+## Ordinea recomandată a restanțelor
+
+### P0 — înainte de beta publică
+1. Închide acoperirea i18n: audit automat al textelor vizibile, traducerea tuturor mesajelor dinamice, teste E2E pe fiecare ecran în ro/en și pe build-ul Capacitor.
+2. Obține un lockfile reproductibil pentru dependențele web și native; elimină instalarea tranzitivă fără lock.
+3. Rulează testele fizice SQLite D01–D12 pe Android și iPhone; păstrează encryption OFF până la PASS.
+4. Configurează staging Supabase + Cloud API + OpenAI și execută Recall/interpret/transcribe E2E cu bugete mici și date sintetice.
+5. Testează full local erase, audio lifecycle și notificările native pe dispozitive reale.
+
+### P1 — înainte de store review
+1. Configurează RevenueCat și rulează matricea completă de sandbox purchase/restore/renewal/refund/expiry.
+2. Pregătește AAB Android și Archive/IPA iOS semnate, TestFlight și Play internal testing.
+3. Finalizează Privacy/Terms/GDPR, account deletion, Data Safety și App Privacy.
+4. Adaugă TTS numai după definirea comportamentului și a costurilor; testează limba, întreruperile și playback.
+5. Configurează crash monitoring, alerte de cost, backup server-side și procedură de rollback.
+
+## CI — checkpoint anterior modificărilor acestui audit
+
+Pe HEAD `2bf208e9d955367385955cb87f4acf9a22508a74`, toate cele trei workflow-uri au terminat cu succes:
+- Quality Suite: run `49164335568`
+- Cloud API: run `49164335553`
+- Mobile Build: run `49164335551`
+
+Aceste rezultate preced modificările i18n și checklist din acest document. CI trebuie reverificat pe noul HEAD înainte de a marca remedierile ca validate.
+
+## Criteriu de închidere
+
+Collector poate fi declarat pregătit pentru testarea finală cu utilizatorul numai după ce toate testele automate sunt verzi pe același SHA, build-urile native sunt produse, staging-ul este funcțional, iar checklist-ul fizic Android/iOS este executat. Pregătirea pentru publicare în magazine cere separat sandbox billing, documente legale finale, artefacte semnate și observability. PR #55 rămâne Draft până la aprobarea explicită.
