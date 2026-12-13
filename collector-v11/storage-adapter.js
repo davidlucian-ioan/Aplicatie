@@ -69,18 +69,26 @@
    async flush(){await queue;return true}
   });
  }
- function createSQLiteStorageAdapter({sqlite,legacyStorage=root.localStorage,database=DB,encryptionBootstrap=null,requireEncryption=false}={}){
+ function createSQLiteStorageAdapter({sqlite,legacyStorage=root.localStorage,database=DB,encryptionBootstrap=null,requireEncryption=false,protectedBackupStore=null,protectedMigration=null}={}){
   if(!sqlite||typeof sqlite.createConnection!=='function'||typeof sqlite.query!=='function'||typeof sqlite.run!=='function')throw new TypeError('Pluginul Capacitor SQLite nu este disponibil.');
   let queue=Promise.resolve(),initialization=null;
   const legacy=legacyStorage;
   const connection={database,readonly:false};
-  let encryptionState=null;
+  let encryptionState=null,activeProtectedMigration=protectedMigration;
+  function getProtectedMigration(){
+   if(activeProtectedMigration)return activeProtectedMigration;
+   if(!protectedBackupStore)throw new Error('Protected SQLite backup store missing; refusing plaintext migration backup.');
+   if(!root.CollectorSQLiteProtectedMigration?.createSQLiteProtectedMigration)throw new Error('Protected SQLite migration coordinator is unavailable.');
+   activeProtectedMigration=root.CollectorSQLiteProtectedMigration.createSQLiteProtectedMigration({sqlite,backupStore:protectedBackupStore,storage:legacy,database});
+   return activeProtectedMigration;
+  }
   async function initialize(){
    if(!initialization)initialization=(async()=>{
     if(requireEncryption){
      if(!encryptionBootstrap||typeof encryptionBootstrap.prepareSQLiteEncryption!=='function')throw new Error('Encryption bootstrap missing; refusing plaintext SQLite.');
      if(typeof sqlite.isInConfigEncryption==='function'&&(await sqlite.isInConfigEncryption()).result!==true)throw new Error('Native SQLite encryption is disabled in Capacitor config; refusing database access.');
-     encryptionState=await encryptionBootstrap.prepareSQLiteEncryption({sqlite,database,backupStorage:legacy});
+     const migration=getProtectedMigration();
+     encryptionState=await encryptionBootstrap.prepareSQLiteEncryption({sqlite,database,backupStorage:legacy,protectedMigration:migration});
     }
     if(typeof sqlite.isConnection==='function'){
      const state=await sqlite.isConnection(connection);
@@ -113,7 +121,7 @@
   return Object.freeze({
    initialize,
    getEncryptionState(){return encryptionState;},
-   completeEncryptionMigration(options={}){if(!requireEncryption||!encryptionBootstrap?.completeSQLiteEncryptionMigration)return false;return encryptionBootstrap.completeSQLiteEncryptionMigration({backupStorage:legacy,coreValidated:options?.coreValidated===true});},
+   async completeEncryptionMigration(options={}){if(!requireEncryption)return false;const migration=getProtectedMigration();return migration.complete({coreValidated:options?.coreValidated===true});},
    async readRaw(key){
     await initialize();
     const result=await sqlite.query({database,statement:'SELECT value FROM '+TABLE+' WHERE key = ?',values:[String(key)],readonly:false});
@@ -173,11 +181,11 @@
    async flush(){await queue;return true}
   });
  }
- function createAutoStorageAdapter({capacitor=root.Capacitor,sqlite=capacitor?.Plugins?.CapacitorSQLite,legacyStorage=root.localStorage,encryptionBootstrap=null,requireEncryption=false}={}){
+ function createAutoStorageAdapter({capacitor=root.Capacitor,sqlite=capacitor?.Plugins?.CapacitorSQLite,legacyStorage=root.localStorage,encryptionBootstrap=null,requireEncryption=false,protectedBackupStore=null}={}){
   const native=typeof capacitor?.isNativePlatform==='function'&&capacitor.isNativePlatform();
   if(!native){if(requireEncryption)throw new Error('SQLite at-rest encryption is unavailable on the web platform; refusing plaintext storage.');return createWebStorageAdapter(legacyStorage);}
   if(!sqlite)throw new Error('Collector mobil necesită pluginul SQLite nativ. Build-ul nu este configurat corect.');
-  return createSQLiteStorageAdapter({sqlite,legacyStorage,encryptionBootstrap,requireEncryption});
+  return createSQLiteStorageAdapter({sqlite,legacyStorage,encryptionBootstrap,requireEncryption,protectedBackupStore});
  }
  const api=Object.freeze({classifySQLiteEncryptionState,createWebStorageAdapter,createSQLiteStorageAdapter,createAutoStorageAdapter});
  root.CollectorStorageAdapter=api;
