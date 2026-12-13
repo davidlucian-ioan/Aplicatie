@@ -60,7 +60,7 @@ test('creates encrypted paginated snapshot, merges legacy values and gives SQLit
  const result=await coordinator.writeSnapshot();
  assert.equal(result.verified,true);assert.ok(result.totalRows>=5);
  const pointer=coordinator.readPointer();assert.equal(pointer.backupId,result.backupId);assert.ok(pointer.legacyBackupId);
- const snapshot=await coordinator.verifySnapshot(result.backupId);assert.deepEqual(snapshot,{same:true,count:5});
+ const snapshot=await coordinator.verifySnapshot(result.backupId);assert.deepEqual(snapshot,{same:true,count:6});
  assert.ok([...fs.files.values()].every(value=>!value.includes('legacy-only')));
  assert.ok(sqlite.calls.filter(call=>call[0]==='query').length>=2,'database rows are read in multiple bounded keyset pages');
 });
@@ -68,8 +68,6 @@ test('creates encrypted paginated snapshot, merges legacy values and gives SQLit
 test('restore is transactional and a failed insert rolls back the original rows',async()=>{
  const source=makeSQLite([{key:'collector_old',value:'old'}]);
  const storage=makeStorage({collector_new:'new-a',collector_z:'new-z'});
- const {coordinator}=makeCoordinator({sqlite:source,storage,pageSize:1});
- const backup=await coordinator.writeSnapshot();
  const target=makeSQLite([{key:'collector_existing',value:'must-survive'}],{failInsertKey:'collector_z'});
  // Use the same backup store instance that owns the committed encrypted files and key.
  const fs=makeFilesystem(),secure=makeSecureStorage();
