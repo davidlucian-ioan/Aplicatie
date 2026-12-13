@@ -56,11 +56,12 @@ test('creates encrypted paginated snapshot, merges legacy values and gives SQLit
   {key:'plain','value':'not-collector'}
  ]);
  const storage=makeStorage({collector_b:'legacy-loses',collector_c:'legacy-only',collector_d:'legacy-only-2',collector_cloud_opt_out:'1',unrelated:'x'});
- const {coordinator,fs}=makeCoordinator({sqlite,storage,pageSize:2});
+ const {coordinator,fs,backupStore}=makeCoordinator({sqlite,storage,pageSize:2});
  const result=await coordinator.writeSnapshot();
  assert.equal(result.verified,true);assert.ok(result.totalRows>=5);
  const pointer=coordinator.readPointer();assert.equal(pointer.backupId,result.backupId);assert.ok(pointer.legacyBackupId);
- const snapshot=await coordinator.verifySnapshot(result.backupId);assert.deepEqual(snapshot,{same:true,count:6});
+ const snapshot=await backupStore.readSnapshot({backupId:result.backupId});const restored=[];for await(const row of snapshot.rows)restored.push(row);
+ assert.equal(restored.length,6);assert.equal(restored.find(row=>row.key==='collector_b').value,'db-wins');assert.equal(restored.find(row=>row.key==='collector_c').value,'legacy-only');
  assert.ok([...fs.files.values()].every(value=>!value.includes('legacy-only')));
  assert.ok(sqlite.calls.filter(call=>call[0]==='query').length>=2,'database rows are read in multiple bounded keyset pages');
 });
@@ -73,9 +74,9 @@ test('restore is transactional and a failed insert rolls back the original rows'
  const fs=makeFilesystem(),secure=makeSecureStorage();
  const sharedStore=createProtectedSQLiteBackupStore({filesystem:fs,secureStorage:secure,cryptoImpl:webcrypto,chunkBytes:1024});
  const snapshotStorage=makeStorage();
- const sourceCoordinator=createSQLiteProtectedMigration({sqlite:source,backupStore:sharedStore,storage:snapshotStorage,cryptoImpl:webcrypto,pageSize:1});
+ const sourceCoordinator=createSQLiteProtectedMigration({sqlite:source,backupStore:sharedStore,storage,cryptoImpl:webcrypto,pageSize:1});
  const sharedBackup=await sourceCoordinator.writeSnapshot();
- const restoreCoordinator=createSQLiteProtectedMigration({sqlite:target,backupStore:sharedStore,storage:snapshotStorage,cryptoImpl:webcrypto,pageSize:1});
+ const restoreCoordinator=createSQLiteProtectedMigration({sqlite:target,backupStore:sharedStore,storage,cryptoImpl:webcrypto,pageSize:1});
  await assert.rejects(restoreCoordinator.restoreSnapshot(sharedBackup.backupId),/injected protected restore failure/);
  assert.deepEqual([...target.rows],[['collector_existing','must-survive']]);
  assert.ok(target.calls.some(call=>call[0]==='rollback'));
