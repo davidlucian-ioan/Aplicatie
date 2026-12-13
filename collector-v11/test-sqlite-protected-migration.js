@@ -71,7 +71,6 @@ test('restore is transactional and a failed insert rolls back the original rows'
  const {coordinator}=makeCoordinator({sqlite:source,storage,pageSize:1});
  const backup=await coordinator.writeSnapshot();
  const target=makeSQLite([{key:'collector_existing',value:'must-survive'}],{failInsertKey:'collector_z'});
- const targetCoordinator=createSQLiteProtectedMigration({sqlite:target,backupStore:makeCoordinator({sqlite:makeSQLite(),storage:makeStorage()}).backupStore,storage,cryptoImpl:webcrypto,pageSize:1});
  // Use the same backup store instance that owns the committed encrypted files and key.
  const fs=makeFilesystem(),secure=makeSecureStorage();
  const sharedStore=createProtectedSQLiteBackupStore({filesystem:fs,secureStorage:secure,cryptoImpl:webcrypto,chunkBytes:1024});
