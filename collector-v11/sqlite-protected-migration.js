@@ -1,6 +1,6 @@
 (function(root){
  'use strict';
- const DB='collector',TABLE='collector_kv',POINTER_KEY='collector_sqlite_protected_migration_v1',LEGACY_EXCLUDED='collector_cloud_opt_out';
+ const DB='collector',TABLE='collector_kv',POINTER_KEY='collector_sqlite_protected_migration_v1',LEGACY_BACKUP_KEY='collector_sqlite_encryption_migration_backup_v1',LEGACY_EXCLUDED='collector_cloud_opt_out';
  function validId(value){return typeof value==='string'&&/^[A-Za-z0-9_-]{8,80}$/.test(value)}
  function validRow(row){
   if(!row||typeof row.key!=='string'||!row.key.trim()||typeof row.value!=='string')throw new Error('Protected migration contains an invalid SQLite KV row.');
@@ -21,7 +21,7 @@
   const rows=[];
   for(let i=0;i<(Number(storage.length)||0);i++){
    const key=storage.key(i);
-   if(!key||key===POINTER_KEY||key===LEGACY_EXCLUDED||!(key==='collector'||key.startsWith('collector_')||key.startsWith('collector-')||key.startsWith('collector:')))continue;
+   if(!key||key===POINTER_KEY||key===LEGACY_BACKUP_KEY||key===LEGACY_EXCLUDED||!(key==='collector'||key.startsWith('collector_')||key.startsWith('collector-')||key.startsWith('collector:')))continue;
    const value=storage.getItem(key);if(value!==null)rows.push({key,value:String(value)});
   }
   return normalize(rows);
@@ -78,8 +78,9 @@
    const a=left[Symbol.asyncIterator](),b=right[Symbol.asyncIterator]();let count=0;
    while(true){const [x,y]=await Promise.all([a.next(),b.next()]);if(x.done||y.done)return x.done===y.done?{same:true,count}:{same:false,count};if(x.value.key!==y.value.key||x.value.value!==y.value.value)return {same:false,count};count++}
   }
-  function hasLegacyData(){return readLegacy(storage).length>0}
+  function hasLegacyData(){return readLegacy(storage).length>0||storage.getItem(LEGACY_BACKUP_KEY)!==null}
   async function writeSnapshot(){
+   if(storage.getItem(LEGACY_BACKUP_KEY)!==null)throw new Error('A legacy plaintext SQLite migration backup exists; recover it before protected conversion. The original backup was preserved.');
    if(parsePointer(storage))throw new Error('A protected SQLite migration is already pending; recover it before creating another.');
    const legacyRows=readLegacy(storage),backupId=createId(cryptoImpl),legacyBackupId=legacyRows.length?createId(cryptoImpl):null;
    const result=await backupStore.writeSnapshot({backupId,rows:mergeDatabaseAndLegacy(legacyRows)});
