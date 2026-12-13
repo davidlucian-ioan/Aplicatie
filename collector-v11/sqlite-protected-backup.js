@@ -81,7 +81,7 @@
    const file=await filesystem.readFile({path:folder+'/manifest.bin',directory:'DATA',encoding:'utf8'});
    const raw=await decrypt(key,file.data,'collector-sqlite-backup-manifest:v1:'+id);
    let manifest;try{manifest=JSON.parse(decoder.decode(raw))}catch(error){throw new Error('Protected SQLite backup manifest is invalid.')}
-   if(manifest?.version!==VERSION||manifest.database!=='collector'||manifest.backupId!==id||!Array.isArray(manifest.chunks)||manifest.chunkCount!==manifest.chunks.length||!Number.isSafeInteger(manifest.totalRows)||manifest.totalRows<0)throw new Error('Protected SQLite backup manifest validation failed.');
+   validateManifest(manifest,id);
    async function* iterate(){
     let count=0;const seenKeys=new Set();
     for(let i=0;i<manifest.chunks.length;i++){
