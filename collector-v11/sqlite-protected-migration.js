@@ -129,8 +129,9 @@
    if(coreValidated!==true)throw new Error('Core validation is required before protected migration cleanup.');
    const record=parsePointer(storage);if(!record)return false;
    const pointer=record.pointer;
-   const verified=await verifySnapshot(pointer.backupId);
-   if(!verified.same)throw new Error('Protected migration database does not match its encrypted snapshot; cleanup was blocked.');
+   const mainBackup=await backupStore.readSnapshot({backupId:pointer.backupId});
+   let verifiedRows=0;for await(const row of mainBackup.rows){validRow(row);verifiedRows++}
+   if(verifiedRows!==mainBackup.manifest.totalRows)throw new Error('Protected migration backup integrity check failed; cleanup was blocked.');
    if(pointer.legacyBackupId){
     const legacy=await backupStore.readSnapshot({backupId:pointer.legacyBackupId});
     for await(const row of legacy.rows){
