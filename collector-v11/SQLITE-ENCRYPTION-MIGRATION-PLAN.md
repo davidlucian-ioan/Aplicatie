@@ -46,3 +46,13 @@ Encryption is not considered done until Stage D is signed off. Until then, confi
 - Regression coverage verifies that cleanup without Core validation is rejected and the recovery backup remains intact; cleanup proceeds only after the explicit acknowledgement.
 - This is a control-flow safeguard, not proof of end-to-end migration safety. The temporary recovery snapshot is still plaintext in `localStorage`, so encryption must remain disabled until a protected, capacity-appropriate backup/recovery mechanism replaces it and is validated on physical Android and iOS devices.
 - The current `sqliteEncryptionEnabled` feature flag and Capacitor Android/iOS encryption flags remain false. No database conversion is enabled by this change.
+
+
+## Protected backup primitive — 13 decembrie 2026
+
+- Added `sqlite-protected-backup.js`, a dormant native backup primitive using AES-256-GCM (WebCrypto), a random 256-bit per-backup key stored through an injected native secure-storage interface, and private Capacitor Filesystem files.
+- Snapshot rows are accepted as an iterable/async iterable and written in bounded 256 KiB plaintext chunks. Each chunk and the manifest are authenticated with unique 96-bit nonces and backup-specific additional authenticated data. The manifest is written last as the commit marker.
+- Read-back verifies the complete encrypted snapshot before reporting success. Missing/wrong keys, ciphertext tampering, truncated files, invalid manifests, and incomplete writes fail closed; the source database is never modified by this primitive.
+- Added isolated Node tests for chunking, ciphertext-only files, authenticated decryption, wrong/missing keys, interrupted writes, secure-store read-back, and cleanup.
+- The module is copied into the mobile bundle but is NOT yet connected to `prepareSQLiteEncryption`; the existing migration still uses plaintext localStorage. Encryption remains disabled and this primitive is not yet a production recovery path.
+- Remaining integration work: use paged SQLite reads (never materialize the full KV table), persist and discover a migration backup ID, restore in a single transaction with Core replay validation, handle orphaned chunks, and test the actual Capacitor SecureStorage/Filesystem APIs on physical Android and iOS devices.
