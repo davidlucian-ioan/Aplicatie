@@ -93,6 +93,31 @@
   'Analizează fotografia…':'Analyzing photo…',
   'Comparația a eșuat: ':'Comparison failed: ',
   'Analiza fotografiei a eșuat: ':'Photo analysis failed: '
+
+  'Integritatea datelor nu a putut fi confirmată.':'Data integrity could not be verified.',
+  'Stocarea locală nu a putut inițializa baza de date.':'Local storage could not initialize the database.',
+  'Versiunea schemei este invalidă sau mai nouă decât versiunea suportată. Datele originale au fost păstrate.':'The schema version is invalid or newer than the supported version. Original data was preserved.',
+  'Fără nume':'Unnamed',
+  'Jurnalul vechi conține un eveniment fără ID valid.':'The legacy journal contains an event without a valid ID.',
+  'O definiție de atribut veche este invalidă și nu poate fi migrată automat.':'A legacy attribute definition is invalid and cannot be migrated automatically.',
+  'O proiecție veche de entitate este invalidă și nu poate fi migrată automat.':'A legacy entity projection is invalid and cannot be migrated automatically.',
+  'O entitate veche nu poate fi reconstruită din jurnal.':'A legacy entity cannot be reconstructed from the journal.',
+  'Tipul unei entități vechi diferă de jurnal și nu poate fi migrat automat.':'A legacy entity type differs from the journal and cannot be migrated automatically.',
+  'Jurnalul vechi conține evenimente care nu pot fi reconstruite.':'The legacy journal contains events that cannot be reconstructed.',
+  'Migrarea nu a putut fi salvată în localStorage.':'The migration could not be saved to local storage.',
+  'Modelul canonic Task pentru reminders nu este încărcat.':'The canonical Task model for reminders is not loaded.',
+  'Core Port nu a fost încărcat.':'Core Port was not loaded.',
+  'Citirea de verificare este blocată de starea de integritate.':'Verification read-back is blocked by the integrity state.',
+  'Nu există o stare persistentă care să poată fi recitită.':'There is no persisted state available for read-back.',
+  'Collector este în mod numai citire: ultima salvare necesită reverificare.':'Collector is read-only: the last save must be verified again.',
+  'Datele locale sunt în curs de ștergere.':'Local data is being erased.',
+  'Exportă datele originale sau importă un backup valid înainte de a continua.':'Export the original data or import a valid backup before continuing.',
+  'Această intenție a fost deja procesată; nu am aplicat-o a doua oară.':'This intent was already processed; it was not applied a second time.',
+  'Nu am putut salva datele pe dispozitiv. Exportă datele și eliberează spațiu.':'Could not save data on the device. Export your data and free up storage.',
+  'Închide meniul':'Close menu',
+  'Fără valori numerice.':'No numeric values.',
+  'Fotografia nu mai este disponibilă local.':'The photo is no longer available locally.'
+
  });
 
  function normalize(value){return String(value||'').replace(/\s+/g,' ').trim()}
