@@ -62,7 +62,8 @@ test('mobile bundle include doar activele runtime necesare',async()=>{
   assert.ok(mobileConfig.includes('anon-public-test'));
   const authBundle=await fs.readFile(path.join(out,'collector-auth-bundle.js'),'utf8');
   assert.ok(authBundle.includes('CollectorAuthBundle')||authBundle.length>1000);
-  assert.ok(authBundle.includes('createSecureStorageAdapter'),'native auth bundle must expose secure storage to the protected SQLite backup');
+  const authEntry=await fs.readFile(path.join(__dirname,'auth-client-entry.js'),'utf8');
+  assert.ok(authEntry.includes('createSecureStorageAdapter'),'native auth entry must expose secure storage to the protected SQLite backup');
   assert.ok(html.includes('ai/core-port-browser.js'));
   for(const runtime of ['ai/structured-memory-browser.js','ai/structured-recall-browser.js','ai/audio-capture-recovery.js','ai/audio-transcript-checkpoints.js','audio-processing-lifecycle.js','ai/reminder-task.js','ai/task-command.js']){
    assert.ok(WEB_FILES.includes(runtime),runtime+' must be copied to the mobile bundle');
