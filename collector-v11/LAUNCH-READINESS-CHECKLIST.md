@@ -1,13 +1,13 @@
 # Collector — checklist de pregătire pentru lansare
 
-Ultima verificare: 26 noiembrie 2026 (audit de billing/trial și disclosure AI; CI pentru HEAD curent încă în curs)
+Ultima verificare CI: 13 decembrie 2026 · HEAD `2b1250b812ebadcf05191905df50c2c149a6ad0f`
 Branch de lucru: feature/openai-provider-integration · PR #55 (draft)
 
 Scop: diferențiază codul implementat, CI automat și validarea externă/fizică. Un build verde nu înseamnă aprobarea pentru publicare.
 
 ## Starea actuală
 
-**CI pentru HEAD curent `6bacacc65220d9b50d3bb603405deb91587bd697` nu a pornit/nu are runuri raportate la ultima verificare; modificările de UI disclosure și testele asociate sunt pe HEAD `e86fff0273e99de9045e095c59bfa81d25d29b02`, unde Cloud API și Quality Suite erau `in_progress`, iar Mobile Build `pending`. Un SHA anterior (`aa2b368...`) a avut Quality Suite, Cloud API și Mobile Build SUCCESS, inclusiv test de secret-scanning în bundle. Aceste rezultate nu validează commiturile mai noi. Run-urile cancelate de concurrency nu sunt eșecuri. CI nu reprezintă testare pe dispozitive fizice sau release semnat.
+**CI pentru HEAD `2b1250b812ebadcf05191905df50c2c149a6ad0f`: Quality Suite PASS, Cloud API PASS și Mobile Build PASS. Quality include Core/AI, invariants, Replay benchmark și E2E Chromium/Firefox/WebKit. Mobile Build a generat Android debug APK și iOS Simulator app. Aceste rezultate nu reprezintă testare pe dispozitive fizice, pachete semnate sau validare pentru publicare.
 
 | Domeniu | Stare verificată | Gate pentru lansare |
 |---|---|---|
@@ -218,3 +218,16 @@ No production encryption, merge, deployment, store release, purchase, or billabl
 - [ ] Full CI rerun on latest HEAD: first integration run exposed five failures; fixes were committed afterward and require green confirmation.
 - [ ] Physical Android/iOS tests for actual plugin APIs, existing v7 DB conversion, interrupted restore, wrong/missing keys, storage pressure and Core replay.
 - [ ] Encryption flags and `sqliteEncryptionEnabled` remain OFF; no user database conversion has been activated.
+
+
+## CI checkpoint — 13 decembrie 2026 (HEAD 2b1250b812ebadcf05191905df50c2c149a6ad0f)
+
+- [x] Quality Suite — run 49165530782: PASS; Core/AI, generated invariants, Replay benchmark și E2E Chromium, Firefox, WebKit.
+- [x] Cloud API — run 49165530912: PASS; authenticated API tests și container build.
+- [x] Mobile Build — run 49165530827: PASS; Android debug APK și iOS Simulator app, cu native plugin wiring și release-bundle audit.
+- [x] Localization regression tests incluse în Quality Suite; defectul de sintaxă din catalog a fost remediat înainte de acest HEAD.
+- [ ] Toolchain-ul nativ complet nu este încă fixat tranzitiv în lockfile. `mobile:install-toolchain` folosește în continuare `--no-save --no-package-lock`; versiunile directe sunt verificate, dar instalarea completă nu este reproductibilă prin `npm ci`.
+- [ ] Acceptanța fizică Android/iOS, inclusiv migrare SQLite v7, recovery/interruption, storage pressure, notificări, audio și playback.
+- [ ] Build-uri Android AAB și iOS IPA/Archive semnate; CI produce doar APK debug și iOS Simulator app.
+
+Acest checkpoint validează exclusiv HEAD-ul menționat. Nu autorizează merge, deploy, billing live, activarea criptării SQLite sau publicarea în magazine.
