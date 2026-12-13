@@ -29,7 +29,7 @@ Scop: diferențiază codul implementat, CI automat și validarea externă/fizic�
 
 - [ ] Identitate comercială: denumire operator, forma juridică, CUI/registru, adresă și contact oficial.
 - [ ] Bundle ID final: ro.collector.mobile este provizoriu; decide identificatorul înainte de App Store Connect / Play Console.
-- [ ] SQLite encryption at-rest: Stage B bootstrap + plaintext migration implementate (secret random 256-bit, secure-store verification, temporary KV snapshot read-back, conversion `encryption`, encrypted-state/KV verification, transactional recovery). Feature gate `sqliteEncryptionEnabled` este OFF și Capacitor encryption flags rămân false. Backup-ul temporar este plaintext în localStorage; înainte de activare: test quota/crash/recovery/cleanup, Core replay, fizic Android+iOS și CI pe HEAD.
+- [ ] SQLite encryption at-rest: protected SQLite migration coordinator integrat cu snapshot paginat criptat AES-256-GCM, chei per-backup în native SecureStorage, fișiere app-private, restore tranzacțional și verificare read-back. Feature gate `sqliteEncryptionEnabled` și Capacitor encryption flags rămân OFF. Înainte de activare: CI pe HEAD + acceptanță fizică Android/iOS pentru DB v7 existent, întreruperi, wrong/missing key, storage pressure și Core replay.
 - [ ] Backend cloud: proiect Supabase real, Auth flows/confirmare email/reset parolă, migrarea SQL aplicată, RLS/RPC permissions revizuite, proiect de staging separat de producție.
 - [ ] Cloud API public: deploy HTTPS, host/secrete, CORS strict, health/monitoring, spend limit OpenAI, alertare și verificare rate limit. Nu folosi serverul local collector-v11/server.js ca backend de producție.
 - [ ] OpenAI: model și tarif reale confirmate în configurare, limite lunare testate, comportament la provider outage/rate limit și key management server-only.
@@ -165,7 +165,7 @@ Do not merge PR #55, deploy, enable live billing or claim store-ready while thes
 ## Audit update — 13 decembrie 2026
 
 - [x] SQLite migration cleanup requires explicit Core-validation acknowledgement; regression test confirms the recovery backup cannot be removed before validation.
-- [ ] Replace the plaintext `localStorage` migration snapshot with a protected, capacity-appropriate recovery mechanism. This remains a hard blocker for enabling SQLite encryption.
+- [x] Superseded: protected, capacity-appropriate migration snapshots are implemented and integrated with the SQLite migration state machine (see engineering update 13 Dec 2026). Physical-device acceptance remains a hard blocker.
 - [ ] Run crash/interruption, storage-pressure, restore, wrong-key, and Core replay tests on physical Android and iOS devices.
 - [ ] Generate and commit a complete native dependency lockfile; the current mobile toolchain installer uses `--no-save --no-package-lock`, so transitive native dependencies are not yet reproducible through `npm ci`.
 - Encryption feature flag and Capacitor platform encryption flags remain OFF. No migration or production configuration was activated.
@@ -177,7 +177,7 @@ Do not merge PR #55, deploy, enable live billing or claim store-ready while thes
 - [x] Mobile Build workflow run 49157888736 — PASS; Android debug APK and iOS Simulator build passed, including native plugin wiring, allowlisted web bundle, and release-bundle audit.
 - [x] Quality Suite workflow run 49157888764 — PASS; Core/AI tests, generated invariants, Replay benchmarks, Chromium, Firefox and WebKit E2E passed.
 - [x] SQLite migration adapter regression updated to pass the explicit `{coreValidated:true}` acknowledgement before backup cleanup.
-- [ ] Protected, capacity-appropriate SQLite migration backup is not implemented; current snapshot remains plaintext in localStorage. Encryption feature flag and Capacitor platform encryption flags remain OFF.
+- [x] Superseded: protected SQLite migration backup is implemented and integrated; see the 13 Dec 2026 migration-integration and hardening checkpoints. Encryption feature flag and Capacitor platform encryption flags remain OFF.
 - [ ] Complete transitive native toolchain lockfile is not implemented. Current package-lock covers only the root development dependencies; the workflow still installs native packages with `--no-save --no-package-lock`.
 - [ ] Physical Android/iOS recovery, wrong-key, interruption, storage-pressure and Core replay acceptance remain outstanding.
 
@@ -190,7 +190,7 @@ This checkpoint verifies only the exact HEAD above. It does not authorize merge,
 - [x] Added 8 isolated tests for chunked snapshot round-trip, wrong/missing key, ciphertext tampering, interrupted write, secure-store read-back failure, cleanup, and invalid identifiers.
 - [x] Ran the isolated test file in Node.js 22 locally: 8/8 PASS.
 - [x] Added the new module to the mobile bundle's allowlisted file list.
-- [ ] The protected primitive is not yet integrated with the SQLite migration state machine or Core recovery/cleanup path. Existing localStorage plaintext snapshot remains in use if encryption is explicitly enabled; keep all encryption flags OFF.
+- [x] Superseded by the 13 Dec 2026 protected SQLite migration integration: paginated snapshots, secure native keys, app-private encrypted files, transactional restore, Core-validation-gated cleanup and restart recovery are integrated. Keep all encryption flags OFF until physical-device acceptance.
 - [ ] No GitHub Actions run was returned for the latest connector-authored commits at this checkpoint; the isolated local tests are not a substitute for full CI.
 - [ ] Mobile toolchain remains non-reproducible: native dependencies are installed via `--no-save --no-package-lock`; full transitive lockfile generation and `npm ci` validation remain outstanding.
 
@@ -203,7 +203,7 @@ No production encryption, merge, deployment, store release, purchase, or billabl
 - [x] Duplicate KV keys rejected during snapshot creation and snapshot iteration; authenticated malformed-manifest regression added.
 - [x] Two additional isolated tests authored (10 total in test-sqlite-protected-backup.js).
 - [ ] Confirm full Quality Suite, Cloud API and Mobile Build on the final branch HEAD; current run IDs were started before this documentation-only update.
-- [ ] Integrate protected backup with paged SQLite snapshot/restore and Core replay; physical Android/iOS recovery tests remain mandatory.
+- [x] Superseded: protected backup is integrated with paged SQLite snapshot/restore and Core-validation-gated recovery. Physical Android/iOS recovery tests remain mandatory.
 - [ ] Keep all SQLite encryption flags disabled until integration and device validation are complete.
 
 
