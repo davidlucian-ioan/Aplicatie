@@ -138,7 +138,8 @@
   }finally{await close(sqlite,connEncrypted)}
   return Object.freeze({encrypted:true,mode:'secret',state:'converted-existing'});
  }
- function completeSQLiteEncryptionMigration({backupStorage=root.localStorage}={}){
+ function completeSQLiteEncryptionMigration({backupStorage=root.localStorage,coreValidated=false}={}){
+  if(coreValidated!==true)throw new Error('Core validation is required before SQLite migration cleanup; recovery backup was preserved.');
   const record=readBackup(backupStorage);
   if(record){
    if(typeof backupStorage.removeItem!=='function')throw new Error('Migration cleanup storage unavailable; verified backup must be retained.');
