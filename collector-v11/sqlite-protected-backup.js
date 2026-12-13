@@ -9,7 +9,7 @@
  function equalBytes(a,b){if(a.length!==b.length)return false;let mismatch=0;for(let i=0;i<a.length;i++)mismatch|=a[i]^b[i];return mismatch===0}
  function validateRow(row){if(!row||typeof row.key!=='string'||!row.key.trim()||typeof row.value!=='string')throw new Error('SQLite backup contains an invalid key/value row.');return {key:row.key,value:row.value}}
  function createProtectedSQLiteBackupStore({filesystem,secureStorage,cryptoImpl=root.crypto,chunkBytes=DEFAULT_CHUNK_BYTES}={}){
-  if(!filesystem||!['mkdir','writeFile','readFile','readdir','rmdir'].every(name=>typeof filesystem[name]==='function'))throw new TypeError('Private app Filesystem APIs are incomplete.');
+  if(!filesystem||!['mkdir','writeFile','readFile','readdir','deleteFile','rmdir'].every(name=>typeof filesystem[name]==='function'))throw new TypeError('Private app Filesystem APIs are incomplete.');
   if(!secureStorage||!['getItem','setItem','removeItem'].every(name=>typeof secureStorage[name]==='function'))throw new TypeError('Native secure storage APIs are incomplete.');
   if(!cryptoImpl?.subtle||typeof cryptoImpl.getRandomValues!=='function')throw new Error('WebCrypto AES-GCM and secure random are required.');
   if(!Number.isSafeInteger(chunkBytes)||chunkBytes<1024)throw new RangeError('SQLite backup chunk size must be at least 1 KiB.');
