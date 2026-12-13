@@ -182,3 +182,16 @@ Do not merge PR #55, deploy, enable live billing or claim store-ready while thes
 - [ ] Physical Android/iOS recovery, wrong-key, interruption, storage-pressure and Core replay acceptance remain outstanding.
 
 This checkpoint verifies only the exact HEAD above. It does not authorize merge, deployment, store release, live billing, or enabling SQLite encryption.
+
+
+## Engineering batch — protected backup primitive (13 decembrie 2026)
+
+- [x] Added `sqlite-protected-backup.js`: AES-256-GCM encrypted chunk files in Capacitor app-private DATA storage; per-backup random 256-bit key stored via injected native secure storage; authenticated manifest committed last.
+- [x] Added 8 isolated tests for chunked snapshot round-trip, wrong/missing key, ciphertext tampering, interrupted write, secure-store read-back failure, cleanup, and invalid identifiers.
+- [x] Ran the isolated test file in Node.js 22 locally: 8/8 PASS.
+- [x] Added the new module to the mobile bundle's allowlisted file list.
+- [ ] The protected primitive is not yet integrated with the SQLite migration state machine or Core recovery/cleanup path. Existing localStorage plaintext snapshot remains in use if encryption is explicitly enabled; keep all encryption flags OFF.
+- [ ] No GitHub Actions run was returned for the latest connector-authored commits at this checkpoint; the isolated local tests are not a substitute for full CI.
+- [ ] Mobile toolchain remains non-reproducible: native dependencies are installed via `--no-save --no-package-lock`; full transitive lockfile generation and `npm ci` validation remain outstanding.
+
+No production encryption, merge, deployment, store release, purchase, or billable AI action was performed.
