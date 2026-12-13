@@ -85,3 +85,24 @@ Aceste rezultate preced modificările i18n și checklist din acest document. CI 
 ## Criteriu de închidere
 
 Collector poate fi declarat pregătit pentru testarea finală cu utilizatorul numai după ce toate testele automate sunt verzi pe același SHA, build-urile native sunt produse, staging-ul este funcțional, iar checklist-ul fizic Android/iOS este executat. Pregătirea pentru publicare în magazine cere separat sandbox billing, documente legale finale, artefacte semnate și observability. PR #55 rămâne Draft până la aprobarea explicită.
+
+## Verificare după remedierea localizării — 13 decembrie 2026
+
+HEAD verificat: `2b1250b812ebadcf05191905df50c2c149a6ad0f`.
+
+- Quality Suite run `49165530782`: PASS. Au trecut Core/AI, generated invariants, Replay benchmark și testele E2E Chromium, Firefox și WebKit.
+- Cloud API run `49165530912`: PASS. Au trecut testele API autentificate și build-ul containerului.
+- Mobile Build run `49165530827`: PASS. Au fost generate APK-ul Android debug și aplicația iOS Simulator; verificarea pluginurilor native și auditul bundle-ului au trecut.
+- Catalogul de localizare are teste de regresie pentru traduceri dinamice CRUD/validare și mesaje de integritate/recovery. Acest lucru îmbunătățește acoperirea, dar nu demonstrează traducerea integrală a tuturor textelor UI.
+
+### Defect confirmat rămas deschis
+
+Toolchain-ul nativ nu este încă complet reproductibil. `collector-v11/package-lock.json` fixează Playwright și fast-check, dar nu conține pachetele Capacitor/native, Supabase, Secure Storage, RevenueCat și esbuild. Scriptul `mobile:install-toolchain` instalează versiuni directe pin-uite folosind `--no-save --no-package-lock`, deci dependențele tranzitive pot varia. Nu am eliminat flagul fără lockfile complet: asta ar crea o instalare aparent mai bună, dar fără garanția de reproducibilitate. Remedierea corectă este generarea și verificarea unui lockfile complet pentru toolchain, apoi trecerea CI la `npm ci` curat.
+
+### Gates rămase
+
+- Acceptanță pe dispozitive Android/iOS reale pentru SQLite v7, backup/recovery întrerupt, storage pressure, secure key lifecycle, audio/background și notificări.
+- Build-uri semnate AAB/IPA și sandbox billing; CI curent produce doar APK debug și iOS Simulator.
+- Backend Supabase real, secrete, monitorizare, limite de cost și verificări privacy/legal înainte de beta public.
+
+PR #55 rămâne Draft. Nicio modificare nu a fost făcută pe `main`; nu s-a făcut merge, deploy, billing live sau activare a criptării SQLite.
