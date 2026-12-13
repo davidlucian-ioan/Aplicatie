@@ -205,3 +205,16 @@ No production encryption, merge, deployment, store release, purchase, or billabl
 - [ ] Confirm full Quality Suite, Cloud API and Mobile Build on the final branch HEAD; current run IDs were started before this documentation-only update.
 - [ ] Integrate protected backup with paged SQLite snapshot/restore and Core replay; physical Android/iOS recovery tests remain mandatory.
 - [ ] Keep all SQLite encryption flags disabled until integration and device validation are complete.
+
+
+## Engineering update — protected SQLite migration integration (13 decembrie 2026)
+
+- [x] Added paginated keyset snapshot of `collector_kv`; no full-table materialization during backup or restore.
+- [x] SQLite values take precedence over matching legacy localStorage values; exact legacy values are stored in a separate encrypted snapshot for safe cleanup.
+- [x] Added native SecureStorage adapter and app-private Filesystem integration; production native storage adapter refuses plaintext fallback when encryption is requested without the protected coordinator.
+- [x] Restore runs in a single SQLite transaction with rollback and streamed read-back verification.
+- [x] Cleanup requires Core validation and removes only legacy values unchanged since snapshot; cleanup checkpoint supports restart.
+- [x] Older plaintext migration backup is preserved and blocks automatic conversion pending explicit recovery.
+- [ ] Full CI rerun on latest HEAD: first integration run exposed five failures; fixes were committed afterward and require green confirmation.
+- [ ] Physical Android/iOS tests for actual plugin APIs, existing v7 DB conversion, interrupted restore, wrong/missing keys, storage pressure and Core replay.
+- [ ] Encryption flags and `sqliteEncryptionEnabled` remain OFF; no user database conversion has been activated.
