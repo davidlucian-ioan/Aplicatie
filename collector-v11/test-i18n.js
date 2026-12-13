@@ -29,6 +29,18 @@ test('server context preserves only a validated locale and defaults safely',()=>
  assert.equal(safeContext({locale:'<script>'}).locale,'ro-RO');
  assert.equal(safeContext({}).locale,'ro-RO');
 });
+test('English catalog covers core dynamically rendered CRUD and validation messages',()=>{
+ I18n.setLanguage('en');
+ for(const [source,expected] of [
+  ['Completează numele.','Enter a name.'],
+  ['Localizat în','Located in'],
+  ['Cantitatea trebuie să fie pozitivă.','Quantity must be positive.'],
+  ['Creează mai întâi o locație.','Create a location first.'],
+  ['Închizi această relație? Evenimentul original rămâne în istoric.','Close this relationship? The original event remains in history.'],
+  ['Nicio relație activă pentru această entitate.','No active relationships for this entity.']
+ ]) assert.equal(I18n.t(source),expected,source);
+ I18n.setLanguage('ro');
+});
 test('all Collector HTML entry points load localization before application logic',()=>{
  const fs=require('node:fs');
  for(const path of ['index.html','index-server.html','Deschide-prin-dublu-click.html']){
