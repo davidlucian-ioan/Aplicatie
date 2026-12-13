@@ -9,6 +9,7 @@ const WEB_FILES=[
  'engine.js',
  'audio-store.js',
  'sqlite-encryption-bootstrap.js',
+ 'sqlite-protected-backup.js',
  'storage-adapter.js',
  'collector-config.js',
  'reminders.js',
