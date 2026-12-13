@@ -242,3 +242,47 @@ test('cleanup migrare refuză ștergerea backupului înainte de validarea Core',
  assert.equal(completeSQLiteEncryptionMigration({backupStorage:backup,coreValidated:true}),true);
  assert.equal(backup.getItem(BACKUP_KEY),null);
 });
+
+
+function mockProtectedMigration({legacy=false,pending=false}={}){
+ let hasPending=pending,writes=0,recoveries=0,completions=0;
+ return {
+  get writes(){return writes},get recoveries(){return recoveries},get completions(){return completions},
+  hasLegacyData(){return legacy},
+  readPointer(){return hasPending?{backupId:'collector-mig-test-0001',legacyBackupId:null}:null},
+  async writeSnapshot(){writes++;hasPending=true;return {verified:true}},
+  async recoverPending(){recoveries++;return {pending:hasPending,recovered:false,verified:true}},
+  async complete({coreValidated=false}={}){if(!coreValidated)throw Error('Core validation is required');completions++;hasPending=false;return true}
+ };
+}
+
+test('protected bootstrap converts plaintext DB using encrypted paginated snapshot, not localStorage payload',async()=>{
+ const m=mockSQLite({exists:true,encrypted:false});
+ m.rows.set('collector_old','database-value');
+ const legacy=mockStorage({collector_legacy:'legacy-value',collector_cloud_opt_out:'1'});
+ const migration=mockProtectedMigration({legacy:true});
+ const state=await prepareSQLiteEncryption({sqlite:m.sqlite,backupStorage:legacy,cryptoImpl:fakeCrypto(),protectedMigration:migration});
+ assert.equal(state.state,'converted-existing-protected');
+ assert.equal(state.encrypted,true);
+ assert.equal(migration.writes,1);
+ assert.equal(migration.recoveries,1);
+ assert.equal(legacy.getItem(BACKUP_KEY),null,'no plaintext JSON migration snapshot is written');
+ assert.ok(m.calls.some(call=>call[0]==='createConnection'&&call[1].mode==='encryption'));
+ assert.ok(m.calls.some(call=>call[0]==='createConnection'&&call[1].mode==='secret'));
+});
+
+test('protected bootstrap creates new encrypted DB and migrates legacy-only rows through recovery',async()=>{
+ const m=mockSQLite({exists:false,encrypted:false});
+ const migration=mockProtectedMigration({legacy:true});
+ const state=await prepareSQLiteEncryption({sqlite:m.sqlite,backupStorage:mockStorage({collector_legacy:'v'}),cryptoImpl:fakeCrypto(),protectedMigration:migration});
+ assert.equal(state.state,'new-encrypted');
+ assert.equal(migration.writes,1);
+ assert.equal(migration.recoveries,1);
+ assert.equal(m.calls.some(call=>call[0]==='createConnection'&&call[1].mode==='secret'),true);
+});
+
+test('protected bootstrap refuses migration when protected coordinator is unavailable',async()=>{
+ const m=mockSQLite({exists:true,encrypted:false});
+ await assert.rejects(prepareSQLiteEncryption({sqlite:m.sqlite,protectedMigration:null}),/Protected SQLite migration coordinator unavailable/);
+ assert.equal(m.calls.some(call=>call[0]==='createConnection'),false);
+});
