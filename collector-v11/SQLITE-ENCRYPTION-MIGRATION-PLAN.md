@@ -56,3 +56,12 @@ Encryption is not considered done until Stage D is signed off. Until then, confi
 - Added isolated Node tests for chunking, ciphertext-only files, authenticated decryption, wrong/missing keys, interrupted writes, secure-store read-back, and cleanup.
 - The module is copied into the mobile bundle but is NOT yet connected to `prepareSQLiteEncryption`; the existing migration still uses plaintext localStorage. Encryption remains disabled and this primitive is not yet a production recovery path.
 - Remaining integration work: use paged SQLite reads (never materialize the full KV table), persist and discover a migration backup ID, restore in a single transaction with Core replay validation, handle orphaned chunks, and test the actual Capacitor SecureStorage/Filesystem APIs on physical Android and iOS devices.
+
+
+## Protected backup validation hardening — 13 decembrie 2026
+
+- Manifest validation now checks canonical creation timestamp parseability, database and backup identity, contiguous chunk filenames, positive per-chunk row counts, safe integer totals, and exact agreement between chunk row totals and the manifest total.
+- Snapshot creation rejects duplicate KV keys before a manifest commit can be written. Snapshot iteration also rejects duplicate keys across chunks before exposing them to a restore consumer.
+- Added regression coverage for duplicate source keys and an authenticated-but-inconsistent manifest (the test re-encrypts the modified manifest with the valid test key, proving the structural validator—not only AES-GCM authentication—rejects it).
+- The protected backup primitive now has 10 isolated tests authored. The new commit's GitHub Quality Suite has passed its Core/AI test, generated invariant, Core phase 2, coverage and replay benchmark steps; browser tests are still running. Cloud API tests passed and its container build is in progress. Mobile build is queued/pending.
+- This remains a dormant primitive: no SQLite migration integration, native device verification, or encryption activation has occurred. Keep sqliteEncryptionEnabled and Capacitor encryption flags OFF.
