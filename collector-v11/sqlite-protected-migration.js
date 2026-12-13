@@ -31,10 +31,20 @@
   const bytes=new Uint8Array(16);cryptoImpl.getRandomValues(bytes);
   return 'collector-mig-'+Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
  }
+ function writePointer(storage,pointer){
+  const raw=JSON.stringify(pointer);storage.setItem(POINTER_KEY,raw);
+  if(storage.getItem(POINTER_KEY)!==raw)throw new Error('Protected migration pointer write/read-back failed; conversion is blocked.');
+  return pointer;
+ }
+ function removePointer(storage){
+  storage.removeItem(POINTER_KEY);
+  if(storage.getItem(POINTER_KEY)!==null)throw new Error('Protected migration pointer cleanup could not be verified.');
+ }
  function parsePointer(storage){
   const raw=storage?.getItem?.(POINTER_KEY);if(raw===null||raw===undefined)return null;
   let pointer;try{pointer=JSON.parse(raw)}catch(error){throw new Error('Protected migration pointer is unreadable; source data was preserved.')}
-  if(!pointer||pointer.version!==1||pointer.database!==DB||pointer.phase!=='prepared'||!validId(pointer.backupId)||(pointer.legacyBackupId!==null&&!validId(pointer.legacyBackupId))||typeof pointer.createdAt!=='string'||!Number.isFinite(Date.parse(pointer.createdAt)))throw new Error('Protected migration pointer is invalid; source data was preserved.');
+  const phases=['writing','prepared','cleanup-legacy','finalizing'];
+  if(!pointer||pointer.version!==1||pointer.database!==DB||!phases.includes(pointer.phase)||!validId(pointer.backupId)||(pointer.legacyBackupId!==null&&!validId(pointer.legacyBackupId))||typeof pointer.createdAt!=='string'||!Number.isFinite(Date.parse(pointer.createdAt)))throw new Error('Protected migration pointer is invalid; source data was preserved.');
   return {raw,pointer};
  }
  function createSQLiteProtectedMigration({sqlite,backupStore,storage,cryptoImpl=root.crypto,database=DB,pageSize=500}={}){
@@ -67,8 +77,7 @@
    while(dbNext.done===false||i<legacyRows.length){
     if(dbNext.done){yield legacyRows[i++];continue}
     if(i>=legacyRows.length){yield dbNext.value;dbNext=await dbIterator.next();continue}
-    const dbRow=dbNext.value,legacyRow=legacyRows[i];
-    const order=compareKeys(dbRow.key,legacyRow.key);
+    const dbRow=dbNext.value,legacyRow=legacyRows[i],order=compareKeys(dbRow.key,legacyRow.key);
     if(order<0){yield dbRow;dbNext=await dbIterator.next()}
     else if(order>0){yield legacyRow;i++}
     else{yield dbRow;dbNext=await dbIterator.next();i++}
@@ -83,15 +92,17 @@
    if(storage.getItem(LEGACY_BACKUP_KEY)!==null)throw new Error('A legacy plaintext SQLite migration backup exists; recover it before protected conversion. The original backup was preserved.');
    if(parsePointer(storage))throw new Error('A protected SQLite migration is already pending; recover it before creating another.');
    const legacyRows=readLegacy(storage),backupId=createId(cryptoImpl),legacyBackupId=legacyRows.length?createId(cryptoImpl):null;
+   // Persist intent before creating any encrypted files. A restart can now identify and remove
+   // partial snapshots/keys even if the process dies before the snapshot manifest is committed.
+   const pointer={version:1,database:DB,phase:'writing',createdAt:new Date().toISOString(),backupId,legacyBackupId};
+   writePointer(storage,pointer);
    const result=await backupStore.writeSnapshot({backupId,rows:mergeDatabaseAndLegacy(legacyRows)});
    if(result?.verified!==true||result?.encrypted!==true)throw new Error('Protected SQLite snapshot was not verified; conversion is blocked.');
    if(legacyBackupId){
     const legacyResult=await backupStore.writeSnapshot({backupId:legacyBackupId,rows:legacyRows});
     if(legacyResult?.verified!==true||legacyResult?.encrypted!==true)throw new Error('Protected legacy snapshot was not verified; conversion is blocked.');
    }
-   const pointer={version:1,database:DB,phase:'prepared',createdAt:new Date().toISOString(),backupId,legacyBackupId};
-   const raw=JSON.stringify(pointer);storage.setItem(POINTER_KEY,raw);
-   if(storage.getItem(POINTER_KEY)!==raw)throw new Error('Protected migration pointer read-back failed; conversion is blocked.');
+   writePointer(storage,{...pointer,phase:'prepared'});
    return Object.freeze({backupId,legacyBackupId,totalRows:result.totalRows,verified:true});
   }
   async function verifySnapshot(backupId){
@@ -100,8 +111,7 @@
   }
   async function restoreSnapshot(backupId){
    if(typeof sqlite.beginTransaction!=='function'||typeof sqlite.commitTransaction!=='function'||typeof sqlite.rollbackTransaction!=='function')throw new Error('SQLite transaction APIs are unavailable; protected restore was aborted.');
-   const snapshot=await backupStore.readSnapshot({backupId});
-   const options={database};await sqlite.beginTransaction(options);
+   const snapshot=await backupStore.readSnapshot({backupId}),options={database};await sqlite.beginTransaction(options);
    let restored=0;
    try{
     await sqlite.run({database,statement:'DELETE FROM '+TABLE,values:[]});
@@ -120,37 +130,68 @@
    return Object.freeze({restored,verified:true});
   }
   async function recoverPending(){
-   const record=parsePointer(storage);if(!record)return Object.freeze({pending:false,recovered:false});
-   const check=await verifySnapshot(record.pointer.backupId);
+   let record=parsePointer(storage);if(!record)return Object.freeze({pending:false,recovered:false});
+   let pointer=record.pointer;
+   if(pointer.phase==='writing'){
+    // The database has not been converted: snapshot creation never reached its prepared commit.
+    if(pointer.legacyBackupId)await backupStore.removeBackup({backupId:pointer.legacyBackupId});
+    await backupStore.removeBackup({backupId:pointer.backupId});
+    removePointer(storage);
+    return Object.freeze({pending:false,recovered:false,discardedIncomplete:true});
+   }
+   if(pointer.phase==='finalizing'){
+    // Core validation was completed before this durable phase was written.
+    await backupStore.removeBackup({backupId:pointer.backupId});
+    removePointer(storage);
+    return Object.freeze({pending:false,recovered:false,finalized:true});
+   }
+   if(pointer.phase==='cleanup-legacy'){
+    if(pointer.legacyBackupId)await backupStore.removeBackup({backupId:pointer.legacyBackupId});
+    pointer={...pointer,phase:'prepared',legacyBackupId:null};writePointer(storage,pointer);
+    record={pointer};
+   }
+   const check=await verifySnapshot(pointer.backupId);
    if(check.same)return Object.freeze({pending:true,recovered:false,verified:true});
-   const restored=await restoreSnapshot(record.pointer.backupId);
+   const restored=await restoreSnapshot(pointer.backupId);
    return Object.freeze({pending:true,recovered:true,verified:restored.verified,restored:restored.restored});
   }
   async function complete({coreValidated=false}={}){
    if(coreValidated!==true)throw new Error('Core validation is required before protected migration cleanup.');
-   const record=parsePointer(storage);if(!record)return false;
-   const pointer=record.pointer;
-   const mainBackup=await backupStore.readSnapshot({backupId:pointer.backupId});
-   let verifiedRows=0;for await(const row of mainBackup.rows){validRow(row);verifiedRows++}
-   if(verifiedRows!==mainBackup.manifest.totalRows)throw new Error('Protected migration backup integrity check failed; cleanup was blocked.');
-   if(pointer.legacyBackupId){
-    const legacy=await backupStore.readSnapshot({backupId:pointer.legacyBackupId});
-    for await(const row of legacy.rows){
-     if(storage.getItem(row.key)===row.value){
-      storage.removeItem(row.key);
-      if(storage.getItem(row.key)===row.value)throw new Error('Legacy data cleanup could not be verified; protected backup retained.');
+   let record=parsePointer(storage);if(!record)return false;
+   let pointer=record.pointer;
+   if(pointer.phase==='writing')throw new Error('Protected migration snapshot creation is incomplete; recover it before cleanup.');
+   if(pointer.phase==='finalizing'){
+    await backupStore.removeBackup({backupId:pointer.backupId});
+    removePointer(storage);
+    return true;
+   }
+   if(pointer.phase==='cleanup-legacy'){
+    if(pointer.legacyBackupId)await backupStore.removeBackup({backupId:pointer.legacyBackupId});
+    pointer={...pointer,phase:'prepared',legacyBackupId:null};writePointer(storage,pointer);
+   }else{
+    const mainBackup=await backupStore.readSnapshot({backupId:pointer.backupId});
+    let verifiedRows=0;for await(const row of mainBackup.rows){validRow(row);verifiedRows++}
+    if(verifiedRows!==mainBackup.manifest.totalRows)throw new Error('Protected migration backup integrity check failed; cleanup was blocked.');
+    if(pointer.legacyBackupId){
+     const legacy=await backupStore.readSnapshot({backupId:pointer.legacyBackupId});
+     for await(const row of legacy.rows){
+      if(storage.getItem(row.key)===row.value){
+       storage.removeItem(row.key);
+       if(storage.getItem(row.key)===row.value)throw new Error('Legacy data cleanup could not be verified; protected backup retained.');
+      }
      }
+     // If deletion fails after this checkpoint, retry is safe and idempotent. Do not lose
+     // the backup ID until removeBackup has completed successfully.
+     pointer={...pointer,phase:'cleanup-legacy'};writePointer(storage,pointer);
+     await backupStore.removeBackup({backupId:pointer.legacyBackupId});
+     pointer={...pointer,phase:'prepared',legacyBackupId:null};writePointer(storage,pointer);
     }
    }
-   if(pointer.legacyBackupId){
-    const updated={...pointer,legacyBackupId:null},updatedRaw=JSON.stringify(updated);
-    storage.setItem(POINTER_KEY,updatedRaw);
-    if(storage.getItem(POINTER_KEY)!==updatedRaw)throw new Error('Protected migration cleanup checkpoint could not be verified.');
-    await backupStore.removeBackup({backupId:pointer.legacyBackupId});
-   }
+   // Mark finalization durably before deleting the main snapshot. A restart can finish this
+   // stage even if file deletion succeeded but pointer removal did not.
+   pointer={...pointer,phase:'finalizing'};writePointer(storage,pointer);
    await backupStore.removeBackup({backupId:pointer.backupId});
-   storage.removeItem(POINTER_KEY);
-   if(storage.getItem(POINTER_KEY)!==null)throw new Error('Protected migration pointer cleanup could not be verified.');
+   removePointer(storage);
    return true;
   }
   return Object.freeze({hasLegacyData,writeSnapshot,verifySnapshot,restoreSnapshot,recoverPending,complete,readPointer:()=>parsePointer(storage)?.pointer||null});
