@@ -137,3 +137,73 @@ test('refuses conversion when an older plaintext migration snapshot remains',asy
  assert.equal(storage.getItem(legacyBackupKey),raw);
  assert.equal(fs.files.size,0);
 });
+
+
+test('discards an interrupted encrypted snapshot using the durable writing intent',async()=>{
+ const sqlite=makeSQLite([{key:'collector_original',value:'must-survive'}]);
+ const storage=makeStorage();
+ const base=makeCoordinator({sqlite,storage,pageSize:1});
+ let wrote=false;
+ const interruptedStore={
+  writeSnapshot:async args=>{const result=await base.backupStore.writeSnapshot(args);if(!wrote){wrote=true;throw Error('simulated process interruption after encrypted snapshot commit')}return result},
+  readSnapshot:args=>base.backupStore.readSnapshot(args),
+  removeBackup:args=>base.backupStore.removeBackup(args)
+ };
+ const coordinator=createSQLiteProtectedMigration({sqlite,backupStore:interruptedStore,storage,cryptoImpl:webcrypto,pageSize:1});
+ await assert.rejects(coordinator.writeSnapshot(),/simulated process interruption/);
+ assert.equal(coordinator.readPointer().phase,'writing');
+ const recovered=await coordinator.recoverPending();
+ assert.equal(recovered.discardedIncomplete,true);
+ assert.equal(storage.getItem(POINTER_KEY),null);
+ assert.equal(base.fs.files.size,0);
+ assert.equal(base.secure.values.size,0);
+ assert.deepEqual([...sqlite.rows],[['collector_original','must-survive']]);
+});
+
+test('retries final backup deletion after a crash-safe finalizing checkpoint',async()=>{
+ const sqlite=makeSQLite([{key:'collector_db',value:'stable'}]),storage=makeStorage();
+ const base=makeCoordinator({sqlite,storage,pageSize:1});
+ let fail=true;
+ const flakyStore={
+  writeSnapshot:args=>base.backupStore.writeSnapshot(args),
+  readSnapshot:args=>base.backupStore.readSnapshot(args),
+  removeBackup:async args=>{if(fail){fail=false;throw Error('simulated filesystem deletion failure')}return base.backupStore.removeBackup(args)}
+ };
+ const coordinator=createSQLiteProtectedMigration({sqlite,backupStore:flakyStore,storage,cryptoImpl:webcrypto,pageSize:1});
+ const backup=await coordinator.writeSnapshot();
+ await assert.rejects(coordinator.complete({coreValidated:true}),/simulated filesystem deletion failure/);
+ assert.equal(coordinator.readPointer().phase,'finalizing');
+ assert.equal(base.fs.files.size>0,true);
+ const recovered=await coordinator.recoverPending();
+ assert.equal(recovered.finalized,true);
+ assert.equal(storage.getItem(POINTER_KEY),null);
+ assert.equal(base.fs.files.size,0);
+ assert.equal(base.secure.values.size,0);
+ assert.equal(backup.verified,true);
+});
+
+test('retries legacy-backup deletion without losing its durable cleanup checkpoint',async()=>{
+ const sqlite=makeSQLite([{key:'collector_db',value:'stable'}]),storage=makeStorage({collector_legacy:'captured'});
+ const base=makeCoordinator({sqlite,storage,pageSize:1});
+ let failLegacy=true;
+ const flakyStore={
+  writeSnapshot:args=>base.backupStore.writeSnapshot(args),
+  readSnapshot:args=>base.backupStore.readSnapshot(args),
+  removeBackup:async args=>{
+   if(failLegacy&&args.backupId!==coordinator.readPointer()?.backupId){failLegacy=false;throw Error('simulated legacy backup deletion failure')}
+   return base.backupStore.removeBackup(args);
+  }
+ };
+ const coordinator=createSQLiteProtectedMigration({sqlite,backupStore:flakyStore,storage,cryptoImpl:webcrypto,pageSize:1});
+ await coordinator.writeSnapshot();
+ await assert.rejects(coordinator.complete({coreValidated:true}),/simulated legacy backup deletion failure/);
+ assert.equal(coordinator.readPointer().phase,'cleanup-legacy');
+ assert.equal(storage.getItem('collector_legacy'),null);
+ const recovered=await coordinator.recoverPending();
+ assert.equal(recovered.pending,true);
+ assert.equal(coordinator.readPointer().legacyBackupId,null);
+ assert.equal(await coordinator.complete({coreValidated:true}),true);
+ assert.equal(storage.getItem(POINTER_KEY),null);
+ assert.equal(base.fs.files.size,0);
+ assert.equal(base.secure.values.size,0);
+});
