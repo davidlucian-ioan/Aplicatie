@@ -44,6 +44,10 @@ test('mobile bundle include doar activele runtime necesare',async()=>{
   assert.doesNotMatch(bundleText,/OPENAI_API_KEY|SUPABASE_SERVICE_ROLE_KEY|REVENUECAT_WEBHOOK_AUTHORIZATION/);
   assert.doesNotMatch(bundleText,/sk-[A-Za-z0-9]{24,}/,'OpenAI secret-looking keys must never ship in the mobile bundle');
   assert.doesNotMatch(bundleText,/service-role-test|server-only-secret/,'server credential fixtures must never ship');
+  assert.ok(html.includes('sqlite-protected-backup.js'));
+  assert.ok(html.includes('sqlite-protected-migration.js'));
+  assert.ok(WEB_FILES.includes('sqlite-protected-backup.js'));
+  assert.ok(WEB_FILES.includes('sqlite-protected-migration.js'));
   assert.ok(html.includes('sqlite-encryption-bootstrap.js'));
   assert.ok(WEB_FILES.includes('sqlite-encryption-bootstrap.js'));
   assert.ok(html.includes('storage-adapter.js?v=0.3'));
@@ -58,6 +62,7 @@ test('mobile bundle include doar activele runtime necesare',async()=>{
   assert.ok(mobileConfig.includes('anon-public-test'));
   const authBundle=await fs.readFile(path.join(out,'collector-auth-bundle.js'),'utf8');
   assert.ok(authBundle.includes('CollectorAuthBundle')||authBundle.length>1000);
+  assert.ok(authBundle.includes('createSecureStorageAdapter'),'native auth bundle must expose secure storage to the protected SQLite backup');
   assert.ok(html.includes('ai/core-port-browser.js'));
   for(const runtime of ['ai/structured-memory-browser.js','ai/structured-recall-browser.js','ai/audio-capture-recovery.js','ai/audio-transcript-checkpoints.js','audio-processing-lifecycle.js','ai/reminder-task.js','ai/task-command.js']){
    assert.ok(WEB_FILES.includes(runtime),runtime+' must be copied to the mobile bundle');
