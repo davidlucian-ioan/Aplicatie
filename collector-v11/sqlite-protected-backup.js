@@ -97,11 +97,21 @@
    }
    return Object.freeze({manifest,rows:iterate()});
   }
+  function isMissingFile(error){return /not found|does not exist|no such file|enoent/i.test(String(error?.message||error||''))}
   async function removeBackup({backupId}={}){
    const id=assertBackupId(backupId),folder=dir(id);
-   const listing=await filesystem.readdir({path:folder,directory:'DATA'});
-   for(const entry of listing.files||[]){const name=typeof entry==='string'?entry:entry?.name;if(name&&name!=='..'&&!name.includes('/'))await filesystem.deleteFile({path:folder+'/'+name,directory:'DATA'})}
-   await filesystem.rmdir({path:folder,directory:'DATA',recursive:true});
+   let listing={files:[]};
+   try{listing=await filesystem.readdir({path:folder,directory:'DATA'})}
+   catch(error){if(!isMissingFile(error))throw error}
+   for(const entry of listing.files||[]){
+    const name=typeof entry==='string'?entry:entry?.name;
+    if(name&&name!=='..'&&!name.includes('/')){
+     try{await filesystem.deleteFile({path:folder+'/'+name,directory:'DATA'})}
+     catch(error){if(!isMissingFile(error))throw error}
+    }
+   }
+   try{await filesystem.rmdir({path:folder,directory:'DATA',recursive:true})}
+   catch(error){if(!isMissingFile(error))throw error}
    await secureStorage.removeItem(KEY_PREFIX+id);
    if(await secureStorage.getItem(KEY_PREFIX+id)!==null)throw new Error('Protected SQLite backup key removal could not be verified.');
    return true;
