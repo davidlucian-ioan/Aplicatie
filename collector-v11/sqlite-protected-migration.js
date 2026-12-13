@@ -9,7 +9,7 @@
  function normalize(rows){
   if(!Array.isArray(rows))throw new Error('Protected migration legacy snapshot is invalid.');
   const seen=new Set(),out=rows.map(raw=>{const row=validRow(raw);if(seen.has(row.key))throw new Error('Protected migration contains duplicate KV keys.');seen.add(row.key);return row});
-  return out.sort((a,b)=>a.key.localeCompare(b.key));
+  return out.sort((a,b)=>a.key<b.key?-1:a.key>b.key?1:0);
  }
  function readLegacy(storage){
   if(!storage||typeof storage.key!=='function'||typeof storage.getItem!=='function')throw new Error('Legacy storage is unavailable; protected migration is blocked.');
@@ -63,7 +63,7 @@
     if(dbNext.done){yield legacyRows[i++];continue}
     if(i>=legacyRows.length){yield dbNext.value;dbNext=await dbIterator.next();continue}
     const dbRow=dbNext.value,legacyRow=legacyRows[i];
-    const order=dbRow.key.localeCompare(legacyRow.key);
+    const order=dbRow.key<legacyRow.key?-1:dbRow.key>legacyRow.key?1:0;
     if(order<0){yield dbRow;dbNext=await dbIterator.next()}
     else if(order>0){yield legacyRow;i++}
     else{yield dbRow;dbNext=await dbIterator.next();i++}
@@ -134,8 +134,13 @@
      }
     }
    }
+   if(pointer.legacyBackupId){
+    await backupStore.removeBackup({backupId:pointer.legacyBackupId});
+    const updated={...pointer,legacyBackupId:null},updatedRaw=JSON.stringify(updated);
+    storage.setItem(POINTER_KEY,updatedRaw);
+    if(storage.getItem(POINTER_KEY)!==updatedRaw)throw new Error('Protected migration cleanup checkpoint could not be verified.');
+   }
    await backupStore.removeBackup({backupId:pointer.backupId});
-   if(pointer.legacyBackupId)await backupStore.removeBackup({backupId:pointer.legacyBackupId});
    storage.removeItem(POINTER_KEY);
    if(storage.getItem(POINTER_KEY)!==null)throw new Error('Protected migration pointer cleanup could not be verified.');
    return true;
