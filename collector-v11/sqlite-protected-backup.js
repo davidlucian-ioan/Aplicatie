@@ -34,11 +34,23 @@
    catch(error){throw new Error('Protected SQLite backup authentication failed; wrong key or corrupted data.')}
   }
   function dir(id){return 'collector-migration-backups/'+id}
+  function validateManifest(manifest,id){
+   if(!manifest||typeof manifest!=='object'||Array.isArray(manifest)||manifest.version!==VERSION||manifest.database!=='collector'||manifest.backupId!==id||typeof manifest.createdAt!=='string'||!Number.isFinite(Date.parse(manifest.createdAt))||!Array.isArray(manifest.chunks)||manifest.chunkCount!==manifest.chunks.length||!Number.isSafeInteger(manifest.totalRows)||manifest.totalRows<0)throw new Error('Protected SQLite backup manifest validation failed.');
+   let total=0;
+   for(let i=0;i<manifest.chunks.length;i++){
+    const item=manifest.chunks[i],expected='chunk-'+String(i).padStart(8,'0')+'.bin';
+    if(!item||item.name!==expected||!Number.isSafeInteger(item.rows)||item.rows<1)throw new Error('Protected SQLite backup chunk index is invalid.');
+    total+=item.rows;
+    if(!Number.isSafeInteger(total))throw new Error('Protected SQLite backup row count overflow.');
+   }
+   if(total!==manifest.totalRows||(manifest.totalRows===0&&manifest.chunks.length!==0)||(manifest.totalRows>0&&manifest.chunks.length===0))throw new Error('Protected SQLite backup manifest row totals are inconsistent.');
+   return manifest;
+  }
   async function writeSnapshot({backupId,rows}={}){
    const id=assertBackupId(backupId);if(!rows||!(Symbol.asyncIterator in Object(rows)||Symbol.iterator in Object(rows)))throw new TypeError('SQLite backup rows must be iterable.');
    if(await secureStorage.getItem(KEY_PREFIX+id)!==null)throw new Error('A protected SQLite backup already exists for this identifier.');
    const key=await getKey(id,true),folder=dir(id);await filesystem.mkdir({path:folder,directory:'DATA',recursive:true});
-   const chunks=[];let batch=[],batchSize=2,totalRows=0,index=0;
+   const chunks=[],seenKeys=new Set();let batch=[],batchSize=2,totalRows=0,index=0;
    async function flush(){
     if(!batch.length)return;
     const plaintext=encoder.encode(JSON.stringify(batch)),name='chunk-'+String(index).padStart(8,'0')+'.bin';
@@ -48,7 +60,8 @@
    }
    try{
     for await(const raw of rows){
-     const row=validateRow(raw),size=encoder.encode(JSON.stringify(row)).length+1;
+     const row=validateRow(raw);if(seenKeys.has(row.key))throw new Error('Protected SQLite backup contains duplicate KV keys.');seenKeys.add(row.key);
+     const size=encoder.encode(JSON.stringify(row)).length+1;
      if(size>chunkBytes)throw new Error('A SQLite KV row exceeds the configured protected-backup chunk size.');
      if(batch.length&&batchSize+size>chunkBytes)await flush();
      batch.push(row);batchSize+=size;totalRows++;
@@ -70,7 +83,7 @@
    let manifest;try{manifest=JSON.parse(decoder.decode(raw))}catch(error){throw new Error('Protected SQLite backup manifest is invalid.')}
    if(manifest?.version!==VERSION||manifest.database!=='collector'||manifest.backupId!==id||!Array.isArray(manifest.chunks)||manifest.chunkCount!==manifest.chunks.length||!Number.isSafeInteger(manifest.totalRows)||manifest.totalRows<0)throw new Error('Protected SQLite backup manifest validation failed.');
    async function* iterate(){
-    let count=0;
+    let count=0;const seenKeys=new Set();
     for(let i=0;i<manifest.chunks.length;i++){
      const item=manifest.chunks[i],expected='chunk-'+String(i).padStart(8,'0')+'.bin';
      if(item?.name!==expected||!Number.isSafeInteger(item.rows)||item.rows<1)throw new Error('Protected SQLite backup chunk index is invalid.');
@@ -78,7 +91,7 @@
      const clear=await decrypt(key,part.data,'collector-sqlite-backup-chunk:v1:'+id+':'+i);
      let rows;try{rows=JSON.parse(decoder.decode(clear))}catch(error){throw new Error('Protected SQLite backup chunk payload is invalid.')}
      if(!Array.isArray(rows)||rows.length!==item.rows)throw new Error('Protected SQLite backup chunk row count mismatch.');
-     for(const row of rows){yield validateRow(row);count++}
+     for(const rawRow of rows){const row=validateRow(rawRow);if(seenKeys.has(row.key))throw new Error('Protected SQLite backup contains duplicate KV keys.');seenKeys.add(row.key);yield row;count++}
     }
     if(count!==manifest.totalRows)throw new Error('Protected SQLite backup total row count mismatch.');
    }
