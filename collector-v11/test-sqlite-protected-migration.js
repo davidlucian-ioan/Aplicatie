@@ -101,6 +101,7 @@ test('cleanup removes only unchanged legacy values and preserves backup until Co
  storage.setItem('collector_changed','new-value');
  await assert.rejects(coordinator.complete(),/Core validation/);
  assert.ok(coordinator.readPointer());assert.ok(fs.files.size>0);
+ sqlite.rows.set('collector_db','core-normalized-value');
  assert.equal(await coordinator.complete({coreValidated:true}),true);
  assert.equal(storage.getItem('collector_old'),null);
  assert.equal(storage.getItem('collector_changed'),'new-value');
