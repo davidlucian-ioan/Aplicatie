@@ -131,7 +131,7 @@ test('adapterul migrează plaintext în encrypted mode înainte să expună read
  assert.ok(m.calls.some(c=>c[0]==='createConnection'&&c[1].mode==='encryption'));
  assert.ok(m.calls.some(c=>c[0]==='createConnection'&&c[1].mode==='secret'));
  assert.notEqual(legacy.getItem(BACKUP_KEY),null,'migration backup should remain until Core validation');
- assert.equal(adapter.completeEncryptionMigration(),true);
+ assert.equal(adapter.completeEncryptionMigration({coreValidated:true}),true);
  assert.equal(legacy.getItem(BACKUP_KEY),null);
  assert.equal(legacy.getItem('collector_mvp_v1'),null);
  assert.equal(legacy.getItem('collector_work_draft_v1'),null);
