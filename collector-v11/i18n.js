@@ -92,8 +92,7 @@
   'Analizează cu AI Vision':'Analyze with AI Vision',
   'Analizează fotografia…':'Analyzing photo…',
   'Comparația a eșuat: ':'Comparison failed: ',
-  'Analiza fotografiei a eșuat: ':'Photo analysis failed: '
-
+  'Analiza fotografiei a eșuat: ':'Photo analysis failed: ',
   'Integritatea datelor nu a putut fi confirmată.':'Data integrity could not be verified.',
   'Stocarea locală nu a putut inițializa baza de date.':'Local storage could not initialize the database.',
   'Versiunea schemei este invalidă sau mai nouă decât versiunea suportată. Datele originale au fost păstrate.':'The schema version is invalid or newer than the supported version. Original data was preserved.',
