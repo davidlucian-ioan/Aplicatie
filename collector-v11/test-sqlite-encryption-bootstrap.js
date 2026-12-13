@@ -44,7 +44,7 @@ test('DB nouă importă legacy localStorage în encrypted SQLite și păstrează
  assert.equal(m.rows.get('collector_work_draft_v1'),'draft');
  assert.notEqual(legacy.getItem(BACKUP_KEY),null);
  const {completeSQLiteEncryptionMigration}=require('./sqlite-encryption-bootstrap');
- completeSQLiteEncryptionMigration({backupStorage:legacy});
+ completeSQLiteEncryptionMigration({backupStorage:legacy,coreValidated:true});
  assert.equal(legacy.getItem('collector_mvp_v2'),null);
  assert.equal(legacy.getItem('collector_work_draft_v1'),null);
  assert.equal(legacy.getItem('collector_cloud_opt_out'),'1');
@@ -73,7 +73,7 @@ test('migrarea plaintext face backup read-back, convertește și verifică toate
  assert.equal(m.rows.get('workDraft'),'draft');
  assert.notEqual(backup.getItem(BACKUP_KEY),null,'backup must remain until Core replay validation');
  const {completeSQLiteEncryptionMigration}=require('./sqlite-encryption-bootstrap');
- assert.equal(completeSQLiteEncryptionMigration({backupStorage:backup}),true);
+ assert.equal(completeSQLiteEncryptionMigration({backupStorage:backup,coreValidated:true}),true);
  assert.equal(backup.getItem(BACKUP_KEY),null);
  assert.ok(m.calls.some(c=>c[0]==='createConnection'&&c[1].mode==='encryption'));
  assert.ok(m.calls.some(c=>c[0]==='isDatabaseEncrypted'));
@@ -99,7 +99,7 @@ test('recuperarea unei migrări întrerupte restaurează snapshotul verificat î
  assert.deepEqual([...m.rows],[['good','restored']]);
  assert.notEqual(backup.getItem(BACKUP_KEY),null,'recovery backup remains until Core validates');
  const {completeSQLiteEncryptionMigration}=require('./sqlite-encryption-bootstrap');
- assert.equal(completeSQLiteEncryptionMigration({backupStorage:backup}),true);
+ assert.equal(completeSQLiteEncryptionMigration({backupStorage:backup,coreValidated:true}),true);
  assert.equal(backup.getItem(BACKUP_KEY),null);
 });
 test('bootstrap fail-closed dacă secure random nu este disponibil',async()=>{
@@ -198,7 +198,7 @@ test('cleanup migrare nu șterge legacy keys modificate după snapshot',()=>{
   [BACKUP_KEY]:JSON.stringify({version:1,database:'collector',phase:'prepared',createdAt:'x',entries:[],legacyEntries:[{key:'collector_work_draft_v1',value:'old-draft'},{key:'collector_mvp_v2',value:'snapshot-old'}]})
  });
  backup.setItem('collector_work_draft_v1','new-draft');
- assert.equal(completeSQLiteEncryptionMigration({backupStorage:backup}),true);
+ assert.equal(completeSQLiteEncryptionMigration({backupStorage:backup,coreValidated:true}),true);
  assert.equal(backup.getItem('collector_work_draft_v1'),'new-draft','changed source key must survive cleanup');
  assert.equal(backup.getItem('collector_mvp_v2'),null,'unchanged captured key may be cleaned');
  assert.equal(backup.getItem('collector_cloud_opt_out'),'1','opt-out must never be migrated or deleted');
@@ -213,7 +213,7 @@ test('migration cleanup fails closed if legacy key deletion is not verified and 
  });
  const remove=backup.removeItem.bind(backup);
  backup.removeItem=key=>{if(key==='collector_mvp_v2')return;remove(key)};
- assert.throws(()=>completeSQLiteEncryptionMigration({backupStorage:backup}),/Legacy migration cleanup read-back failed/);
+ assert.throws(()=>completeSQLiteEncryptionMigration({backupStorage:backup,coreValidated:true}),/Legacy migration cleanup read-back failed/);
  assert.notEqual(backup.getItem(BACKUP_KEY),null,'backup must remain available for recovery');
 });
 test('migration cleanup fails closed if backup deletion is not verified',()=>{
@@ -221,7 +221,7 @@ test('migration cleanup fails closed if backup deletion is not verified',()=>{
  const backup=mockStorage({[BACKUP_KEY]:JSON.stringify({version:1,database:'collector',phase:'prepared',createdAt:'x',entries:[],legacyEntries:[]})});
  const remove=backup.removeItem.bind(backup);
  backup.removeItem=key=>{if(key===BACKUP_KEY)return;remove(key)};
- assert.throws(()=>completeSQLiteEncryptionMigration({backupStorage:backup}),/backup cleanup read-back failed/);
+ assert.throws(()=>completeSQLiteEncryptionMigration({backupStorage:backup,coreValidated:true}),/backup cleanup read-back failed/);
  assert.notEqual(backup.getItem(BACKUP_KEY),null,'unverified backup deletion must never be treated as complete');
 });
 
@@ -232,4 +232,13 @@ test('recovery backup must identify the Collector database and prepared phase',a
  await assert.rejects(prepareSQLiteEncryption({sqlite:m.sqlite,backupStorage:backup}),/recovery backup is invalid/);
  assert.equal(backup.getItem(BACKUP_KEY),raw,'foreign backup must be preserved unchanged');
  assert.equal(m.calls.some(c=>c[0]==='createConnection'),false,'invalid backup must block DB access');
+});
+
+test('cleanup migrare refuză ștergerea backupului înainte de validarea Core',()=>{
+ const {completeSQLiteEncryptionMigration}=require('./sqlite-encryption-bootstrap');
+ const backup=mockStorage({[BACKUP_KEY]:JSON.stringify({version:1,database:'collector',phase:'prepared',createdAt:'x',entries:[],legacyEntries:[]})});
+ assert.throws(()=>completeSQLiteEncryptionMigration({backupStorage:backup}),/Core validation is required/);
+ assert.notEqual(backup.getItem(BACKUP_KEY),null,'backup must survive until Core validation succeeds');
+ assert.equal(completeSQLiteEncryptionMigration({backupStorage:backup,coreValidated:true}),true);
+ assert.equal(backup.getItem(BACKUP_KEY),null);
 });
