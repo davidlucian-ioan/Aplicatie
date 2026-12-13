@@ -141,10 +141,10 @@
     }
    }
    if(pointer.legacyBackupId){
-    await backupStore.removeBackup({backupId:pointer.legacyBackupId});
     const updated={...pointer,legacyBackupId:null},updatedRaw=JSON.stringify(updated);
     storage.setItem(POINTER_KEY,updatedRaw);
     if(storage.getItem(POINTER_KEY)!==updatedRaw)throw new Error('Protected migration cleanup checkpoint could not be verified.');
+    await backupStore.removeBackup({backupId:pointer.legacyBackupId});
    }
    await backupStore.removeBackup({backupId:pointer.backupId});
    storage.removeItem(POINTER_KEY);
