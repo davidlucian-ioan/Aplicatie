@@ -124,3 +124,16 @@ test('refuses to start over a corrupt pointer and fails closed without transacti
  const backup=await other.writeSnapshot();
  await assert.rejects(other.restoreSnapshot(backup.backupId),/transaction APIs/);
 });
+
+
+test('refuses conversion when an older plaintext migration snapshot remains',async()=>{
+ const legacyBackupKey='collector_sqlite_encryption_migration_backup_v1';
+ const raw=JSON.stringify({version:1,database:'collector',phase:'prepared',entries:[{key:'collector_old',value:'recover-me'}]});
+ const storage=makeStorage({[legacyBackupKey]:raw});
+ const sqlite=makeSQLite();
+ const {coordinator,fs}=makeCoordinator({sqlite,storage});
+ assert.equal(coordinator.hasLegacyData(),true);
+ await assert.rejects(coordinator.writeSnapshot(),/legacy plaintext SQLite migration backup exists/);
+ assert.equal(storage.getItem(legacyBackupKey),raw);
+ assert.equal(fs.files.size,0);
+});
