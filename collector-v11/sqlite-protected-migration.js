@@ -6,10 +6,15 @@
   if(!row||typeof row.key!=='string'||!row.key.trim()||typeof row.value!=='string')throw new Error('Protected migration contains an invalid SQLite KV row.');
   return {key:row.key,value:row.value};
  }
+ function compareKeys(a,b){
+  const left=new TextEncoder().encode(a),right=new TextEncoder().encode(b),limit=Math.min(left.length,right.length);
+  for(let i=0;i<limit;i++)if(left[i]!==right[i])return left[i]-right[i];
+  return left.length-right.length;
+ }
  function normalize(rows){
   if(!Array.isArray(rows))throw new Error('Protected migration legacy snapshot is invalid.');
   const seen=new Set(),out=rows.map(raw=>{const row=validRow(raw);if(seen.has(row.key))throw new Error('Protected migration contains duplicate KV keys.');seen.add(row.key);return row});
-  return out.sort((a,b)=>a.key<b.key?-1:a.key>b.key?1:0);
+  return out.sort((a,b)=>compareKeys(a.key,b.key));
  }
  function readLegacy(storage){
   if(!storage||typeof storage.key!=='function'||typeof storage.getItem!=='function')throw new Error('Legacy storage is unavailable; protected migration is blocked.');
@@ -63,7 +68,7 @@
     if(dbNext.done){yield legacyRows[i++];continue}
     if(i>=legacyRows.length){yield dbNext.value;dbNext=await dbIterator.next();continue}
     const dbRow=dbNext.value,legacyRow=legacyRows[i];
-    const order=dbRow.key<legacyRow.key?-1:dbRow.key>legacyRow.key?1:0;
+    const order=compareKeys(dbRow.key,legacyRow.key);
     if(order<0){yield dbRow;dbNext=await dbIterator.next()}
     else if(order>0){yield legacyRow;i++}
     else{yield dbRow;dbNext=await dbIterator.next();i++}
@@ -73,6 +78,7 @@
    const a=left[Symbol.asyncIterator](),b=right[Symbol.asyncIterator]();let count=0;
    while(true){const [x,y]=await Promise.all([a.next(),b.next()]);if(x.done||y.done)return x.done===y.done?{same:true,count}:{same:false,count};if(x.value.key!==y.value.key||x.value.value!==y.value.value)return {same:false,count};count++}
   }
+  function hasLegacyData(){return readLegacy(storage).length>0}
   async function writeSnapshot(){
    if(parsePointer(storage))throw new Error('A protected SQLite migration is already pending; recover it before creating another.');
    const legacyRows=readLegacy(storage),backupId=createId(cryptoImpl),legacyBackupId=legacyRows.length?createId(cryptoImpl):null;
@@ -145,7 +151,7 @@
    if(storage.getItem(POINTER_KEY)!==null)throw new Error('Protected migration pointer cleanup could not be verified.');
    return true;
   }
-  return Object.freeze({writeSnapshot,verifySnapshot,restoreSnapshot,recoverPending,complete,readPointer:()=>parsePointer(storage)?.pointer||null});
+  return Object.freeze({hasLegacyData,writeSnapshot,verifySnapshot,restoreSnapshot,recoverPending,complete,readPointer:()=>parsePointer(storage)?.pointer||null});
  }
  const api=Object.freeze({createSQLiteProtectedMigration,POINTER_KEY});
  root.CollectorSQLiteProtectedMigration=api;
