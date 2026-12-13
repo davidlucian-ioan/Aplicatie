@@ -139,8 +139,8 @@
   }finally{await close(sqlite,encryptedConnection)}
   return Object.freeze({encrypted:true,mode:'secret',state:'converted-existing-protected'});
  }
- async function prepareSQLiteEncryption({sqlite,database=DB,cryptoImpl=root.crypto,backupStorage=root.localStorage,protectedMigration=null}={}){
-  if(protectedMigration)return prepareProtectedSQLiteEncryption({sqlite,database,cryptoImpl,protectedMigration});
+ async function prepareSQLiteEncryption({sqlite,database=DB,cryptoImpl=root.crypto,backupStorage=root.localStorage,protectedMigration}={}){
+  if(protectedMigration!==undefined)return prepareProtectedSQLiteEncryption({sqlite,database,cryptoImpl,protectedMigration});
   const required=['isDatabase','isDatabaseEncrypted','isSecretStored','setEncryptionSecret','createConnection','open','closeConnection','execute','query','run'];
   if(!sqlite||required.some(method=>typeof sqlite[method]!=='function'))throw new Error('SQLite encryption/migration APIs are incomplete; refusing plaintext fallback.');
   if(typeof sqlite.isInConfigEncryption==='function'&&(await sqlite.isInConfigEncryption()).result!==true)throw new Error('Native SQLite encryption is disabled in Capacitor config; encryption bootstrap aborted.');
