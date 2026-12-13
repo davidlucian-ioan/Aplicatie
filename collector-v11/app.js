@@ -1380,7 +1380,7 @@ async function initializeCollectorApp(){
   window.CollectorAudioLifecycleCheckpointStore=window.CollectorAudioProcessingLifecycle?.createStorageCheckpointStore(storageAdapter)||null;
   window.CollectorAudioLifecycleRecovery={list:()=>window.CollectorAudioLifecycleCheckpointStore?.list()||Promise.resolve([]),diagnostics:()=>window.CollectorAudioLifecycleCheckpointStore?.diagnostics()||Promise.resolve(null),refresh:refreshAudioLifecycleRecovery};
   db=await loadDb();
-  if(!integrityBlocked&&typeof storageAdapter.completeEncryptionMigration==='function')storageAdapter.completeEncryptionMigration();
+  if(!integrityBlocked&&typeof storageAdapter.completeEncryptionMigration==='function')storageAdapter.completeEncryptionMigration({coreValidated:true});
   try{
    await window.CollectorAudioStore?.initialize({capacitor:window.Capacitor,filesystem:window.Capacitor?.Plugins?.Filesystem,storage:storageAdapter});
    audioStorageReady=true;
