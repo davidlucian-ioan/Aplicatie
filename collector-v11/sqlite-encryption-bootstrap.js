@@ -76,7 +76,69 @@
   }
   return entries;
  }
- async function prepareSQLiteEncryption({sqlite,database=DB,cryptoImpl=root.crypto,backupStorage=root.localStorage}={}){
+ async function prepareProtectedSQLiteEncryption({sqlite,database,cryptoImpl,protectedMigration}={}){
+  if(!protectedMigration||typeof protectedMigration.writeSnapshot!=='function'||typeof protectedMigration.recoverPending!=='function'||typeof protectedMigration.hasLegacyData!=='function')throw new Error('Protected SQLite migration coordinator unavailable; refusing plaintext recovery backup.');
+  if(typeof sqlite.isInConfigEncryption==='function'&&(await sqlite.isInConfigEncryption()).result!==true)throw new Error('Native SQLite encryption is disabled in Capacitor config; encryption bootstrap aborted.');
+  const dbExists=(await sqlite.isDatabase({database})).result;
+  const secretStored=(await sqlite.isSecretStored()).result;
+  if(typeof dbExists!=='boolean'||typeof secretStored!=='boolean')throw new Error('SQLite encryption state is unknown; recovery required.');
+  async function ensureTable(){await sqlite.execute({database,statements:'CREATE TABLE IF NOT EXISTS '+TABLE+' (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)'})}
+  async function ensureSecret(){
+   if((await sqlite.isSecretStored()).result===true)return;
+   const passphrase=makePassphrase(cryptoImpl);
+   await sqlite.setEncryptionSecret({passphrase});
+   if((await sqlite.isSecretStored()).result!==true)throw new Error('Secure secret storage verification failed; database conversion blocked.');
+  }
+  const pending=protectedMigration.readPointer();
+  if(!dbExists){
+   await ensureSecret();
+   const connection=await createOpen(sqlite,database,true,'secret');
+   try{
+    await ensureTable();
+    if(pending)await protectedMigration.recoverPending();
+    else if(protectedMigration.hasLegacyData()){
+     await protectedMigration.writeSnapshot();
+     await protectedMigration.recoverPending();
+    }
+    if((await sqlite.isDatabaseEncrypted({database})).result!==true)throw new Error('New SQLite database encryption verification failed.');
+   }finally{await close(sqlite,connection)}
+   return Object.freeze({encrypted:true,mode:'secret',state:pending?'new-encrypted-recovered':'new-encrypted'});
+  }
+  const encrypted=(await sqlite.isDatabaseEncrypted({database})).result;
+  if(typeof encrypted!=='boolean')throw new Error('SQLite encryption state unknown; recovery required.');
+  if(encrypted){
+   if(!secretStored)throw new Error('Collector database is encrypted but its secure key is missing. Recovery is required; data was not modified.');
+   const connection=await createOpen(sqlite,database,true,'secret');
+   try{
+    await ensureTable();
+    if(pending)await protectedMigration.recoverPending();
+    else if(protectedMigration.hasLegacyData()){
+     await protectedMigration.writeSnapshot();
+     await protectedMigration.recoverPending();
+    }
+    if((await sqlite.isDatabaseEncrypted({database})).result!==true)throw new Error('SQLite encryption verification failed after protected recovery.');
+   }finally{await close(sqlite,connection)}
+   return Object.freeze({encrypted:true,mode:'secret',state:pending?'existing-encrypted-recovered':'existing-encrypted'});
+  }
+  const plaintextConnection=await createOpen(sqlite,database,false,'no-encryption');
+  try{
+   await ensureTable();
+   if(pending)await protectedMigration.recoverPending();
+   else await protectedMigration.writeSnapshot();
+  }finally{await close(sqlite,plaintextConnection)}
+  await ensureSecret();
+  const encryptedConnection=await createOpen(sqlite,database,true,'encryption');
+  try{
+   if((await sqlite.isDatabaseEncrypted({database})).result!==true)throw new Error('SQLite conversion did not produce an encrypted database; protected recovery snapshot preserved.');
+   await ensureTable();
+   const recovery=await protectedMigration.recoverPending();
+   if(!recovery.verified)throw new Error('Protected SQLite migration recovery could not be verified; backup retained.');
+   if((await sqlite.isDatabaseEncrypted({database})).result!==true)throw new Error('SQLite encryption verification failed after protected restore.');
+  }finally{await close(sqlite,encryptedConnection)}
+  return Object.freeze({encrypted:true,mode:'secret',state:'converted-existing-protected'});
+ }
+ async function prepareSQLiteEncryption({sqlite,database=DB,cryptoImpl=root.crypto,backupStorage=root.localStorage,protectedMigration=null}={}){
+  if(protectedMigration)return prepareProtectedSQLiteEncryption({sqlite,database,cryptoImpl,protectedMigration});
   const required=['isDatabase','isDatabaseEncrypted','isSecretStored','setEncryptionSecret','createConnection','open','closeConnection','execute','query','run'];
   if(!sqlite||required.some(method=>typeof sqlite[method]!=='function'))throw new Error('SQLite encryption/migration APIs are incomplete; refusing plaintext fallback.');
   if(typeof sqlite.isInConfigEncryption==='function'&&(await sqlite.isInConfigEncryption()).result!==true)throw new Error('Native SQLite encryption is disabled in Capacitor config; encryption bootstrap aborted.');
