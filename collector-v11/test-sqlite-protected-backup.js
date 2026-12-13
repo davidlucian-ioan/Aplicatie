@@ -92,5 +92,5 @@ test('invalid backup identifiers and incomplete native APIs are rejected',async(
  assert.throws(()=>createProtectedSQLiteBackupStore({filesystem:{},secureStorage:{},cryptoImpl:webcrypto}),/Filesystem APIs are incomplete/);
  const filesystem=mockFilesystem(),secureStorage=mockSecureStorage();
  const store=createProtectedSQLiteBackupStore({filesystem,secureStorage,cryptoImpl:webcrypto});
- assert.rejects(store.readSnapshot({backupId:'../invalid'}),/Invalid SQLite backup identifier/);
+ await assert.rejects(store.readSnapshot({backupId:'../invalid'}),/Invalid SQLite backup identifier/);
 });
