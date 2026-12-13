@@ -160,3 +160,12 @@ Do not merge PR #55, deploy, enable live billing or claim store-ready while thes
 - [x] Optimizator, storage photo-memory și chronology sunt incluse în bundle mobile; teste de bundle verifică ordinea scripturilor.
 - [ ] Acceptanță pe dispozitive reale: camera, JPEG/HEIC fallback, PNG transparență și peste 8 MP, GIF animat, comparație AI Vision, export/import backup și verificarea clarității.
 - [ ] CI verde pe HEAD final; rezultate în curs la momentul update-ului.
+
+
+## Audit update — 13 decembrie 2026
+
+- [x] SQLite migration cleanup requires explicit Core-validation acknowledgement; regression test confirms the recovery backup cannot be removed before validation.
+- [ ] Replace the plaintext `localStorage` migration snapshot with a protected, capacity-appropriate recovery mechanism. This remains a hard blocker for enabling SQLite encryption.
+- [ ] Run crash/interruption, storage-pressure, restore, wrong-key, and Core replay tests on physical Android and iOS devices.
+- [ ] Generate and commit a complete native dependency lockfile; the current mobile toolchain installer uses `--no-save --no-package-lock`, so transitive native dependencies are not yet reproducible through `npm ci`.
+- Encryption feature flag and Capacitor platform encryption flags remain OFF. No migration or production configuration was activated.
