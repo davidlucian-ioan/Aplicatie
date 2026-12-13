@@ -113,7 +113,7 @@
   return Object.freeze({
    initialize,
    getEncryptionState(){return encryptionState;},
-   completeEncryptionMigration(){if(!requireEncryption||!encryptionBootstrap?.completeSQLiteEncryptionMigration)return false;return encryptionBootstrap.completeSQLiteEncryptionMigration({backupStorage:legacy});},
+   completeEncryptionMigration(options={}){if(!requireEncryption||!encryptionBootstrap?.completeSQLiteEncryptionMigration)return false;return encryptionBootstrap.completeSQLiteEncryptionMigration({backupStorage:legacy,coreValidated:options?.coreValidated===true});},
    async readRaw(key){
     await initialize();
     const result=await sqlite.query({database,statement:'SELECT value FROM '+TABLE+' WHERE key = ?',values:[String(key)],readonly:false});
