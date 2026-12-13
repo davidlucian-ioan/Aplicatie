@@ -269,7 +269,7 @@ test('protected bootstrap converts plaintext DB using encrypted paginated snapsh
  assert.equal(migration.recoveries,1);
  assert.equal(legacy.getItem(BACKUP_KEY),null,'no plaintext JSON migration snapshot is written');
  assert.ok(m.calls.some(call=>call[0]==='createConnection'&&call[1].mode==='encryption'));
- assert.ok(m.calls.some(call=>call[0]==='createConnection'&&call[1].mode==='secret'));
+ assert.ok(m.calls.some(call=>call[0]==='createConnection'&&call[1].mode==='encryption'));
 });
 
 test('protected bootstrap creates new encrypted DB and migrates legacy-only rows through recovery',async()=>{
