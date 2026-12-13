@@ -46,7 +46,7 @@ test('mobile bundle include doar activele runtime necesare',async()=>{
   assert.doesNotMatch(bundleText,/service-role-test|server-only-secret/,'server credential fixtures must never ship');
   assert.ok(html.includes('sqlite-encryption-bootstrap.js'));
   assert.ok(WEB_FILES.includes('sqlite-encryption-bootstrap.js'));
-  assert.ok(html.includes('storage-adapter.js?v=0.2'));
+  assert.ok(html.includes('storage-adapter.js?v=0.3'));
   assert.ok(html.includes('reminders.js'));
   assert.ok(html.includes('native-audio-recorder.js'));
   assert.ok(html.includes('Cheia OpenAI nu este stocată pe telefon.'));
