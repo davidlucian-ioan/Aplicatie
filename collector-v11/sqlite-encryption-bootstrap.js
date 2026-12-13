@@ -77,6 +77,8 @@
   return entries;
  }
  async function prepareProtectedSQLiteEncryption({sqlite,database,cryptoImpl,protectedMigration}={}){
+  const required=['isDatabase','isDatabaseEncrypted','isSecretStored','setEncryptionSecret','createConnection','open','closeConnection','execute','query','run'];
+  if(!sqlite||required.some(method=>typeof sqlite[method]!=='function'))throw new Error('SQLite encryption/migration APIs are incomplete; refusing plaintext fallback.');
   if(!protectedMigration||typeof protectedMigration.writeSnapshot!=='function'||typeof protectedMigration.recoverPending!=='function'||typeof protectedMigration.hasLegacyData!=='function')throw new Error('Protected SQLite migration coordinator unavailable; refusing plaintext recovery backup.');
   if(typeof sqlite.isInConfigEncryption==='function'&&(await sqlite.isInConfigEncryption()).result!==true)throw new Error('Native SQLite encryption is disabled in Capacitor config; encryption bootstrap aborted.');
   const dbExists=(await sqlite.isDatabase({database})).result;
