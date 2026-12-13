@@ -48,8 +48,8 @@ test('modified encrypted chunk fails authentication',async()=>{
  const store=createProtectedSQLiteBackupStore({filesystem,secureStorage,cryptoImpl:webcrypto,chunkBytes:1024});
  await store.writeSnapshot({backupId:ID,rows:rows(8)});
  const chunk=[...filesystem.files.keys()].find(path=>path.endsWith('chunk-00000000.bin'));
- const value=filesystem.files.get(chunk),last=value.at(-1),replacement=last==='A'?'B':'A';
- filesystem.files.set(chunk,value.slice(0,-1)+replacement);
+ const value=filesystem.files.get(chunk),position=24,replacement=value[position]==='A'?'B':'A';
+ filesystem.files.set(chunk,value.slice(0,position)+replacement+value.slice(position+1));
  const backup=await store.readSnapshot({backupId:ID});
  await assert.rejects(collect(backup.rows),/authentication failed/);
 });
