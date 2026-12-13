@@ -195,3 +195,13 @@ This checkpoint verifies only the exact HEAD above. It does not authorize merge,
 - [ ] Mobile toolchain remains non-reproducible: native dependencies are installed via `--no-save --no-package-lock`; full transitive lockfile generation and `npm ci` validation remain outstanding.
 
 No production encryption, merge, deployment, store release, purchase, or billable AI action was performed.
+
+
+## Engineering update — protected backup integrity (13 decembrie 2026)
+
+- [x] Protected SQLite backup validates manifest identity, chunk ordering, per-chunk row counts and total row consistency.
+- [x] Duplicate KV keys rejected during snapshot creation and snapshot iteration; authenticated malformed-manifest regression added.
+- [x] Two additional isolated tests authored (10 total in test-sqlite-protected-backup.js).
+- [ ] Confirm full Quality Suite, Cloud API and Mobile Build on the final branch HEAD; current run IDs were started before this documentation-only update.
+- [ ] Integrate protected backup with paged SQLite snapshot/restore and Core replay; physical Android/iOS recovery tests remain mandatory.
+- [ ] Keep all SQLite encryption flags disabled until integration and device validation are complete.
