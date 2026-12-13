@@ -169,3 +169,16 @@ Do not merge PR #55, deploy, enable live billing or claim store-ready while thes
 - [ ] Run crash/interruption, storage-pressure, restore, wrong-key, and Core replay tests on physical Android and iOS devices.
 - [ ] Generate and commit a complete native dependency lockfile; the current mobile toolchain installer uses `--no-save --no-package-lock`, so transitive native dependencies are not yet reproducible through `npm ci`.
 - Encryption feature flag and Capacitor platform encryption flags remain OFF. No migration or production configuration was activated.
+
+
+## CI checkpoint — 13 decembrie 2026 (HEAD 5a8bb2aa70757b381a5ee17eb748d3d571bf820a)
+
+- [x] Cloud API workflow run 49157888726 — PASS; authenticated API tests and deployable container build passed.
+- [x] Mobile Build workflow run 49157888736 — PASS; Android debug APK and iOS Simulator build passed, including native plugin wiring, allowlisted web bundle, and release-bundle audit.
+- [x] Quality Suite workflow run 49157888764 — PASS; Core/AI tests, generated invariants, Replay benchmarks, Chromium, Firefox and WebKit E2E passed.
+- [x] SQLite migration adapter regression updated to pass the explicit `{coreValidated:true}` acknowledgement before backup cleanup.
+- [ ] Protected, capacity-appropriate SQLite migration backup is not implemented; current snapshot remains plaintext in localStorage. Encryption feature flag and Capacitor platform encryption flags remain OFF.
+- [ ] Complete transitive native toolchain lockfile is not implemented. Current package-lock covers only the root development dependencies; the workflow still installs native packages with `--no-save --no-package-lock`.
+- [ ] Physical Android/iOS recovery, wrong-key, interruption, storage-pressure and Core replay acceptance remain outstanding.
+
+This checkpoint verifies only the exact HEAD above. It does not authorize merge, deployment, store release, live billing, or enabling SQLite encryption.
