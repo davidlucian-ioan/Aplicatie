@@ -149,3 +149,17 @@ test('native recorder verifies pending checkpoint removal before reporting compl
  await assert.rejects(NativeRecorder.complete('clear-verify'),/a rămas în stocare/);
  assert.equal((await NativeRecorder.getPending()).id,'clear-verify');
 });
+
+
+test('native recorder refuses microphone capture when storage rejects the pending checkpoint',async()=>{
+ const x=fixture();x.storage.writeRaw=async()=>false;
+ await assert.rejects(NativeRecorder.start({id:'unacknowledged-write'}),/nu a confirmat checkpointul/);
+ assert.equal(x.calls.some(call=>call[0]==='startRecording'),false);
+});
+
+test('native recorder keeps the pending session when storage refuses checkpoint removal',async()=>{
+ const x=fixture();await NativeRecorder.start({id:'unacknowledged-remove'});
+ x.storage.removeRaw=async()=>false;
+ await assert.rejects(NativeRecorder.complete('unacknowledged-remove'),/nu a confirmat ștergerea checkpointului/);
+ assert.equal((await NativeRecorder.getPending()).id,'unacknowledged-remove');
+});
