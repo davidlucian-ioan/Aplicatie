@@ -57,7 +57,7 @@
   return {id:session.id,filePath:session.filePath,uri:location.uri,durationMs:Number(result.duration)||Date.now()-session.startedAt,size,mimeType:'audio/aac',mergeFailed:!!result.mergeFailed,recovered:!!result.recovered||!!session.interrupted,warning:result.mergeFailed?'Înregistrarea a fost întreruptă; s-a păstrat segmentul principal.':(result.recovered||session.interrupted)?'Sesiunea întreruptă a fost recuperată; verifică redarea.':null,segments:Array.isArray(result.segments)?result.segments:[]};
  }
  async function complete(id){const pending=await getPending();if(!pending||id&&pending.id!==id)return false;await clearPending();return true}
- async function cancel(){if(!active)return false;const session=active;await plugin.cancelRecording();active=null;try{await filesystem.deleteFile({path:session.filePath,directory:'DATA'})}catch{}await clearPending();return true}
+ async function cancel(){if(!active)return false;const session=active;await plugin.cancelRecording();try{await filesystem.deleteFile({path:session.filePath,directory:'DATA'})}catch(error){if(!/not.?found|does not exist|no such file/i.test(String(error?.message||error))){active={...session,interrupted:true};throw new Error('Înregistrarea a fost oprită, dar fișierul audio parțial nu a putut fi șters. Sesiunea a fost păstrată pentru eliminare sigură: '+String(error?.message||error))}}await clearPending();active=null;return true}
  async function discardPending(){
   const pending=await getPending();
   if(!pending){if(active?.interrupted)active=null;return false}
