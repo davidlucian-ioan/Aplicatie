@@ -1,13 +1,13 @@
 # Collector — checklist de pregătire pentru lansare
 
-Ultima verificare CI: 13 decembrie 2026 · HEAD `2b1250b812ebadcf05191905df50c2c149a6ad0f`
+Ultima verificare CI: 14 decembrie 2026 · HEAD `67259a82b998d7ef3d5b4d37736140f8ed88d0a1`
 Branch de lucru: feature/openai-provider-integration · PR #55 (draft)
 
 Scop: diferențiază codul implementat, CI automat și validarea externă/fizică. Un build verde nu înseamnă aprobarea pentru publicare.
 
 ## Starea actuală
 
-**CI pentru HEAD `2b1250b812ebadcf05191905df50c2c149a6ad0f`: Quality Suite PASS, Cloud API PASS și Mobile Build PASS. Quality include Core/AI, invariants, Replay benchmark și E2E Chromium/Firefox/WebKit. Mobile Build a generat Android debug APK și iOS Simulator app. Aceste rezultate nu reprezintă testare pe dispozitive fizice, pachete semnate sau validare pentru publicare.
+**CI pentru HEAD `67259a82b998d7ef3d5b4d37736140f8ed88d0a1`: Quality Suite PASS (run `49258142050`), Cloud API PASS (run `49258142090`) și Mobile Build PASS (run `49258142083`). Quality include Core/AI, invariants, Replay benchmark și E2E Chromium/Firefox/WebKit. Mobile Build a generat Android debug APK și iOS Simulator app. Remedierea Maven Central folosește un mirror GCS cu fallback la repository-ul original. Aceste rezultate nu reprezintă testare pe dispozitive fizice, pachete semnate sau validare pentru publicare.
 
 | Domeniu | Stare verificată | Gate pentru lansare |
 |---|---|---|
@@ -231,3 +231,15 @@ No production encryption, merge, deployment, store release, purchase, or billabl
 - [ ] Build-uri Android AAB și iOS IPA/Archive semnate; CI produce doar APK debug și iOS Simulator app.
 
 Acest checkpoint validează exclusiv HEAD-ul menționat. Nu autorizează merge, deploy, billing live, activarea criptării SQLite sau publicarea în magazine.
+
+
+## Checkpoint CI — 14 decembrie 2026
+
+HEAD `67259a82b998d7ef3d5b4d37736140f8ed88d0a1`:
+- Quality Suite run `49258142050`: PASS; Core/AI, invariants, Replay și E2E Chromium, Firefox, WebKit.
+- Cloud API run `49258142090`: PASS.
+- Mobile Build run `49258142083`: PASS; Android debug APK și iOS Simulator app.
+- Android Gradle folosește `gradle-maven-mirror.init.gradle`, cu mirror GCS pentru Maven Central și repository-ul original ca fallback; build-ul a trecut.
+- Dependențele native nu sunt încă fixate într-un lockfile complet. Acesta rămâne gate deschis; nu se declară reproductibilitate completă până la `npm ci` curat.
+
+Artefactele sunt disponibile în run-ul Mobile Build: Android debug APK și iOS Simulator app. Nu sunt AAB/IPA semnate și nu înlocuiesc acceptanța pe dispozitive fizice.
