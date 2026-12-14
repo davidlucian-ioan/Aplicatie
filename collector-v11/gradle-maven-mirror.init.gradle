@@ -1,0 +1,38 @@
+import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+
+/*
+ * Keep Google Maven (Android Gradle Plugin artifacts) untouched.
+ * Route only Maven Central through Google's public GCS mirror to reduce
+ * transient HTTP 429 responses from repo.maven.apache.org in hosted CI.
+ * The original Central repository remains configured as a fallback.
+ */
+def centralHost = 'repo.maven.apache.org'
+def mirrorUrl = 'https://maven-central.storage-download.googleapis.com/maven2/'
+
+def prioritizeCentralMirror = { repositories ->
+    def central = repositories.findAll { repository ->
+        repository instanceof MavenArtifactRepository &&
+            repository.url?.host == centralHost
+    }
+    if (central.isEmpty()) return
+
+    central.each { repositories.remove(it) }
+    repositories.maven {
+        name = 'googleMavenCentralMirror'
+        url = uri(mirrorUrl)
+    }
+    central.each { repositories.add(it) }
+}
+
+gradle.settingsEvaluated { settings ->
+    prioritizeCentralMirror(settings.pluginManagement.repositories)
+    try {
+        prioritizeCentralMirror(settings.dependencyResolutionManagement.repositories)
+    } catch (Exception ignored) {
+        // Older generated Capacitor settings may not configure this handler.
+    }
+}
+
+gradle.beforeProject { project ->
+    prioritizeCentralMirror(project.repositories)
+}
