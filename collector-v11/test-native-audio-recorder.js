@@ -138,7 +138,7 @@ test('native recorder refuses to overwrite a pending session before initialize r
 test('native recorder verifies pending checkpoint writes before starting microphone capture',async()=>{
  const x=fixture();
  x.storage.readRaw=async()=>null;
- await assert.rejects(NativeRecorder.start({id:'readback-fails'}),/verificarea checkpointului audio după scriere/);
+ await assert.rejects(NativeRecorder.start({id:'readback-fails'}),/Verificarea checkpointului audio după scriere/);
  assert.equal(x.calls.some(call=>call[0]==='startRecording'),false);
  assert.equal(x.storageValues.has('collector_audio_pending_session_v1'),true);
 });
