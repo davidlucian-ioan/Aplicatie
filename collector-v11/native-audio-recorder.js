@@ -13,14 +13,16 @@
  }
  function isAvailable(){return typeof capacitor?.isNativePlatform==='function'&&capacitor.isNativePlatform()&&!!plugin&&!!filesystem}
  async function ensureDirectory(){await filesystem.mkdir({path:'collector-audio',directory:'DATA',recursive:true})}
- async function persistPending(session){if(!storage)throw new Error('Stocarea sesiunii audio nu este disponibilă.');await storage.writeRaw(PENDING_KEY,JSON.stringify(session))}
- async function clearPending(){if(!storage)throw new Error('Stocarea sesiunii audio nu este disponibilă.');await storage.removeRaw(PENDING_KEY)}
+ async function persistPending(session){if(!storage)throw new Error('Stocarea sesiunii audio nu este disponibilă.');const serialized=JSON.stringify(session);const acknowledged=await storage.writeRaw(PENDING_KEY,serialized);if(acknowledged!==true)throw new Error('Stocarea sesiunii audio nu a confirmat checkpointul.');if(await storage.readRaw(PENDING_KEY)!==serialized)throw new Error('Verificarea checkpointului audio după scriere a eșuat.')}
+ async function clearPending(){if(!storage)throw new Error('Stocarea sesiunii audio nu este disponibilă.');const acknowledged=await storage.removeRaw(PENDING_KEY);if(acknowledged!==true)throw new Error('Stocarea sesiunii audio nu a confirmat ștergerea checkpointului.');const remaining=await storage.readRaw(PENDING_KEY);if(remaining!==null&&remaining!==undefined)throw new Error('Checkpointul audio a rămas în stocare după ștergere.')}
  async function getPending(){if(!storage)return null;const raw=await storage.readRaw(PENDING_KEY);if(raw===null)return null;const pending=JSON.parse(raw);if(!pending||typeof pending.id!=='string'||!pending.id.trim()||typeof pending.filePath!=='string'||!Number.isFinite(Number(pending.startedAt))||pending.format!=='aac'||pending.filePath!=='collector-audio/'+safeName(pending.id)+'.aac')throw new Error('Checkpointul audio este invalid sau conține o cale nepermisă și a fost păstrat.');return pending}
  async function initialize(){if(!isAvailable())return false;if(!storage)return false;const pending=await getPending();if(pending)active={...pending,interrupted:true};return true}
  async function start({id}={}){
   if(!isAvailable())throw new Error('Recorderul audio nativ nu este disponibil.');
   if(active)throw new Error('Există deja o înregistrare activă sau întreruptă.');
   if(!id)throw new Error('Lipsește identificatorul înregistrării.');
+  const existingPending=await getPending();
+  if(existingPending)throw new Error('Există o sesiune audio anterioară care necesită recuperare sau eliminare înainte de o nouă înregistrare.');
   let permission=await plugin.checkPermissions();
   if(permission?.recordAudio!=='granted')permission=await plugin.requestPermissions();
   if(permission?.recordAudio!=='granted')throw new Error('Permisiunea pentru microfon nu a fost acordată.');
