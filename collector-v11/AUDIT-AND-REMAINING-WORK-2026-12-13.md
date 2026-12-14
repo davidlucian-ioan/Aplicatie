@@ -117,3 +117,44 @@ Pe HEAD `67259a82b998d7ef3d5b4d37736140f8ed88d0a1`, după remedierea rate-limit-
 - Build-ul Android folosește `collector-v11/gradle-maven-mirror.init.gradle`: mirror GCS pentru Maven Central, cu repository-ul Maven Central original păstrat ca fallback. Acesta reduce expunerea la rate-limit, dar nu este o garanție de disponibilitate a mirror-ului.
 
 **Restant confirmat:** `package-lock.json` încă nu include dependențele native complete; `mobile:install-toolchain` folosește în continuare `--no-save --no-package-lock`. Nu am eliminat aceste opțiuni fără un lockfile complet verificat. Următoarea remediere trebuie să genereze lockfile-ul cu npm într-un mediu controlat și să demonstreze `npm ci` într-un checkout curat.
+
+
+## Audit continuat — 14 decembrie 2026
+
+HEAD verificat înaintea acestei actualizări: `d1f4fae42561d91b000dc0a4d86b23f20b81c0a5`.
+
+### CI pe același SHA
+
+- Quality Suite `49287552995`: **PASS**, inclusiv Node/Core, invariants, Replay și E2E Chromium, Firefox și WebKit.
+- Cloud API `49287552971`: **PASS**.
+- Mobile Build `49287552946`: **PASS**, Android debug APK și iOS Simulator app.
+
+### Audit reminder / task / timezone
+
+- Conversia datei și orei locale în UTC folosește un IANA timezone explicit; orele inexistente la trecerea DST și orele ambigue la revenirea DST sunt trimise spre clarificare, nu ajustate silențios.
+- Task-urile păstrează data, ora și fusul orar ca date distincte; reminderul nativ persistă instantul UTC.
+- Programarea notificării folosește persistență + read-back înainte de efectul nativ; lifecycle-ul Core este jurnalizat numai după confirmarea programării. Outbox-ul păstrează evenimentele dacă Core nu este disponibil.
+- Snooze este serializat și are rollback; programările cu rezultat nativ incert rămân reprezentate local și blochează duplicatele. Testele acoperă recuperarea pending și starea incertă.
+- **Limitare rămasă:** validarea Doze/Focus/reboot/permisiuni și comportamentul exact al pluginului trebuie testate pe telefoane reale. Testele unitare nu dovedesc livrarea efectivă a notificărilor.
+
+### Audio recorder — hardening
+
+- Checkpoint-ul este confirmat prin read-back înainte de a porni capturarea.
+- O sesiune pending existentă nu poate fi suprascrisă dacă `initialize()` nu a fost apelat.
+- La cancel, fișierul audio parțial trebuie șters înainte de eliminarea checkpoint-ului. Dacă cleanup-ul eșuează, sesiunea rămâne recuperabilă și este raportată explicit.
+- Testele de regresie pentru aceste situații sunt incluse în Quality Suite PASS de mai sus.
+
+### Cost AI
+
+Tarifele Standard pentru `gpt-6.1-terra` și `gpt-6-luna` au fost corectate la valorile verificate și protejate cu teste. Calculul folosește tariful complet pentru input, fără a aplica discountul pentru cached input; aceasta este o estimare conservatoare, nu o subestimare a costului.
+
+### Blocaje care rămân
+
+1. **P0 — reproductibilitate:** lockfile-ul nu include întregul toolchain Capacitor/native și dependențele tranzitive. `mobile:install-toolchain` folosește `--no-save --no-package-lock`; nu este corect să declarăm `npm ci` complet reproductibil până la generarea și validarea unui lockfile complet într-un mediu controlat.
+2. **P0 — dispozitive fizice:** Android/iOS pentru recorder/background, notificări, migrare SQLite v7, backup/recovery, secure-key lifecycle și storage pressure. Criptarea SQLite rămâne dezactivată.
+3. **P0 — integrare externă:** staging Supabase/Cloud API/OpenAI real, Recall/interpret/transcribe E2E cu date sintetice și limite mici de buget.
+4. **P1 — billing și distribuție:** RevenueCat sandbox complet, AAB/IPA semnate, store metadata și account recovery.
+5. **P1 — privacy/legal/operations:** documente finale, Data Safety/App Privacy, account deletion verificat pe backend real, crash monitoring, alerte de cost și rollback.
+6. **Produs:** sync multi-device și cloud backup nu sunt implementate; TTS complet nu este validat; limbile disponibile rămân română și engleză, cu acoperire UI încă incompletă.
+
+PR #55 rămâne Draft. `main` nu a fost modificat; nu s-a făcut merge, deploy, billing live sau activare a criptării SQLite.
