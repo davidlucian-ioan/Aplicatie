@@ -5,7 +5,7 @@ const NativeRecorder=require('./native-audio-recorder');
 
 function fixture({permission='granted',request='granted'}={}){
  const calls=[],files=new Map(),storageValues=new Map();
- const storage={async readRaw(key){return storageValues.get(key)??null},async writeRaw(key,value){storageValues.set(key,String(value))},async removeRaw(key){storageValues.delete(key)}};
+ const storage={async readRaw(key){return storageValues.get(key)??null},async writeRaw(key,value){storageValues.set(key,String(value));return true},async removeRaw(key){storageValues.delete(key);return true}};
  const capacitor={isNativePlatform:()=>true,convertFileSrc:uri=>'capacitor://localhost/_capacitor_file_'+uri};
  const filesystem={
   async mkdir(value){calls.push(['mkdir',value])},
@@ -124,4 +124,28 @@ test('native audio refuses to discard an active recording',async()=>{
  const x=fixture();const session=await NativeRecorder.start({id:'active-do-not-delete'});
  await assert.rejects(NativeRecorder.discardPending(),/Oprește și salvează/);
  assert.equal((await NativeRecorder.getPending()).id,session.id);
+});
+
+
+test('native recorder refuses to overwrite a pending session before initialize recovery runs',async()=>{
+ const x=fixture();await NativeRecorder.start({id:'pending-protected'});
+ NativeRecorder.configure({capacitor:x.capacitor,plugin:x.plugin,filesystem:x.filesystem,storage:x.storage});
+ await assert.rejects(NativeRecorder.start({id:'new-session'}),/necesită recuperare sau eliminare/);
+ assert.equal(JSON.parse(x.storageValues.get('collector_audio_pending_session_v1')).id,'pending-protected');
+ assert.equal(x.calls.filter(call=>call[0]==='startRecording').length,1);
+});
+
+test('native recorder verifies pending checkpoint writes before starting microphone capture',async()=>{
+ const x=fixture();
+ x.storage.readRaw=async()=>null;
+ await assert.rejects(NativeRecorder.start({id:'readback-fails'}),/verificarea checkpointului audio după scriere/);
+ assert.equal(x.calls.some(call=>call[0]==='startRecording'),false);
+ assert.equal(x.storageValues.has('collector_audio_pending_session_v1'),true);
+});
+
+test('native recorder verifies pending checkpoint removal before reporting completion',async()=>{
+ const x=fixture();await NativeRecorder.start({id:'clear-verify'});
+ x.storage.removeRaw=async()=>true;
+ await assert.rejects(NativeRecorder.complete('clear-verify'),/a rămas în stocare/);
+ assert.equal((await NativeRecorder.getPending()).id,'clear-verify');
 });
