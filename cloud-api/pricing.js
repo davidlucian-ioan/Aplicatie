@@ -13,14 +13,14 @@ function loadPricing(env=process.env){
   }
   return configured;
 }
-// Standard global API rates, USD per 1M tokens, checked against OpenAI published pricing on 2026-12-06.
+// Standard global API rates, USD per 1M tokens, checked against OpenAI published Standard pricing on 2026-12-14.
 const BUILTIN_STANDARD_PRICING=Object.freeze({
   'gpt-6.2-sol':Object.freeze({inputUsdPerMillion:2,outputUsdPerMillion:10}),
   'gpt-6.2-astra':Object.freeze({inputUsdPerMillion:8,outputUsdPerMillion:40}),
   'gpt-6.1-sol':Object.freeze({inputUsdPerMillion:2,outputUsdPerMillion:10}),
   'gpt-6-astra':Object.freeze({inputUsdPerMillion:10,outputUsdPerMillion:50}),
-  'gpt-6.1-terra':Object.freeze({inputUsdPerMillion:0.5,outputUsdPerMillion:2.5}),
-  'gpt-6-luna':Object.freeze({inputUsdPerMillion:0.05,outputUsdPerMillion:0.25})
+  'gpt-6.1-terra':Object.freeze({inputUsdPerMillion:1,outputUsdPerMillion:5}),
+  'gpt-6-luna':Object.freeze({inputUsdPerMillion:0.1,outputUsdPerMillion:0.5})
 });
 function ratesForModel(model,env=process.env){
   if(typeof model!=='string'||!model.trim())throw new TypeError('Modelul OpenAI trebuie specificat explicit.');
