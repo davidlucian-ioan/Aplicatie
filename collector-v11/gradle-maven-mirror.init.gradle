@@ -1,4 +1,5 @@
 import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+import java.net.URI
 
 /*
  * Keep Google Maven (Android Gradle Plugin artifacts) untouched.
@@ -19,7 +20,7 @@ def prioritizeCentralMirror = { repositories ->
     central.each { repositories.remove(it) }
     repositories.maven {
         name = 'googleMavenCentralMirror'
-        url = uri(mirrorUrl)
+        url = URI.create(mirrorUrl)
     }
     central.each { repositories.add(it) }
 }
