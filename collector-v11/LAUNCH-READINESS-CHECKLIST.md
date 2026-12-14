@@ -1,13 +1,13 @@
 # Collector — checklist de pregătire pentru lansare
 
-Ultima verificare CI: 14 decembrie 2026 · HEAD `67259a82b998d7ef3d5b4d37736140f8ed88d0a1`
+Ultima verificare CI: 14 decembrie 2026 · HEAD `d1f4fae42561d91b000dc0a4d86b23f20b81c0a5`
 Branch de lucru: feature/openai-provider-integration · PR #55 (draft)
 
 Scop: diferențiază codul implementat, CI automat și validarea externă/fizică. Un build verde nu înseamnă aprobarea pentru publicare.
 
 ## Starea actuală
 
-**CI pentru HEAD `67259a82b998d7ef3d5b4d37736140f8ed88d0a1`: Quality Suite PASS (run `49258142050`), Cloud API PASS (run `49258142090`) și Mobile Build PASS (run `49258142083`). Quality include Core/AI, invariants, Replay benchmark și E2E Chromium/Firefox/WebKit. Mobile Build a generat Android debug APK și iOS Simulator app. Remedierea Maven Central folosește un mirror GCS cu fallback la repository-ul original. Aceste rezultate nu reprezintă testare pe dispozitive fizice, pachete semnate sau validare pentru publicare.
+**CI pentru HEAD `d1f4fae42561d91b000dc0a4d86b23f20b81c0a5`: Quality Suite PASS (run `49287552995`), Cloud API PASS (run `49287552971`) și Mobile Build PASS (run `49287552946`). Quality include Core/AI, invariants, Replay benchmark și E2E Chromium/Firefox/WebKit. Mobile Build a generat Android debug APK și iOS Simulator app. Aceste rezultate nu reprezintă testare pe dispozitive fizice, pachete semnate sau validare pentru publicare.
 
 | Domeniu | Stare verificată | Gate pentru lansare |
 |---|---|---|
@@ -15,7 +15,7 @@ Scop: diferențiază codul implementat, CI automat și validarea externă/fizic�
 | Work / Think | Ecrane distincte; Work include recorder, alarme și captură text/vocală | Acceptanță manuală și usability pe telefoane |
 | Recorder | AAC nativ + Filesystem/SQLite metadata; fallback web cu checkpoint-uri IndexedDB | Teste reale de întrerupere, background, playback și quota |
 | Notificări | Local Notifications native, snooze/cancel și rollback logic | Restart, Doze, Focus și permisiuni pe Android/iOS reale |
-| Stocare mobilă | SQLite nativ, migrare legacy v7; criptarea at-rest este dezactivată | Decizie și implementare criptare/migrare fără pierderi |
+| Stocare mobilă | SQLite nativ și migrare protejată integrate; criptarea at-rest este dezactivată | Acceptanță fizică Android/iOS pentru migrare, recovery și secure-key lifecycle înainte de activare |
 | AI cloud | Endpoint server-side, context allowlisted, Core preview/confirm | Supabase real, HTTPS deploy, secrete, e2e și spend caps |
 | Billing | RevenueCat client + webhook/entitlement/meters SQL implementate în PR #55 | Configurare proiect real + sandbox store tests + webhook verificat |
 | Sincronizare | Nu este implementată | Nu promite sync/backup multi-device |
@@ -243,3 +243,18 @@ HEAD `67259a82b998d7ef3d5b4d37736140f8ed88d0a1`:
 - Dependențele native nu sunt încă fixate într-un lockfile complet. Acesta rămâne gate deschis; nu se declară reproductibilitate completă până la `npm ci` curat.
 
 Artefactele sunt disponibile în run-ul Mobile Build: Android debug APK și iOS Simulator app. Nu sunt AAB/IPA semnate și nu înlocuiesc acceptanța pe dispozitive fizice.
+
+
+## Checkpoint CI — 14 decembrie 2026 (HEAD `d1f4fae42561d91b000dc0a4d86b23f20b81c0a5`)
+
+- [x] Quality Suite run `49287552995`: PASS — Core/AI, generated invariants, Replay benchmark, E2E Chromium, Firefox și WebKit.
+- [x] Cloud API run `49287552971`: PASS.
+- [x] Mobile Build run `49287552946`: PASS — Android debug APK și iOS Simulator app; native plugin wiring și release-bundle audit incluse.
+- [x] Audio recorder checkpoint hardening: persist/read-back înainte de captură, protecție pentru sesiuni pending, cleanup verificat și păstrarea sesiunii recuperabile dacă ștergerea fișierului parțial eșuează.
+- [x] Regression coverage pentru storage acknowledgements, checkpoint read-back și cancel cleanup failure.
+- [x] Corectate tarifele Standard pentru `gpt-6.1-terra` și `gpt-6-luna`, cu teste care previn regresia subestimării costurilor.
+- [ ] Lockfile complet pentru toolchain-ul nativ și instalare `npm ci` reproductibilă; scriptul folosește încă `--no-save --no-package-lock` pentru dependențele native tranzitive.
+- [ ] Acceptanță fizică Android/iOS pentru audio/background, notificări, SQLite v7 și migrare protejată.
+- [ ] AAB/IPA semnate, backend staging real, RevenueCat sandbox, privacy/legal final și observability.
+
+Acest checkpoint validează doar SHA-ul indicat. APK-ul este debug, aplicația iOS este pentru Simulator. Nu autorizează merge, deploy, billing live, activarea criptării SQLite sau publicarea în magazine.
