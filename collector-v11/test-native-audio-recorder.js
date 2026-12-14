@@ -163,3 +163,15 @@ test('native recorder keeps the pending session when storage refuses checkpoint 
  await assert.rejects(NativeRecorder.complete('unacknowledged-remove'),/nu a confirmat ștergerea checkpointului/);
  assert.equal((await NativeRecorder.getPending()).id,'unacknowledged-remove');
 });
+
+
+test('native recorder retains a recoverable checkpoint when cancelling cannot delete the partial file',async()=>{
+ const x=fixture();const session=await NativeRecorder.start({id:'cancel-delete-fails'});
+ let fail=true;
+ x.filesystem.deleteFile=async value=>{x.calls.push(['deleteFile',value]);if(fail){fail=false;throw new Error('storage busy')}x.files.delete(value.path)};
+ await assert.rejects(NativeRecorder.cancel(),/fișierul audio parțial nu a putut fi șters/);
+ assert.equal((await NativeRecorder.getPending()).id,session.id);
+ assert.equal(x.storageValues.has('collector_audio_pending_session_v1'),true);
+ assert.equal(await NativeRecorder.discardPending(),true);
+ assert.equal(await NativeRecorder.getPending(),null);
+});
