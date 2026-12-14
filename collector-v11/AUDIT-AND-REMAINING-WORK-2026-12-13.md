@@ -106,3 +106,14 @@ Toolchain-ul nativ nu este încă complet reproductibil. `collector-v11/package-
 - Backend Supabase real, secrete, monitorizare, limite de cost și verificări privacy/legal înainte de beta public.
 
 PR #55 rămâne Draft. Nicio modificare nu a fost făcută pe `main`; nu s-a făcut merge, deploy, billing live sau activare a criptării SQLite.
+
+
+## Revalidare CI — 14 decembrie 2026
+
+Pe HEAD `67259a82b998d7ef3d5b4d37736140f8ed88d0a1`, după remedierea rate-limit-ului Maven Central:
+- Quality Suite `49258142050`: **PASS**, inclusiv E2E Chromium, Firefox și WebKit.
+- Cloud API `49258142090`: **PASS**.
+- Mobile Build `49258142083`: **PASS**, Android debug APK și iOS Simulator app.
+- Build-ul Android folosește `collector-v11/gradle-maven-mirror.init.gradle`: mirror GCS pentru Maven Central, cu repository-ul Maven Central original păstrat ca fallback. Acesta reduce expunerea la rate-limit, dar nu este o garanție de disponibilitate a mirror-ului.
+
+**Restant confirmat:** `package-lock.json` încă nu include dependențele native complete; `mobile:install-toolchain` folosește în continuare `--no-save --no-package-lock`. Nu am eliminat aceste opțiuni fără un lockfile complet verificat. Următoarea remediere trebuie să genereze lockfile-ul cu npm într-un mediu controlat și să demonstreze `npm ci` într-un checkout curat.
