@@ -24,8 +24,8 @@ test('tarifele built-in corespund catalogului Standard publicat',()=>{
   'gpt-6.2-astra':[8,40],
   'gpt-6.1-sol':[2,10],
   'gpt-6-astra':[10,50],
-  'gpt-6.1-terra':[0.5,2.5],
-  'gpt-6-luna':[0.05,0.25]
+  'gpt-6.1-terra':[1,5],
+  'gpt-6-luna':[0.1,0.5]
  };
  for(const [model,[input,output]] of Object.entries(expected)){
   const rates=ratesForModel(model,{});
@@ -54,4 +54,14 @@ test('unknown transcription models fail closed unless explicitly priced',()=>{
 test('plafonul global este convertit din RON în micro-USD',()=>{
  assert.equal(globalBudgetMicrousd({AI_GLOBAL_MONTHLY_BUDGET_RON:'200',AI_BUDGET_USD_TO_RON:'4'}),50_000_000);
  assert.throws(()=>globalBudgetMicrousd({AI_GLOBAL_MONTHLY_BUDGET_RON:'0'}));
+});
+
+
+test('built-in Terra and Luna rates never understate the published Standard rates',()=>{
+ const terra=ratesForModel('gpt-6.1-terra',{});
+ const luna=ratesForModel('gpt-6-luna',{});
+ assert.deepEqual([terra.inputUsdPerMillion,terra.outputUsdPerMillion],[1,5]);
+ assert.deepEqual([luna.inputUsdPerMillion,luna.outputUsdPerMillion],[0.1,0.5]);
+ assert.equal(estimateTextCostMicrousd({inputTokens:1_000_000,outputTokens:1_000_000,model:'gpt-6.1-terra',env:{}}).costMicrousd,6_000_000);
+ assert.equal(estimateTextCostMicrousd({inputTokens:1_000_000,outputTokens:1_000_000,model:'gpt-6-luna',env:{}}).costMicrousd,600_000);
 });
