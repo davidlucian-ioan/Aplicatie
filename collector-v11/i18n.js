@@ -119,6 +119,62 @@
 
  });
 
+ // Reminder lifecycle, native notification errors and dynamically rendered history.
+ Object.assign(MESSAGES.en,{
+  'Istoric recent':'Recent history',
+  'Gata':'Done',
+  'Amânat':'Snoozed',
+  'Anulează':'Cancel',
+  'Finalizat':'Completed',
+  'Nu ai alarme programate.':'You have no scheduled reminders.',
+  'Istoric Core în așteptare':'Core history pending',
+  'schimbare/schimbări de reminder nu au fost încă înregistrate în memoria permanentă. Datele locale sunt păstrate.':'reminder change(s) have not yet been recorded in permanent memory. Local data has been preserved.',
+  'Reîncearcă sincronizarea':'Retry synchronization',
+  'Nu pot încărca alarmele: ':'Could not load reminders: ',
+  'Alarmele native vor fi disponibile după instalarea aplicației Collector pe Android sau iPhone.':'Native reminders will be available after installing Collector on Android or iPhone.',
+  'Nu există încă alarme pe acest dispozitiv.':'There are no reminders on this device yet.',
+  'Alarma este activă; istoricul așteaptă sincronizarea cu memoria Core.':'The reminder is active; its history is waiting to sync with Core memory.',
+  'Alarma a fost programată și înregistrată în memoria Core.':'The reminder was scheduled and recorded in Core memory.',
+  'Nu am putut programa alarma: ':'Could not schedule the reminder: ',
+  'Reminder marcat ca finalizat.':'Reminder marked as completed.',
+  'Nu am putut finaliza reminderul: ':'Could not complete the reminder: ',
+  'Alarma a fost amânată.':'The reminder was snoozed.',
+  'Nu am putut amâna alarma: ':'Could not snooze the reminder: ',
+  'Alarma a fost anulată.':'The reminder was cancelled.',
+  'Nu am putut anula alarma: ':'Could not cancel the reminder: ',
+  'Sincronizare incompletă: ':'Synchronization incomplete: ',
+  'eveniment(e) încă în așteptare.':'event(s) still pending.',
+  'Istoricul reminderelor este sincronizat cu memoria Core.':'Reminder history is synchronized with Core memory.',
+  'Sincronizarea Core a eșuat: ':'Core synchronization failed: ',
+  'Recovery-ul unei programări întrerupte a eșuat: ':'Recovery of an interrupted schedule failed: ',
+  'Recovery reminders: ':'Reminder recovery: ',
+  ' reprogramat(e), ':' rescheduled, ',
+  ' anulat(e), ':' cancelled, ',
+  ' cu stare incertă.':' with an uncertain state.',
+  ' eveniment(e) așteaptă sincronizarea cu jurnalul Core.':' event(s) are waiting to sync with the Core journal.',
+  'Permisiunea pentru notificări nu a fost acordată.':'Notification permission was not granted.',
+  'Lista alarmelor este invalidă. Datele nu au fost suprascrise.':'The reminder list is invalid. Data was not overwritten.',
+  'Lista alarmelor este coruptă. Datele nu au fost suprascrise.':'The reminder list is corrupted. Data was not overwritten.',
+  'Lista alarmelor conține o stare necunoscută. Datele nu au fost suprascrise.':'The reminder list contains an unknown status. Data was not overwritten.',
+  'Lista alarmelor conține o stare de programare necunoscută. Datele nu au fost suprascrise.':'The reminder list contains an unknown scheduling state. Data was not overwritten.',
+  'Lista alarmelor conține identificatori duplicați. Datele nu au fost suprascrise.':'The reminder list contains duplicate identifiers. Data was not overwritten.',
+  'Lista alarmelor conține chei idempotente duplicate. Datele nu au fost suprascrise.':'The reminder list contains duplicate idempotency keys. Data was not overwritten.',
+  'Coada de sincronizare Core a unui reminder este invalidă. Datele nu au fost suprascrise.':'A reminder Core synchronization queue is invalid. Data was not overwritten.',
+  'Coada de sincronizare Core conține evenimente duplicate. Datele nu au fost suprascrise.':'The Core synchronization queue contains duplicate events. Data was not overwritten.',
+  'Stocarea alarmelor nu a confirmat scrierea.':'Reminder storage did not acknowledge the write.',
+  'Verificarea independentă (readback) a stocării alarmelor a eșuat.':'Independent read-back verification of reminder storage failed.',
+  'Lista alarmelor este invalidă. Datele nu au fost șterse.':'The reminder list is invalid. Data was not deleted.',
+  'Serviciul de notificări nu este disponibil; alarmele nu au fost șterse ca să nu rămână notificări active.':'The notification service is unavailable; reminders were not deleted to avoid leaving active notifications behind.',
+  'Stocarea nu a confirmat ștergerea istoricului reminderelor.':'Storage did not confirm deletion of reminder history.',
+  'Alege o dată și o oră din viitor.':'Choose a future date and time.',
+  'Descrierea alarmei trebuie să aibă între 1 și 160 de caractere.':'The reminder description must be between 1 and 160 characters.',
+  'Durata amânării nu este acceptată.':'This snooze duration is not supported.',
+  'Alarma nu mai există.':'This reminder no longer exists.',
+  'Starea acestei notificări este incertă. Verifică sau anulează reminderul existent înainte de a crea altul.':'The notification state is uncertain. Check or cancel the existing reminder before creating another.',
+  'Starea notificării este incertă. Verifică sau anulează reminderul existent înainte de a crea altul.':'The notification state is uncertain. Check or cancel the existing reminder before creating another.',
+  'Notificările native vor fi disponibile după instalarea aplicației Collector pe Android sau iPhone.':'Native notifications will be available after installing Collector on Android or iPhone.'
+ });
+
  function normalize(value){return String(value||'').replace(/\s+/g,' ').trim()}
  function getLanguage(){try{const saved=root.localStorage?.getItem(KEY);if(SUPPORTED.includes(saved))return saved}catch(_){}const browser=String(root.navigator?.language||'ro').toLowerCase();return browser.startsWith('en')?'en':'ro'}
  let current=getLanguage(),observer=null;
