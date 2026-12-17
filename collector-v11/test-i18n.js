@@ -52,3 +52,19 @@ test('all Collector HTML entry points load localization before application logic
   assert.ok(html.indexOf('i18n.js')<html.indexOf('app.js'),path);
  }
 });
+
+test('reminder UI strings are translated and date formatting follows the selected locale',()=>{
+ const {formatReminderDate}=require('./reminders');
+ I18n.setLanguage('en');
+ for(const [source,expected] of [
+  ['Istoric recent','Recent history'],['Gata','Done'],['Anulează','Cancel'],
+  ['Finalizat','Completed'],['Amânat','Snoozed'],['Nu ai alarme programate.','You have no scheduled reminders.'],
+  ['Alarma a fost programată și înregistrată în memoria Core.','The reminder was scheduled and recorded in Core memory.'],
+  ['Nu am putut programa alarma: ','Could not schedule the reminder: '],
+  ['Permisiunea pentru notificări nu a fost acordată.','Notification permission was not granted.']
+ ]) assert.equal(I18n.t(source),expected,source);
+ const date='2026-12-17T10:05:00.000Z';
+ assert.match(formatReminderDate(date),/17\/12\/2026|17\.12\.2026/);
+ I18n.setLanguage('ro');
+ assert.match(formatReminderDate(date),/17\.12\.2026/);
+});
