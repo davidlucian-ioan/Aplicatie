@@ -42,6 +42,13 @@ test('English catalog covers core dynamically rendered CRUD and validation messa
   ['Collector este în mod numai citire: ultima salvare necesită reverificare.','Collector is read-only: the last save must be verified again.'],
   ['Nu am putut salva datele pe dispozitiv. Exportă datele și eliberează spațiu.','Could not save data on the device. Export your data and free up storage.']
  ]) assert.equal(I18n.t(source),expected,source);
+
+ for(const [source,expected] of [
+  ['Stocarea pentru alarme nu este disponibilă.','Reminder storage is unavailable.'],
+  ['Core nu a confirmat înregistrarea evenimentului reminder.','Core did not confirm the reminder event.'],
+  ['Programarea acestei notificări are o stare incertă. Verifică sau anulează reminderul existent înainte de a crea altul.','This notification has an uncertain scheduling state. Check or cancel the existing reminder before creating another.'],
+  ['Există evenimente reminder nesincronizate cu jurnalul Core. Reîncearcă sincronizarea înainte de a șterge istoricul.','Some reminder events have not synced to the Core journal. Retry synchronization before deleting history.']
+ ]) assert.equal(I18n.t(source),expected,source);
  I18n.setLanguage('ro');
 });
 test('all Collector HTML entry points load localization before application logic',()=>{
