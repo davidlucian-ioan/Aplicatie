@@ -3,6 +3,8 @@
  const KEY='collector_reminders_v1';
  const ALLOWED_STATUSES=new Set(['suggested','confirmed','scheduled','completed','cancelled','snoozed']);
  const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[char]));
+ const tr=key=>root.CollectorI18n?.t(key)||key;
+ function formatReminderDate(value){const locale=root.CollectorI18n?.locale?.()||'ro-RO';return new Intl.DateTimeFormat(locale,{dateStyle:'short',timeStyle:'short'}).format(new Date(value));}
  function createService({storage,plugin,now=()=>new Date(),random=Math.random,onCoreEvent=null}={}){
   if(!storage||typeof storage.readRaw!=='function'||typeof storage.writeRaw!=='function')throw new TypeError('Stocarea pentru alarme nu este disponibilă.');
   if(!plugin||typeof plugin.schedule!=='function'||typeof plugin.cancel!=='function')throw new TypeError('Notificările native nu sunt disponibile pe acest dispozitiv.');
@@ -284,11 +286,11 @@
   try{
    const all=await service.list(),pendingCount=all.reduce((sum,row)=>sum+(Array.isArray(row.coreOutbox)?row.coreOutbox.length:0),0),rows=all.filter(row=>(row.status||'scheduled')==='scheduled'&&new Date(row.at).getTime()>Date.now()).sort((a,b)=>a.at.localeCompare(b.at));
    const historyRows=all.filter(row=>['completed','snoozed','cancelled'].includes(row.status)).sort((a,b)=>String(b.completedAt||b.snoozedAt||b.cancelledAt||'').localeCompare(String(a.completedAt||a.snoozedAt||a.cancelledAt||''))).slice(0,8);
-   const activeHtml=rows.map(row=>'<div class="row reminder-row"><div><b>'+esc(row.title)+'</b><div class="muted">'+esc(new Date(row.at).toLocaleString('ro-RO'))+'</div>'+(row.scheduleUncertain?'<div class="note">Starea notificării este incertă. Verifică notificările acestui telefon înainte de a crea un duplicat.</div>':'')+(row.sourceContext?'<div class="muted">Sursă Work: '+esc(row.sourceContext.slice(0,140))+'</div>':'')+'</div><div class="row-actions"><button class="secondary" type="button" data-reminder-complete="'+esc(row.id)+'">✓ Gata</button><button class="secondary" type="button" data-reminder-snooze="'+esc(row.id)+'" data-minutes="10">+10 min</button><button class="secondary" type="button" data-reminder-snooze="'+esc(row.id)+'" data-minutes="60">+1 h</button><button class="secondary" type="button" data-reminder-cancel="'+esc(row.id)+'">Anulează</button></div></div>').join();
-   const historyHtml=historyRows.length?'<h3>Istoric recent</h3>'+historyRows.map(row=>{const label=row.status==='completed'?'Finalizat':row.status==='snoozed'?'Amânat':'Anulat',at=row.completedAt||row.snoozedAt||row.cancelledAt||row.at;const successor=row.successorReminderId?'<div class="muted">Reprogramat până la '+esc(new Date(row.successorAt).toLocaleString('ro-RO'))+'</div>':'';return '<div class="row reminder-row"><div><b>'+esc(row.title)+'</b><div class="muted">'+label+' · '+esc(new Date(at).toLocaleString('ro-RO'))+'</div>'+successor+(row.sourceContext?'<div class="muted">Sursă Work: '+esc(row.sourceContext.slice(0,140))+'</div>':'')+'</div></div>'}).join():'';
-   const syncHtml=pendingCount?'<div class="note" role="status"><b>Istoric Core în așteptare</b><p>'+pendingCount+' schimbare/schimbări de reminder nu au fost încă înregistrate în memoria permanentă. Datele locale sunt păstrate.</p><button class="secondary" type="button" data-reminder-core-sync>Reîncearcă sincronizarea</button></div>':'';
+   const activeHtml=rows.map(row=>'<div class="row reminder-row"><div><b>'+esc(row.title)+'</b><div class="muted">'+esc(formatReminderDate(row.at))+'</div>'+(row.scheduleUncertain?'<div class="note">Starea notificării este incertă. Verifică notificările acestui telefon înainte de a crea un duplicat.</div>':'')+(row.sourceContext?'<div class="muted">Sursă Work: '+esc(row.sourceContext.slice(0,140))+'</div>':'')+'</div><div class="row-actions"><button class="secondary" type="button" data-reminder-complete="'+esc(row.id)+'">✓ Gata</button><button class="secondary" type="button" data-reminder-snooze="'+esc(row.id)+'" data-minutes="10">+10 min</button><button class="secondary" type="button" data-reminder-snooze="'+esc(row.id)+'" data-minutes="60">+1 h</button><button class="secondary" type="button" data-reminder-cancel="'+esc(row.id)+'">Anulează</button></div></div>').join();
+   const historyHtml=historyRows.length?'<h3>'+tr('Istoric recent')+'</h3>'+historyRows.map(row=>{const label=row.status==='completed'?tr('Finalizat'):row.status==='snoozed'?tr('Amânat'):tr('Anulat'),at=row.completedAt||row.snoozedAt||row.cancelledAt||row.at;const successor=row.successorReminderId?'<div class="muted">Reprogramat până la '+esc(new Date(row.successorAt).toLocaleString('ro-RO'))+'</div>':'';return '<div class="row reminder-row"><div><b>'+esc(row.title)+'</b><div class="muted">'+label+' · '+esc(formatReminderDate(at))+'</div>'+successor+(row.sourceContext?'<div class="muted">Sursă Work: '+esc(row.sourceContext.slice(0,140))+'</div>':'')+'</div></div>'}).join():'';
+   const syncHtml=pendingCount?'<div class="note" role="status"><b>'+tr('Istoric Core în așteptare')+'</b><p>'+pendingCount+' '+tr('schimbare/schimbări de reminder nu au fost încă înregistrate în memoria permanentă. Datele locale sunt păstrate.')+'</p><button class="secondary" type="button" data-reminder-core-sync>'+tr('Reîncearcă sincronizarea')+'</button></div>':'';
    listElement.innerHTML=syncHtml+(activeHtml||'<p class="muted">Nu ai alarme programate.</p>')+historyHtml;
-  }catch(error){listElement.textContent='Nu pot încărca alarmele: '+error.message}
+  }catch(error){listElement.textContent=tr('Nu pot încărca alarmele: ')+tr(error.message)}
  }
  async function initialize({onCoreEvent:handler}={}){
   if(typeof handler==='function'){
@@ -304,8 +306,8 @@
   if(!native||!plugin){
    initialized=true;
    form.querySelectorAll('input,button').forEach(control=>control.disabled=true);
-   if(status)status.textContent='Alarmele native vor fi disponibile după instalarea aplicației Collector pe Android sau iPhone.';
-   if(listElement)listElement.textContent='Nu există încă alarme pe acest dispozitiv.';
+   if(status)status.textContent=tr('Alarmele native vor fi disponibile după instalarea aplicației Collector pe Android sau iPhone.');
+   if(listElement)listElement.textContent=tr('Nu există încă alarme pe acest dispozitiv.');
    return;
   }
   const storage=root.CollectorStorage||root.CollectorStorageAdapter?.createWebStorageAdapter();
@@ -323,31 +325,32 @@
     const created=await service.create({title,at});
     form.reset();
     if(dateInput){const min=new Date(Date.now()+60_000);dateInput.min=new Date(min.getTime()-min.getTimezoneOffset()*60_000).toISOString().slice(0,16)}
-    if(status)status.textContent=created.coreSyncPending?'Alarma este activă; istoricul așteaptă sincronizarea cu memoria Core.':'Alarma a fost programată și înregistrată în memoria Core.';
+    if(status)status.textContent=created.coreSyncPending?tr('Alarma este activă; istoricul așteaptă sincronizarea cu memoria Core.'):tr('Alarma a fost programată și înregistrată în memoria Core.');
     await render();
-   }catch(error){if(status)status.textContent='Nu am putut programa alarma: '+error.message}
+   }catch(error){if(status)status.textContent=tr('Nu am putut programa alarma: ')+tr(error.message)}
    finally{if(submit)submit.disabled=false}
   });
   listElement?.addEventListener('click',async event=>{
    const sync=event.target.closest('[data-reminder-core-sync]');
-   if(sync){sync.disabled=true;try{const result=await service.syncCoreOutbox();if(status)status.textContent=result.pending?'Sincronizare incompletă: '+result.pending+' eveniment(e) încă în așteptare.':'Istoricul reminderelor este sincronizat cu memoria Core.';await render()}catch(error){if(status)status.textContent='Sincronizarea Core a eșuat: '+error.message}finally{sync.disabled=false}return}
-   const complete=event.target.closest('[data-reminder-complete]');if(complete){complete.disabled=true;try{await service.complete(complete.dataset.reminderComplete);if(status)status.textContent='Reminder marcat ca finalizat.';await render()}catch(error){complete.disabled=false;if(status)status.textContent='Nu am putut finaliza reminderul: '+error.message}return}
-   const snooze=event.target.closest('[data-reminder-snooze]');if(snooze){snooze.disabled=true;try{await service.snooze(snooze.dataset.reminderSnooze,Number(snooze.dataset.minutes));if(status)status.textContent='Alarma a fost amânată.';await render()}catch(error){snooze.disabled=false;if(status)status.textContent='Nu am putut amâna alarma: '+error.message}return}
+   if(sync){sync.disabled=true;try{const result=await service.syncCoreOutbox();if(status)status.textContent=result.pending?tr('Sincronizare incompletă: ')+result.pending+' '+tr('eveniment(e) încă în așteptare.'):tr('Istoricul reminderelor este sincronizat cu memoria Core.');await render()}catch(error){if(status)status.textContent=tr('Sincronizarea Core a eșuat: ')+tr(error.message)}finally{sync.disabled=false}return}
+   const complete=event.target.closest('[data-reminder-complete]');if(complete){complete.disabled=true;try{await service.complete(complete.dataset.reminderComplete);if(status)status.textContent=tr('Reminder marcat ca finalizat.');await render()}catch(error){complete.disabled=false;if(status)status.textContent=tr('Nu am putut finaliza reminderul: ')+tr(error.message)}return}
+   const snooze=event.target.closest('[data-reminder-snooze]');if(snooze){snooze.disabled=true;try{await service.snooze(snooze.dataset.reminderSnooze,Number(snooze.dataset.minutes));if(status)status.textContent=tr('Alarma a fost amânată.');await render()}catch(error){snooze.disabled=false;if(status)status.textContent=tr('Nu am putut amâna alarma: ')+tr(error.message)}return}
    const button=event.target.closest('[data-reminder-cancel]');if(!button)return;button.disabled=true;
-   try{await service.cancel(button.dataset.reminderCancel);if(status)status.textContent='Alarma a fost anulată.';await render()}
-   catch(error){button.disabled=false;if(status)status.textContent='Nu am putut anula alarma: '+error.message}
+   try{await service.cancel(button.dataset.reminderCancel);if(status)status.textContent=tr('Alarma a fost anulată.');await render()}
+   catch(error){button.disabled=false;if(status)status.textContent=tr('Nu am putut anula alarma: ')+tr(error.message)}
   });
   let recovery={recovered:0,failed:0,uncertain:0},recoveryError=null,syncResult={synced:0,pending:0,error:null};
   try{recovery=await service.recoverPendingSchedules()}catch(error){recoveryError=error}
   try{syncResult=await service.syncCoreOutbox()}catch(error){syncResult={synced:0,pending:1,error:String(error?.message||error)}}
   const notices=[];
-  if(recoveryError)notices.push('Recovery-ul unei programări întrerupte a eșuat: '+recoveryError.message);
-  if(recovery.recovered||recovery.failed||recovery.uncertain)notices.push('Recovery reminders: '+recovery.recovered+' reprogramat(e), '+recovery.failed+' anulat(e), '+recovery.uncertain+' cu stare incertă.');
-  if(syncResult.pending)notices.push(syncResult.pending+' eveniment(e) așteaptă sincronizarea cu jurnalul Core.');
+  if(recoveryError)notices.push(tr('Recovery-ul unei programări întrerupte a eșuat: ')+tr(recoveryError.message));
+  if(recovery.recovered||recovery.failed||recovery.uncertain)notices.push(tr('Recovery reminders: ')+recovery.recovered+tr(' reprogramat(e), ')+recovery.failed+tr(' anulat(e), ')+recovery.uncertain+tr(' cu stare incertă.'));
+  if(syncResult.pending)notices.push(syncResult.pending+tr(' eveniment(e) așteaptă sincronizarea cu jurnalul Core.'));
   if(status&&notices.length)status.textContent=notices.join(' ');
   await render();
  }
  async function schedule(input){if(!service)await initialize();if(!service)throw new Error('Serviciul de notificări native nu este disponibil.');return service.create(input)}
- root.CollectorReminders=Object.freeze({createService,initialize,render,schedule,clearAll});
- if(typeof module!=='undefined'&&module.exports)module.exports={createService};
+ root.CollectorReminders=Object.freeze({createService,initialize,render,schedule,clearAll,formatReminderDate});
+ if(typeof root.addEventListener==='function')root.addEventListener('collector:languagechange',()=>{if(service)render()});
+ if(typeof module!=='undefined'&&module.exports)module.exports={createService,formatReminderDate};
 })(typeof window!=='undefined'?window:globalThis);
