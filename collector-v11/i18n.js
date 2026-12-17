@@ -179,6 +179,26 @@
   'Notificările native vor fi disponibile după instalarea aplicației Collector pe Android sau iPhone.':'Native notifications will be available after installing Collector on Android or iPhone.'
  });
 
+
+ // Reminder service validation and recovery failures surfaced to the user.
+ Object.assign(MESSAGES.en,{
+  'Stocarea pentru alarme nu este disponibilă.':'Reminder storage is unavailable.',
+  'Notificările native nu sunt disponibile pe acest dispozitiv.':'Native notifications are unavailable on this device.',
+  'Core nu a confirmat înregistrarea evenimentului reminder.':'Core did not confirm the reminder event.',
+  'Reminderul a dispărut înainte de confirmarea sincronizării Core.':'The reminder disappeared before Core synchronization was confirmed.',
+  'Reminderul în recuperare nu mai există în stocarea locală.':'The reminder being recovered no longer exists in local storage.',
+  'Programarea acestei notificări are o stare incertă. Verifică sau anulează reminderul existent înainte de a crea altul.':'This notification has an uncertain scheduling state. Check or cancel the existing reminder before creating another.',
+  'Nu am putut genera un identificator unic pentru alarmă.':'Could not generate a unique reminder identifier.',
+  'Alarma originală nu a mai putut fi marcată ca amânată.':'The original reminder could not be marked as snoozed.',
+  'Starea reminderului nu este permisă.':'This reminder state is not allowed.',
+  'Există evenimente reminder nesincronizate cu jurnalul Core. Reîncearcă sincronizarea înainte de a șterge istoricul.':'Some reminder events have not synced to the Core journal. Retry synchronization before deleting history.',
+  'Notificările au fost anulate și jurnalizate, dar stocarea nu poate elimina istoricul local.':'Notifications were cancelled and journaled, but storage cannot remove local history.',
+  'Notificările au fost anulate și jurnalizate, dar stocarea nu a confirmat ștergerea istoricului.':'Notifications were cancelled and journaled, but storage did not confirm history deletion.',
+  'Notificările au fost anulate și jurnalizate, dar lista locală este încă prezentă.':'Notifications were cancelled and journaled, but the local list is still present.',
+  'Există evenimente reminder nesincronizate cu jurnalul Core. Deschide Collector pe un dispozitiv cu notificările native și sincronizează înainte de ștergere.':'Some reminder events have not synced to the Core journal. Open Collector on a device with native notifications and sync before deleting.',
+  'Serviciul de notificări native nu este disponibil.':'The native notification service is unavailable.'
+ });
+
  function normalize(value){return String(value||'').replace(/\s+/g,' ').trim()}
  function getLanguage(){try{const saved=root.localStorage?.getItem(KEY);if(SUPPORTED.includes(saved))return saved}catch(_){}const browser=String(root.navigator?.language||'ro').toLowerCase();return browser.startsWith('en')?'en':'ro'}
  let current=getLanguage(),observer=null;
