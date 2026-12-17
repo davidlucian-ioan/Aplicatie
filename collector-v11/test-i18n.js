@@ -58,9 +58,11 @@ test('reminder UI strings are translated and date formatting follows the selecte
  I18n.setLanguage('en');
  for(const [source,expected] of [
   ['Istoric recent','Recent history'],['Gata','Done'],['Anulează','Cancel'],
-  ['Finalizat','Completed'],['Amânat','Snoozed'],['Nu ai alarme programate.','You have no scheduled reminders.'],
+  ['Finalizat','Completed'],['Anulat','Cancelled'],['Amânat','Snoozed'],['Nu ai alarme programate.','You have no scheduled reminders.'],
   ['Alarma a fost programată și înregistrată în memoria Core.','The reminder was scheduled and recorded in Core memory.'],
   ['Nu am putut programa alarma: ','Could not schedule the reminder: '],
+  ['Starea notificării este incertă. Verifică notificările acestui telefon înainte de a crea un duplicat.',"The notification state is uncertain. Check this phone's notifications before creating a duplicate."],
+  ['Sursă Work:','Work source:'],
   ['Permisiunea pentru notificări nu a fost acordată.','Notification permission was not granted.']
  ]) assert.equal(I18n.t(source),expected,source);
  const date='2026-12-17T10:05:00.000Z';
