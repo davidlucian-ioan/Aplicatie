@@ -513,6 +513,31 @@
   'Nu am putut interoga memoria structurată.':'Could not query structured memory.'
  });
 
+
+ Object.assign(MESSAGES.en,{
+  'Modulul de recall nu este disponibil.':'The Recall module is unavailable.',
+  'Facts / atribute':'Facts / attributes',
+  'Finalizat':'Completed','Anulat':'Cancelled','Amânat':'Snoozed','În lucru':'In progress','Deschis':'Open',
+  'Fără termen':'No due date',
+  ' · Programare neconfirmată':' · Schedule unconfirmed',
+  ' · Notificare programată':' · Notification scheduled',
+  ' · Prioritate ':' · Priority ',
+  ' · Blocat de ':' · Blocked by ',
+  ' · Sursă ':' · Source ',
+  ' · Reprogramat ':' · Rescheduled ',
+  'dată necunoscută':'unknown date',
+  'certainty necunoscută':'unknown certainty',
+  ' · corectat':' · corrected',
+  'Schimbare în timp (date de valabilitate distincte)':'Change over time (distinct validity dates)',
+  'Posibil conflict — perioadele nu sunt clare sau se pot suprapune':'Possible conflict — periods are unclear or may overlap',
+  'Valoare curentă: ':'Current value: ',
+  'unknown':'unknown',
+  'Nu se modifică automat. Intrări corectate excluse: ':'No automatic changes. Corrected entries excluded: ',
+  ' · activă':' · active',
+  'Dată necunoscută':'Unknown date',
+  'Deschide sursa':'Open source'
+ });
+
  function normalize(value){return String(value||'').replace(/\s+/g,' ').trim()}
  function getLanguage(){try{const saved=root.localStorage?.getItem(KEY);if(SUPPORTED.includes(saved))return saved}catch(_){}const browser=String(root.navigator?.language||'ro').toLowerCase();return browser.startsWith('en')?'en':'ro'}
  let current=getLanguage(),observer=null;
