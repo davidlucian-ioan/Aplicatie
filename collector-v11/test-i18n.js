@@ -77,3 +77,19 @@ test('reminder UI strings are translated and date formatting follows the selecte
  I18n.setLanguage('ro');
  assert.match(formatReminderDate(date),/17\.12\.2026/);
 });
+
+test('entity, photo memory, relationship, task and Recall interface strings are localized',()=>{
+ I18n.setLanguage('en');
+ for(const source of [
+  'Fotografii & memorie vizuală','Fotografiile sunt păstrate local și legate de entitate în graful Collector.',
+  'Adaugă fotografie','Compară fotografii în timp','Compară cu AI','Analizează cu AI Vision',
+  'Nu există fotografii asociate.','Nicio relație activă pentru această entitate.','Atribute curente',
+  'Înregistrează valoare','Nu există atribute.','Cronologie','Fără evenimente.','Evoluție numerică',
+  'Nu există entități care corespund căutării.','Nicio entitate încă.','Personalizat','Localizat în',
+  'Task-uri / reminders','Finalizat','Amânat','În lucru','Deschis','Fără termen',
+  'Programare neconfirmată','Notificare programată','Prioritate','Blocat de','Sursă','Reprogramat',
+  'Nu există task-uri finalizate.','Nu există task-uri anulate.',
+  'Formulează răspuns cu AI din dovezile găsite','Surse verificate:','Deschide sursa'
+ ]) assert.notEqual(I18n.t(source),source,source);
+ I18n.setLanguage('ro');
+});
