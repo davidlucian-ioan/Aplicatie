@@ -603,6 +603,7 @@
  function getLanguage(){try{const saved=root.localStorage?.getItem(KEY);if(SUPPORTED.includes(saved))return saved}catch(_){}const browser=String(root.navigator?.language||'ro').toLowerCase();return browser.startsWith('en')?'en':'ro'}
  let current=getLanguage(),observer=null;
  function t(key,params){const value=MESSAGES[current]?.[key]??MESSAGES.ro[key]??key;if(!params)return value;return value.replace(/\{(\w+)\}/g,(_,name)=>String(params[name]??''))}
+ function hasTranslation(key,language='en'){return Object.prototype.hasOwnProperty.call(MESSAGES[language]||{},String(key))}
  function translateText(value){const key=normalize(value);if(current==='ro'){for(const [source,english] of Object.entries(MESSAGES.en)){if(english===key)return MESSAGES.ro[source]??source}}return t(key)}
  function translateNode(node){if(node.nodeType!==3)return;const original=normalize(node.nodeValue);if(!original)return;const translated=translateText(original);if(translated!==original)node.nodeValue=node.nodeValue.replace(original,translated)}
  function translateElement(el){if(!el||el.nodeType!==1)return;for(const attr of ['placeholder','title','aria-label']){const value=el.getAttribute(attr);if(value){const next=translateText(value);if(next!==normalize(value)||MESSAGES.en[value])el.setAttribute(attr,next)}}for(const child of el.childNodes){if(child.nodeType===3)translateNode(child);else if(child.nodeType===1)translateElement(child)}}
@@ -614,7 +615,7 @@
  function formatNumber(value,options){return new Intl.NumberFormat(locale(),options).format(value)}
  function installSelector(){if(!root.document||root.document.getElementById('collectorLanguage'))return;const actions=root.document.querySelector('.header-actions');if(!actions)return;const wrap=root.document.createElement('label');wrap.className='collector-language-control';wrap.setAttribute('aria-label',t('language'));const select=root.document.createElement('select');select.id='collectorLanguage';select.setAttribute('aria-label',t('language'));select.innerHTML='<option value="ro">Română</option><option value="en">English</option>';select.value=current;select.addEventListener('change',()=>setLanguage(select.value));wrap.append(select);actions.insertBefore(wrap,actions.firstChild)}
  function init(){if(!root.document)return;installSelector();apply();if(typeof MutationObserver==='function'){observer=new MutationObserver(records=>{for(const record of records){if(record.type==='characterData')translateNode(record.target);else for(const node of record.addedNodes||[]){if(node.nodeType===3)translateNode(node);else if(node.nodeType===1)translateElement(node)}}});observer.observe(root.document.body,{subtree:true,childList:true,characterData:true})}}
- const api={supportedLanguages:SUPPORTED,getLanguage,locale,speechLanguage,t,setLanguage,formatDate,formatNumber,apply,init};
+ const api={supportedLanguages:SUPPORTED,getLanguage,locale,speechLanguage,t,hasTranslation,setLanguage,formatDate,formatNumber,apply,init};
  root.CollectorI18n=api;
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
  if(root.document){if(root.document.readyState==='loading')root.document.addEventListener('DOMContentLoaded',init,{once:true});else init()}
