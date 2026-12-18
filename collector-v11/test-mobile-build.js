@@ -126,7 +126,7 @@ test('mobile bundle respinge directoare de ieșire în afara proiectului',async(
 });
 
 
-test('iOS build installs Supabase Secure Storage and esbuild for the native auth bundle',async()=>{
+test('Android and iOS builds use the same lockfile-pinned native toolchain',async()=>{
  const workflow=await fs.readFile(path.join(__dirname,'..','.github','workflows','collector-mobile-build.yml'),'utf8');
  const iosJobStart=workflow.indexOf('  ios:');
  assert.notEqual(iosJobStart,-1,'iOS workflow job must exist');
@@ -134,26 +134,30 @@ test('iOS build installs Supabase Secure Storage and esbuild for the native auth
  const androidJobStart=workflow.indexOf('  android:');
  assert.notEqual(androidJobStart,-1,'Android workflow job must exist');
  const androidSection=workflow.slice(androidJobStart,iosJobStart);
- assert.ok(iosSection.includes('npm run mobile:install-toolchain'),'iOS must use the shared pinned native toolchain');
  const packageJson=JSON.parse(await fs.readFile(path.join(__dirname,'package.json'),'utf8'));
- const installer=packageJson.scripts['mobile:install-toolchain'];
- for(const dependency of ['@supabase/supabase-js@2.119.2','@aparajita/capacitor-secure-storage@8.0.1','esbuild@0.28.2','@capacitor/core@8.6.2','@capacitor/cli@8.6.2','@capacitor/android@8.6.2','@capacitor/ios@8.6.2'])assert.ok(installer.includes(dependency),'shared toolchain must pin '+dependency);
- assert.match(iosSection,/run: npm run mobile:install-toolchain && npm run mobile:verify-toolchain && \.\/node_modules\/\.bin\/cap --version/);
+ const {EXPECTED}=require('./verify-mobile-toolchain');
+ for(const [name,version] of Object.entries(EXPECTED)){
+  assert.equal(packageJson.devDependencies[name],version,'package.json must pin '+name+'@'+version);
+ }
+ assert.match(iosSection,/run: npm run mobile:verify-toolchain && \.\/node_modules\/\.bin\/cap --version/);
  assert.match(iosSection,/run: \.\/node_modules\/\.bin\/cap add ios/);
  assert.match(iosSection,/run: \.\/node_modules\/\.bin\/cap sync ios/);
- assert.doesNotMatch(iosSection,/npm install .*@capacitor\/ios@/,'platform install must not prune shared CLI dependencies');
- assert.match(androidSection,/run: npm run mobile:install-toolchain && npm run mobile:verify-toolchain && \.\/node_modules\/\.bin\/cap --version/);
+ assert.match(iosSection,/run: npm ci --no-audit --no-fund/,'iOS must install from the committed lockfile');
+ assert.match(androidSection,/run: npm run mobile:verify-toolchain && \.\/node_modules\/\.bin\/cap --version/);
  assert.match(androidSection,/run: \.\/node_modules\/\.bin\/cap add android/);
  assert.match(androidSection,/run: \.\/node_modules\/\.bin\/cap sync android/);
- assert.doesNotMatch(androidSection,/npm install .*@capacitor\/android@/,'platform install must not prune shared CLI dependencies');
- });
+ assert.match(androidSection,/run: npm ci --no-audit --no-fund/,'Android must install from the committed lockfile');
+ assert.doesNotMatch(workflow,/npm install .*@capacitor\/(android|ios)@/,'platform install must not prune shared CLI dependencies');
+});
 
-test('mobile toolchain verifier matches installer pins and runs in Android and iOS CI',async()=>{
+test('mobile toolchain verifier matches exact package pins and runs in Android and iOS CI',async()=>{
  const packageJson=JSON.parse(await fs.readFile(path.join(__dirname,'package.json'),'utf8'));
- const script=packageJson.scripts['mobile:install-toolchain'];
+ const {EXPECTED}=require('./verify-mobile-toolchain');
+ for(const [name,version] of Object.entries(EXPECTED)){
+  assert.equal(packageJson.devDependencies[name],version,'package.json must pin '+name+'@'+version);
+ }
  const verifier=await fs.readFile(path.join(__dirname,'verify-mobile-toolchain.js'),'utf8');
- const expected=['@capacitor/core@8.6.2','@capacitor/cli@8.6.2','@capacitor/local-notifications@8.3.1','@capacitor-community/sqlite@8.1.1','@capacitor/filesystem@8.1.5','@capgo/capacitor-audio-recorder@8.4.1','@supabase/supabase-js@2.119.2','@aparajita/capacitor-secure-storage@8.0.1','@revenuecat/purchases-capacitor@14.1.2','esbuild@0.28.2','@capacitor/android@8.6.2','@capacitor/ios@8.6.2'];
- for(const dependency of expected){assert.ok(script.includes(dependency),'installer must pin '+dependency);assert.ok(verifier.includes("'"+dependency.split('@').slice(0,-1).join('@')+"'"),'verifier must check '+dependency)}
+ for(const name of Object.keys(EXPECTED))assert.ok(verifier.includes("'"+name+"'"),'verifier must check '+name);
  const workflow=await fs.readFile(path.join(__dirname,'..','.github','workflows','collector-mobile-build.yml'),'utf8');
  assert.equal((workflow.match(/npm run mobile:verify-toolchain/g)||[]).length,2,'Android and iOS CI must verify the toolchain');
 });
@@ -289,17 +293,21 @@ test('audio playback is detached before deleting the currently playing recording
  assert.ok(app.includes('clearAudioPlayback()'),'local data erasure must stop and release the active player');
 });
 
-test('mobile installer package pins exactly match the toolchain verifier',async()=>{
+test('mobile installer uses npm ci and all native packages are integrity-pinned in the project lockfile',async()=>{
  const manifest=JSON.parse(await fs.readFile(path.join(__dirname,'package.json'),'utf8'));
+ const lock=JSON.parse(await fs.readFile(path.join(__dirname,'package-lock.json'),'utf8'));
  const {EXPECTED}=require('./verify-mobile-toolchain');
  const install=manifest.scripts['mobile:install-toolchain'];
- assert.equal(typeof install,'string');
- assert.match(install,/^npm install\s/,'toolchain installer must use npm install');
- const actual=install.split(/\s+/).filter(token=>token.startsWith('@')||(!token.startsWith('-')&&token.includes('@')));
- const expected=Object.entries(EXPECTED).map(([name,version])=>name+'@'+version).sort();
- assert.deepEqual(actual.sort(),expected,'installer must contain exactly the verified direct packages and pins, with no missing, extra, or duplicate packages');
- assert.ok(install.includes('--no-package-lock'),'toolchain install policy must be explicit');
- assert.ok(install.includes('--no-save'),'toolchain dependencies must not mutate the app manifest');
+ assert.equal(install,'npm ci --no-audit --no-fund && npm run mobile:verify-toolchain');
+ for(const [name,version] of Object.entries(EXPECTED)){
+  assert.equal(manifest.devDependencies[name],version,'package.json must pin '+name);
+  assert.equal(lock.packages['']?.devDependencies?.[name],version,'lockfile root must pin '+name);
+  const entry=lock.packages['node_modules/'+name];
+  assert.ok(entry,'lockfile must include '+name);
+  assert.equal(entry.version,version,'lockfile version must match for '+name);
+  assert.match(entry.resolved||'',/^https:\/\//,'lockfile resolved URL must use HTTPS for '+name);
+  assert.match(entry.integrity||'',/^sha512-/,'lockfile must include SHA-512 integrity for '+name);
+ }
  assert.ok(manifest.scripts['mobile:verify-toolchain'].includes('verify-mobile-toolchain.js'),'installer must expose the version verification gate');
 });
 
