@@ -19,6 +19,7 @@ const WEB_FILES=[
  'collector-auth-bundle.js',
  'subscriptions.js',
  'i18n.js',
+ 'proposal-speech.js',
  'app.js',
  'ai/core-port-browser.js',
  'ai/provider-openai-browser.js',
