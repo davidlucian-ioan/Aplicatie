@@ -538,6 +538,45 @@
   'Deschide sursa':'Open source'
  });
 
+
+ // AI-generated memory and reminder suggestion controls.
+ Object.assign(MESSAGES.en,{
+  'Sumar inteligent':'Smart summary',
+  'Memorie candidată · nu este salvată încă':'Candidate memory · not saved yet',
+  'Salvează în memorie':'Save to memory',
+  'Task-uri și reminders sugerate':'Suggested tasks and reminders',
+  'Dată neclară':'Unclear date',
+  'Acțiune':'Action',
+  'Necesită clarificare înainte de creare.':'Requires clarification before creation.',
+  'Necesită clarificare înainte de programare.':'Requires clarification before scheduling.',
+  'Creează task…':'Create task…',
+  'Programează…':'Schedule…',
+  'Nu există conținut de memorie valid.':'There is no valid memory content.',
+  'Core a respins salvarea memoriei: ':'Core rejected the memory save: ',
+  'Salvarea memoriei nu a fost confirmată: ':'Memory save was not confirmed: ',
+  'Memorie salvată ✓':'Memory saved ✓',
+  'Memoria a fost salvată în jurnalul Collector.':'Memory was saved to the Collector journal.',
+  'Reîncearcă salvarea':'Retry save',
+  'Memoria nu a fost salvată: ':'Memory was not saved: ',
+  'Validatorul reminder AI nu este încărcat.':'The AI reminder validator is not loaded.',
+  'Nu necesită reminder':'No reminder needed',
+  'Clarifică':'Clarify',
+  'Modelul Core pentru task-uri nu este încărcat.':'The Core task model is not loaded.',
+  'Core a respins task-ul: ':'Core rejected the task: ',
+  'Core nu a confirmat task-ul: ':'Core did not confirm the task: ',
+  'Task deja creat':'Task already created',
+  'Task creat ✓':'Task created ✓',
+  'Acțiunea AI nu este validă pentru un reminder.':'The AI action is not valid for a reminder.',
+  'Serviciul de notificări native nu este disponibil pe acest dispozitiv.':'The native notification service is unavailable on this device.',
+  'Deja programat':'Already scheduled',
+  'Programat ✓':'Scheduled ✓',
+  ' · am folosit ora implicită 09:00, locală':' · used the default local time 09:00',
+  ' Notificarea este activă, dar istoricul Core este în așteptare; îl poți resincroniza din lista de alarme.':' The notification is active, but the Core history is pending; you can resync it from the reminders list.',
+  ' Evenimentul reminderului este înregistrat în memoria Core.':' The reminder event is recorded in Core memory.',
+  'Reîncearcă':'Retry',
+  'Reminderul nu a fost programat: ':'Reminder was not scheduled: '
+ });
+
  function normalize(value){return String(value||'').replace(/\s+/g,' ').trim()}
  function getLanguage(){try{const saved=root.localStorage?.getItem(KEY);if(SUPPORTED.includes(saved))return saved}catch(_){}const browser=String(root.navigator?.language||'ro').toLowerCase();return browser.startsWith('en')?'en':'ro'}
  let current=getLanguage(),observer=null;
