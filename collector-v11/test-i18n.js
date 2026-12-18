@@ -186,3 +186,23 @@ test('OpenAI interpretation preview, clarification and audio recovery UI are loc
  I18n.setLanguage('ro');
 });
 
+test('Recall evidence and AI synthesis interface are localized',()=>{
+ I18n.setLanguage('en');
+ for(const source of [
+  'Scrie o întrebare pentru a căuta în memorie.',
+  ' dovezi găsite în memoria structurată. Răspunsul este bazat exclusiv pe aceste înregistrări.',
+  'Nu am găsit dovezi structurate pentru această întrebare. Nu voi completa prin presupuneri.',
+  'Nu există suficiente date salvate pentru a reconstrui acest context.',
+  'Task-uri / reminders','Entități și context relațional','Istoric atribute / valori anterioare',
+  'Verificări temporale / posibile contradicții','Relații / proveniență','Evenimente / context temporal',
+  'Formulează răspuns cu AI din dovezile găsite',
+  'AI primește numai dovezile recuperate mai sus, nu jurnalul complet și nu înregistrările audio. Sursele afișate sunt validate față de rezultatul local.',
+  'Sinteza AI nu este disponibilă în această versiune.','AI verifică dovezile…',
+  'Formulez răspunsul numai din informațiile găsite în memoria structurată.',
+  'AI nu a returnat un răspuns legat de dovezi verificabile. Consultă înregistrările de mai sus.',
+  'Răspuns Collector','Surse verificate:','Răspuns generat din ',' surse structurale validate.',
+  'Regenerează răspunsul','Nu am putut formula un răspuns verificabil: ',
+  'Recall a eșuat: ','Nu am putut interoga memoria structurată.'
+ ]) assert.notEqual(I18n.t(source),source,source);
+ I18n.setLanguage('ro');
+});
