@@ -577,6 +577,18 @@
   'Reminderul nu a fost programat: ':'Reminder was not scheduled: '
  });
 
+
+ Object.assign(MESSAGES.en,{
+  'Ascultă rezumatul':'Listen to summary',
+  'Oprește redarea':'Stop playback',
+  'Redarea vocală nu este disponibilă pe acest dispozitiv.':'Spoken readback is not available on this device.',
+  'Oprește înregistrarea înainte de a asculta propunerea.':'Stop recording before listening to the proposal.',
+  'Se pregătește redarea vocală…':'Preparing spoken readback…',
+  'Se redă rezumatul propunerii.':'Reading the proposal summary.',
+  'Redarea vocală s-a încheiat.':'Spoken readback finished.',
+  'Redarea vocală a eșuat.':'Spoken readback failed.'
+ });
+
  function normalize(value){return String(value||'').replace(/\s+/g,' ').trim()}
  function getLanguage(){try{const saved=root.localStorage?.getItem(KEY);if(SUPPORTED.includes(saved))return saved}catch(_){}const browser=String(root.navigator?.language||'ro').toLowerCase();return browser.startsWith('en')?'en':'ro'}
  let current=getLanguage(),observer=null;
