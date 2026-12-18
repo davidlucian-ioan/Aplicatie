@@ -25,3 +25,91 @@ test('language selector switches the complete UI between Romanian and English', 
   await expect(page.locator('#entities .page-intro h2')).toHaveText('Entități');
   await expect(page.locator('#appSidebar nav')).toHaveAttribute('aria-label', 'Secțiuni Collector');
 });
+
+test('English localization covers every primary workspace and keeps core controls readable', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/index-server.html');
+  await page.locator('#collectorLanguage').selectOption('en');
+
+  const work = page.locator('#assistant');
+  await expect(work.locator('.work-recorder h2')).toHaveText('Recorder');
+  await expect(work.locator('.work-command h2')).toHaveText('Transcription and interpretation');
+  await expect(work.locator('.memory-recall-panel h2')).toHaveText('Recall · Collector memory');
+  await expect(work.locator('.work-reminders h2')).toHaveText('Reminders');
+  await expect(work.locator('#commandInput')).toHaveAttribute('placeholder', /e\.g\.|Example/i);
+
+  const sections = [
+    {
+      id: 'dashboard',
+      heading: 'Overview',
+      description: 'Collection status and recent activity at a glance.',
+      labels: ['Quick actions', 'Active tasks', 'Latest events']
+    },
+    {
+      id: 'entities',
+      heading: 'Entities',
+      description: 'Main register of tracked items.',
+      labels: ['+ Entity']
+    },
+    {
+      id: 'relations',
+      heading: 'Relationships & locations',
+      description: 'Structure and links between items.',
+      labels: ['Active relationships', 'Location hierarchy']
+    },
+    {
+      id: 'inventory',
+      heading: 'Inventory & balances',
+      description: 'Track quantities and stock movements.',
+      labels: ['Current balances', '+ Stock movement']
+    },
+    {
+      id: 'finance',
+      heading: 'Finance',
+      description: 'Transactions and indicators derived from the journal.',
+      labels: ['Event-derived metrics', 'Transactions']
+    },
+    {
+      id: 'attributes',
+      heading: 'Attributes',
+      description: 'Definitions, validation rules and history.',
+      labels: ['+ Attribute definition']
+    },
+    {
+      id: 'events',
+      heading: 'Events',
+      description: 'Observations and recorded activity.',
+      labels: ['+ Event / observation']
+    },
+    {
+      id: 'history',
+      heading: 'History',
+      description: 'Complete, filterable timeline.',
+      labels: ['Item', 'All items', 'All types']
+    },
+    {
+      id: 'audit',
+      heading: 'Audit & integrity',
+      description: 'Checks, replay and journal status.',
+      labels: ['Data audit & integrity', 'Known limitations', 'Local data on this device']
+    }
+  ];
+
+  for (const section of sections) {
+    await page.locator('#menuToggle').click();
+    await page.locator('.nav[data-page="' + section.id + '"]').click();
+    const root = page.locator('#' + section.id);
+    await expect(root.locator('.page-intro h2')).toHaveText(section.heading);
+    await expect(root.locator('.page-intro p')).toHaveText(section.description);
+    for (const label of section.labels) {
+      await expect(root.getByText(label, { exact: true }).first()).toBeVisible();
+    }
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  }
+
+  await page.reload();
+  await expect(page.locator('#collectorLanguage')).toHaveValue('en');
+  await page.locator('.nav[data-page="inventory"]').click();
+  await expect(page.locator('#inventory .page-intro h2')).toHaveText('Inventory & balances');
+  await expect(page.locator('#inventory .page-intro p')).toHaveText('Track quantities and stock movements.');
+});
