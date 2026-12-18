@@ -7,6 +7,7 @@ window.CollectorStorage=storageAdapter;
 const titles={dashboard:['Think','Analize, grafice, configurare și administrarea datelor.'],entities:['Entități','Entități universale, atribute temporale și cronologie.'],relations:['Relații & locații','Relații de prim rang, localizare temporală și ierarhie.'],inventory:['Populații & solduri','Cantități anonime și solduri derivate din evenimente.'],finance:['Financiar','Tranzacții pe evenimente și indicatori derivați.'],attributes:['Atribute','Definiții configurabile cu tip, rol, natură, proprietar și reguli.'],events:['Evenimente','Jurnalul de evenimente append-only.'],history:['Istoric','Cronologie completă și filtrabilă.'],assistant:['Work','Înregistrare rapidă, alarme și introducere vocală, cu confirmare înainte de salvare.'],audit:['Audit & date','Replay, export, import și limitele implementării.']};
 let integrityBlocked=false, integrityBlockReason=null, integrityRawBackup=null, integrityCanRebuild=false;
 let db=E.emptyState(), currentEntityId=null, aiCorePort=null, pendingCoreCommand=null, pendingAIEnhancements=null, localDataErasing=false, aiInterpretationPending=false, coreCommitPending=false, keepAudioAfterCommit=false, pendingPhotoVision=null, collectorVisionAvailable=false;
+function tr(key){return window.CollectorI18n?.t(key)||key}
 function esc(s){return String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]))}
 function id(){return E.uid()}
 function commandIntentKey(){return `collector-intent:${E.uid()}`}
@@ -865,18 +866,18 @@ let activeRecognition=null;
 let voiceSessionRecognition=null;
 let voiceSessionActive=false;
 let voiceSessionTranscript='';
-function setVoiceUi(listening){const local=document.getElementById('voiceButton');if(local){local.textContent=listening?'■ Oprește dictarea':'🎙 Dictează comandă';local.setAttribute('aria-label',listening?'Oprește dictarea':'Începe dictarea');local.setAttribute('aria-pressed',String(listening))}}
-function setVoiceSessionUi(listening){const session=document.getElementById('voiceSessionButton');if(session){session.textContent=listening?'■ Oprește transcrierea':'🎙 Transcriere live';session.setAttribute('aria-label',listening?'Oprește transcrierea live':'Începe transcrierea live');session.setAttribute('aria-pressed',String(listening))}}
-function stopVoiceSession(){if(!voiceSessionActive)return;voiceSessionActive=false;setVoiceSessionUi(false);setAppStatus('Oprire sesiune. Pregătesc preview-ul observației; nimic nu este salvat automat.');try{voiceSessionRecognition?.stop()}catch(error){setAppStatus('Sesiunea s-a oprit: '+error.message)}}
-function startVoiceSession(){if(voiceSessionActive){stopVoiceSession();return}const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){const message='Sesiunea vocală nu este disponibilă în acest browser. Poți introduce observația în câmpul text.';setAppStatus(message);document.getElementById('commandResult').textContent=message;document.getElementById('commandInput').focus();return}if(activeRecognition){try{activeRecognition.stop()}catch{}activeRecognition=null;setVoiceUi(false)}voiceSessionTranscript='';const cancelled=pendingCoreCommand;pendingCoreCommand=null;pendingAIEnhancements=null;ensureAICorePort().discardPreview?.(cancelled);const rec=new SR();voiceSessionRecognition=rec;voiceSessionActive=true;rec.lang=window.CollectorI18n?.speechLanguage()||'ro-RO';rec.interimResults=true;rec.maxAlternatives=1;rec.continuous=true;rec.onstart=()=>{setVoiceSessionUi(true);setAppStatus('Sesiune vocală activă. Poți dicta mai multe fraze; oprește sesiunea când ai terminat. Nu se salvează nimic fără confirmarea Core.')} ;rec.onresult=e=>{let interim='';for(let i=e.resultIndex||0;i<(e.results||[]).length;i++){const result=e.results[i],phrase=String(result[0]?.transcript||'').trim();if(!phrase)continue;if(result.isFinal)voiceSessionTranscript+=(voiceSessionTranscript?' ':'')+phrase;else interim+=(interim?' ':'')+phrase}const preview=voiceSessionTranscript+(interim?(voiceSessionTranscript?' ':'')+interim:'');document.getElementById('commandInput').value=preview;setAppStatus('Sesiune vocală: '+(voiceSessionTranscript.trim()?'text capturat, continuă sau oprește pentru preview.':'ascult.'))};rec.onerror=e=>{voiceSessionActive=false;setVoiceSessionUi(false);const message='Sesiunea vocală s-a întrerupt: '+e.error+'. Textul capturat până acum este păstrat pentru verificare.';setAppStatus(message)};rec.onend=()=>{const transcript=voiceSessionTranscript.trim();voiceSessionActive=false;voiceSessionRecognition=null;setVoiceSessionUi(false);if(transcript){document.getElementById('commandInput').value=transcript;setAppStatus('Transcrierea este gata. OpenAI o interpretează și pregătește preview; nicio operație nu se salvează fără confirmare.');runAICommand()}else setAppStatus('Sesiunea vocală s-a încheiat fără text recunoscut. Nu s-au modificat datele.')};try{rec.start()}catch(error){voiceSessionActive=false;voiceSessionRecognition=null;setVoiceSessionUi(false);setAppStatus('Nu am putut porni sesiunea vocală: '+error.message)}}
-function startVoiceCapture(){if(activeRecognition){activeRecognition.stop();return}const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){const message='Dictarea vocală nu este disponibilă în acest browser. Poți scrie comanda sau folosi dictarea sistemului de operare.';setAppStatus(message);document.getElementById('commandResult').textContent=message;document.getElementById('commandInput').focus();return}const rec=new SR();activeRecognition=rec;rec.lang=window.CollectorI18n?.speechLanguage()||'ro-RO';rec.interimResults=false;rec.maxAlternatives=1;rec.continuous=false;rec.onstart=()=>{setVoiceUi(true);setAppStatus('Ascult o comandă. Nu se salvează nimic fără confirmarea Core.')} ;rec.onresult=e=>{const transcript=Array.from(e.results||[]).map(result=>result[0]?.transcript||'').join(' ').trim();if(!transcript)return;document.getElementById('commandInput').value=transcript;setAppStatus('Am recepționat dictarea. Pregătesc verificarea și preview-ul.');runCommand()};rec.onerror=e=>{activeRecognition=null;setVoiceUi(false);const message='Dictarea nu a reușit: '+e.error+'. Poți încerca din nou sau poți introduce textul.';setAppStatus(message);document.getElementById('commandResult').textContent=message};rec.onend=()=>{activeRecognition=null;setVoiceUi(false);setAppStatus('Dictarea s-a încheiat. Verifică preview-ul înainte de salvare.')};try{rec.start()}catch(error){activeRecognition=null;setVoiceUi(false);setAppStatus('Nu am putut porni microfonul: '+error.message)}}
+function setVoiceUi(listening){const local=document.getElementById('voiceButton');if(local){local.textContent=listening?tr('■ Oprește dictarea'):tr('🎙 Dictează comandă');local.setAttribute('aria-label',listening?tr('Oprește dictarea'):tr('Începe dictarea'));local.setAttribute('aria-pressed',String(listening))}}
+function setVoiceSessionUi(listening){const session=document.getElementById('voiceSessionButton');if(session){session.textContent=listening?tr('■ Oprește transcrierea'):tr('🎙 Transcriere live');session.setAttribute('aria-label',listening?'Oprește transcrierea live':tr('Începe transcrierea live'));session.setAttribute('aria-pressed',String(listening))}}
+function stopVoiceSession(){if(!voiceSessionActive)return;voiceSessionActive=false;setVoiceSessionUi(false);setAppStatus(tr('Oprire sesiune. Pregătesc preview-ul observației; nimic nu este salvat automat.'));try{voiceSessionRecognition?.stop()}catch(error){setAppStatus('Sesiunea s-a oprit: '+error.message)}}
+function startVoiceSession(){if(voiceSessionActive){stopVoiceSession();return}const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){const message=tr('Sesiunea vocală nu este disponibilă în acest browser. Poți introduce observația în câmpul text.');setAppStatus(message);document.getElementById('commandResult').textContent=message;document.getElementById('commandInput').focus();return}if(activeRecognition){try{activeRecognition.stop()}catch{}activeRecognition=null;setVoiceUi(false)}voiceSessionTranscript='';const cancelled=pendingCoreCommand;pendingCoreCommand=null;pendingAIEnhancements=null;ensureAICorePort().discardPreview?.(cancelled);const rec=new SR();voiceSessionRecognition=rec;voiceSessionActive=true;rec.lang=window.CollectorI18n?.speechLanguage()||'ro-RO';rec.interimResults=true;rec.maxAlternatives=1;rec.continuous=true;rec.onstart=()=>{setVoiceSessionUi(true);setAppStatus(tr('Sesiune vocală activă. Poți dicta mai multe fraze; oprește sesiunea când ai terminat. Nu se salvează nimic fără confirmarea Core.'))} ;rec.onresult=e=>{let interim='';for(let i=e.resultIndex||0;i<(e.results||[]).length;i++){const result=e.results[i],phrase=String(result[0]?.transcript||'').trim();if(!phrase)continue;if(result.isFinal)voiceSessionTranscript+=(voiceSessionTranscript?' ':'')+phrase;else interim+=(interim?' ':'')+phrase}const preview=voiceSessionTranscript+(interim?(voiceSessionTranscript?' ':'')+interim:'');document.getElementById('commandInput').value=preview;setAppStatus('Sesiune vocală: '+(voiceSessionTranscript.trim()?tr('text capturat, continuă sau oprește pentru preview.'):tr('ascult.')))};rec.onerror=e=>{voiceSessionActive=false;setVoiceSessionUi(false);const message='Sesiunea vocală s-a întrerupt: '+e.error+'. Textul capturat până acum este păstrat pentru verificare.';setAppStatus(message)};rec.onend=()=>{const transcript=voiceSessionTranscript.trim();voiceSessionActive=false;voiceSessionRecognition=null;setVoiceSessionUi(false);if(transcript){document.getElementById('commandInput').value=transcript;setAppStatus('Transcrierea este gata. OpenAI o interpretează și pregătește preview; nicio operație nu se salvează fără confirmare.');runAICommand()}else setAppStatus(tr('Sesiunea vocală s-a încheiat fără text recunoscut. Nu s-au modificat datele.'))};try{rec.start()}catch(error){voiceSessionActive=false;voiceSessionRecognition=null;setVoiceSessionUi(false);setAppStatus('Nu am putut porni sesiunea vocală: '+error.message)}}
+function startVoiceCapture(){if(activeRecognition){activeRecognition.stop();return}const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){const message=tr('Dictarea vocală nu este disponibilă în acest browser. Poți scrie comanda sau folosi dictarea sistemului de operare.');setAppStatus(message);document.getElementById('commandResult').textContent=message;document.getElementById('commandInput').focus();return}const rec=new SR();activeRecognition=rec;rec.lang=window.CollectorI18n?.speechLanguage()||'ro-RO';rec.interimResults=false;rec.maxAlternatives=1;rec.continuous=false;rec.onstart=()=>{setVoiceUi(true);setAppStatus(tr('Ascult o comandă. Nu se salvează nimic fără confirmarea Core.'))} ;rec.onresult=e=>{const transcript=Array.from(e.results||[]).map(result=>result[0]?.transcript||'').join(' ').trim();if(!transcript)return;document.getElementById('commandInput').value=transcript;setAppStatus(tr('Am recepționat dictarea. Pregătesc verificarea și preview-ul.'));runCommand()};rec.onerror=e=>{activeRecognition=null;setVoiceUi(false);const message='Dictarea nu a reușit: '+e.error+'. Poți încerca din nou sau poți introduce textul.';setAppStatus(message);document.getElementById('commandResult').textContent=message};rec.onend=()=>{activeRecognition=null;setVoiceUi(false);setAppStatus(tr('Dictarea s-a încheiat. Verifică preview-ul înainte de salvare.'))};try{rec.start()}catch(error){activeRecognition=null;setVoiceUi(false);setAppStatus(tr('Nu am putut porni microfonul: ')+error.message)}}
 document.getElementById('voiceButton').onclick=startVoiceCapture;
 document.getElementById('voiceSessionButton').onclick=startVoiceSession;
 let audioStorageReady=true,audioRecorder=null,audioStream=null,audioStartPending=false,audioChunks=[],audioStartedAt=0,audioPausedMs=0,audioPauseStartedAt=0,audioTimer=null,audioObjectUrl=null,audioPlaybackRecordId=null,nativeAudioSession=null,audioSessionId=null,audioChunkSaveQueue=Promise.resolve(),audioChunkPersistError=null;
 let audioWakeLock=null;
 async function acquireAudioWakeLock(){if(!('wakeLock'in navigator)||document.visibilityState!=='visible')return false;if(audioWakeLock&&!audioWakeLock.released)return true;try{const lock=await navigator.wakeLock.request('screen');audioWakeLock=lock;lock.addEventListener('release',()=>{if(audioWakeLock===lock)audioWakeLock=null});return true}catch(error){audioWakeLock=null;return false}}
 async function releaseAudioWakeLock(){const lock=audioWakeLock;audioWakeLock=null;if(lock&&!lock.released){try{await lock.release()}catch(error){console.warn('Nu am putut elibera Screen Wake Lock:',error)}}}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&audioRecorder?.state==='recording')acquireAudioWakeLock();else if(document.visibilityState==='hidden'&&audioRecorder?.state==='recording'&&!audioRecorder.native)setAppStatus('Collector a trecut în fundal. Fragmentele deja capturate sunt salvate periodic; sistemul de operare poate totuși suspenda microfonul sau browserul.')});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&audioRecorder?.state==='recording')acquireAudioWakeLock();else if(document.visibilityState==='hidden'&&audioRecorder?.state==='recording'&&!audioRecorder.native)setAppStatus(tr('Collector a trecut în fundal. Fragmentele deja capturate sunt salvate periodic; sistemul de operare poate totuși suspenda microfonul sau browserul.'))});
 function formatAudioDuration(ms){const total=Math.max(0,Math.floor(ms/1000)),hours=Math.floor(total/3600),minutes=Math.floor(total%3600/60),seconds=total%60;return hours>0?String(hours).padStart(2,'0')+':'+String(minutes).padStart(2,'0')+':'+String(seconds).padStart(2,'0'):String(minutes).padStart(2,'0')+':'+String(seconds).padStart(2,'0')}
 function audioElapsed(){if(audioPauseStartedAt)return audioPausedMs;if(audioRecorder?.state==='recording')return Math.max(0,Date.now()-audioStartedAt-audioPausedMs);return audioPausedMs}
 function setAudioUi(state,message){const start=document.getElementById('audioRecordStart'),pause=document.getElementById('audioRecordPause'),resume=document.getElementById('audioRecordResume'),stop=document.getElementById('audioRecordStop'),global=document.getElementById('globalVoice'),status=document.getElementById('audioRecorderStatus');if(start)start.disabled=state!=='idle';if(pause)pause.disabled=state!=='recording';if(resume)resume.disabled=state!=='paused';if(stop)stop.disabled=!['recording','paused'].includes(state);if(global){const active=['recording','paused'].includes(state);global.disabled=['starting','saving'].includes(state);global.textContent=active?'■ Oprește înregistrarea':'🎙 Înregistrează';global.setAttribute('aria-label',active?'Oprește înregistrarea audio':'Începe înregistrarea audio');global.setAttribute('aria-pressed',String(active));global.classList.toggle('is-listening',state==='recording')}if(status&&message)status.textContent=message}
@@ -892,9 +893,9 @@ async function startNativeAudioRecording(){
   nativeAudioSession=await window.CollectorNativeAudioRecorder.start({id});
   audioRecorder={state:'recording',native:true};audioStartedAt=Date.now();audioPausedMs=0;audioPauseStartedAt=0;audioStartPending=false;
   const wakeLockAcquired=await acquireAudioWakeLock();
-  setAudioUi('recording','Înregistrare audio nativă activă. '+(wakeLockAcquired?'Ecranul este menținut activ. ':'Păstrează aplicația în prim-plan pentru sesiuni lungi. ')+'Poți pune pauză sau opri înregistrarea.');
+  setAudioUi('recording',tr('Înregistrare audio nativă activă. ')+(wakeLockAcquired?tr('Ecranul este menținut activ. '):tr('Păstrează aplicația în prim-plan pentru sesiuni lungi. '))+tr('Poți pune pauză sau opri înregistrarea.'));
   audioTimer=setInterval(updateAudioTimer,250);updateAudioTimer();
- }catch(error){audioStartPending=false;nativeAudioSession=null;audioRecorder=null;await releaseAudioWakeLock();setAudioUi('idle','Nu am putut porni înregistrarea nativă: '+error.message)}
+ }catch(error){audioStartPending=false;nativeAudioSession=null;audioRecorder=null;await releaseAudioWakeLock();setAudioUi('idle',tr('Nu am putut porni înregistrarea nativă: ')+error.message)}
 }
 async function recoverInterruptedAudio(){
  const button=document.getElementById('audioRecoverPending');if(button)button.disabled=true;
@@ -927,10 +928,10 @@ async function recoverInterruptedAudio(){
 }
 async function startAudioRecording(){
  if(audioStartPending||audioRecorder&&['recording','paused'].includes(audioRecorder.state))return;
- if(!audioStorageReady){setAudioUi('idle','Stocarea audio nu este disponibilă. Nicio înregistrare nu a fost pornită.');return}
+ if(!audioStorageReady){setAudioUi('idle',tr('Stocarea audio nu este disponibilă. Nicio înregistrare nu a fost pornită.'));return}
  if(window.CollectorNativeAudioRecorder?.isAvailable())return startNativeAudioRecording();
- if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){setAudioUi('idle','Înregistrarea audio nu este disponibilă în acest browser. Încearcă un browser cu MediaRecorder și permisiune pentru microfon.');return}
- if(!window.CollectorAudioStore){setAudioUi('idle','Stocarea audio locală nu este disponibilă. Nicio înregistrare nu a fost pornită.');return}
+ if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){setAudioUi('idle',tr('Înregistrarea audio nu este disponibilă în acest browser. Încearcă un browser cu MediaRecorder și permisiune pentru microfon.'));return}
+ if(!window.CollectorAudioStore){setAudioUi('idle',tr('Stocarea audio locală nu este disponibilă. Nicio înregistrare nu a fost pornită.'));return}
  try{
   audioStartPending=true;setAudioUi('starting','Solicit accesul la microfon…');
   audioStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
@@ -949,7 +950,7 @@ async function startAudioRecording(){
     const recoverable=await CollectorAudioStore.listInterruptedSessions(),recoverButton=document.getElementById('audioRecoverPending');
     if(recoverButton)recoverButton.hidden=!recoverable.length;
     if(!recoverable.length&&audioSessionId){await CollectorAudioStore.removeSession(audioSessionId);audioSessionId=null}
-    setAudioUi('idle',recoverable.length?'Nu s-a finalizat fișierul complet, dar există fragmente recuperabile. Apasă „Recuperează”.':'Înregistrarea s-a încheiat, dar browserul nu a furnizat date audio.');
+    setAudioUi('idle',recoverable.length?'Nu s-a finalizat fișierul complet, dar există fragmente recuperabile. Apasă „Recuperează”.':tr('Înregistrarea s-a încheiat, dar browserul nu a furnizat date audio.'));
     return;
    }
    try{
@@ -960,42 +961,42 @@ async function startAudioRecording(){
     audioSessionId=null;
     const objectUrl=URL.createObjectURL(blob);
     const player=setAudioPlayback(record.id,objectUrl,objectUrl);
-    setAudioUi('idle','Înregistrare salvată local. '+formatAudioDuration(durationMs)+' · '+Math.round(blob.size/1024)+' KB. '+(audioChunkPersistError?'Unele checkpoint-uri periodice au eșuat, dar fișierul final a fost salvat. ':'')+checkpointCleanupWarning+' Nu a fost adăugat niciun eveniment în jurnal.');
+    setAudioUi('idle',tr('Înregistrare salvată local. ')+formatAudioDuration(durationMs)+' · '+Math.round(blob.size/1024)+' KB. '+(audioChunkPersistError?tr('Unele checkpoint-uri periodice au eșuat, dar fișierul final a fost salvat. '):'')+checkpointCleanupWarning+' Nu a fost adăugat niciun eveniment în jurnal.');
     await renderAudioRecordings();
    }catch(error){setAudioUi('idle','Nu am putut salva înregistrarea locală: '+error.message)}
   };
   audioRecorder.start(1000);
   const wakeLockAcquired=await acquireAudioWakeLock();
-  setAudioUi('recording','Înregistrare audio activă. '+(wakeLockAcquired?'Ecranul este menținut activ. ':'Blocarea stingerii ecranului nu este disponibilă; păstrează aplicația în prim-plan. ')+'Fragmentele sunt salvate periodic local pentru recuperare; apasă pauză sau oprește când ai terminat.');
+  setAudioUi('recording',tr('Înregistrare audio activă. ')+(wakeLockAcquired?tr('Ecranul este menținut activ. '):tr('Blocarea stingerii ecranului nu este disponibilă; păstrează aplicația în prim-plan. '))+tr('Fragmentele sunt salvate periodic local pentru recuperare; apasă pauză sau oprește când ai terminat.'));
   audioTimer=setInterval(updateAudioTimer,250);updateAudioTimer();
- }catch(error){audioStartPending=false;stopAudioTracks();audioRecorder=null;if(audioSessionId){try{await CollectorAudioStore.removeSession(audioSessionId)}catch(cleanupError){}audioSessionId=null}setAudioUi('idle',error.name==='NotAllowedError'?'Accesul la microfon a fost refuzat. Permite accesul din setările aplicației.':'Nu am putut porni înregistrarea: '+error.message)}
+ }catch(error){audioStartPending=false;stopAudioTracks();audioRecorder=null;if(audioSessionId){try{await CollectorAudioStore.removeSession(audioSessionId)}catch(cleanupError){}audioSessionId=null}setAudioUi('idle',error.name==='NotAllowedError'?tr('Accesul la microfon a fost refuzat. Permite accesul din setările aplicației.'):tr('Nu am putut porni înregistrarea: ')+error.message)}
 }
 async function pauseAudioRecording(){
  if(nativeAudioSession){
   if(audioRecorder?.state!=='recording')return;
-  try{await window.CollectorNativeAudioRecorder.pause();audioPauseStartedAt=Date.now();audioRecorder.state='paused';await releaseAudioWakeLock();setAudioUi('paused','Înregistrare nativă pusă pe pauză. Apasă reia sau oprește.')}
-  catch(error){setAudioUi('recording','Nu am putut pune în pauză: '+error.message)}
+  try{await window.CollectorNativeAudioRecorder.pause();audioPauseStartedAt=Date.now();audioRecorder.state='paused';await releaseAudioWakeLock();setAudioUi('paused',tr('Înregistrare nativă pusă pe pauză. Apasă reia sau oprește.'))}
+  catch(error){setAudioUi('recording',tr('Nu am putut pune în pauză: ')+error.message)}
   return;
  }
  if(audioRecorder?.state!=='recording')return;
- try{audioRecorder.pause();audioPauseStartedAt=Date.now();await releaseAudioWakeLock();setAudioUi('paused','Înregistrare pusă pe pauză. Ecranul poate reveni la stingerea automată. Apasă reia sau oprește.')}
- catch(error){setAudioUi('recording','Nu am putut pune în pauză: '+error.message)}
+ try{audioRecorder.pause();audioPauseStartedAt=Date.now();await releaseAudioWakeLock();setAudioUi('paused',tr('Înregistrare pusă pe pauză. Ecranul poate reveni la stingerea automată. Apasă reia sau oprește.'))}
+ catch(error){setAudioUi('recording',tr('Nu am putut pune în pauză: ')+error.message)}
 }
 async function resumeAudioRecording(){
  if(nativeAudioSession){
   if(audioRecorder?.state!=='paused')return;
-  try{await window.CollectorNativeAudioRecorder.resume();if(audioPauseStartedAt){audioPausedMs+=Date.now()-audioPauseStartedAt;audioPauseStartedAt=0}audioRecorder.state='recording';const wakeLockAcquired=await acquireAudioWakeLock();setAudioUi('recording','Înregistrare nativă reluată. '+(wakeLockAcquired?'Ecranul este menținut activ. ':'Păstrează aplicația în prim-plan.'))}
-  catch(error){setAudioUi('paused','Nu am putut relua înregistrarea: '+error.message)}
+  try{await window.CollectorNativeAudioRecorder.resume();if(audioPauseStartedAt){audioPausedMs+=Date.now()-audioPauseStartedAt;audioPauseStartedAt=0}audioRecorder.state='recording';const wakeLockAcquired=await acquireAudioWakeLock();setAudioUi('recording',tr('Înregistrare nativă reluată. ')+(wakeLockAcquired?tr('Ecranul este menținut activ. '):tr('Păstrează aplicația în prim-plan.')))}
+  catch(error){setAudioUi('paused',tr('Nu am putut relua înregistrarea: ')+error.message)}
   return;
  }
  if(audioRecorder?.state!=='paused')return;
- try{audioRecorder.resume();if(audioPauseStartedAt){audioPausedMs+=Date.now()-audioPauseStartedAt;audioPauseStartedAt=0}const wakeLockAcquired=await acquireAudioWakeLock();setAudioUi('recording','Înregistrare reluată. '+(wakeLockAcquired?'Ecranul este menținut activ. ':'Blocarea stingerii ecranului nu este disponibilă. ')+'Microfonul este activ.')}
- catch(error){setAudioUi('paused','Nu am putut relua înregistrarea: '+error.message)}
+ try{audioRecorder.resume();if(audioPauseStartedAt){audioPausedMs+=Date.now()-audioPauseStartedAt;audioPauseStartedAt=0}const wakeLockAcquired=await acquireAudioWakeLock();setAudioUi('recording',tr('Înregistrare reluată. ')+(wakeLockAcquired?tr('Ecranul este menținut activ. '):tr('Blocarea stingerii ecranului nu este disponibilă. '))+tr('Microfonul este activ.'))}
+ catch(error){setAudioUi('paused',tr('Nu am putut relua înregistrarea: ')+error.message)}
 }
 async function stopAudioRecording(){
  if(!audioRecorder||!['recording','paused'].includes(audioRecorder.state))return;
  if(nativeAudioSession){
-  setAudioUi('saving','Oprire și salvare înregistrare nativă…');await releaseAudioWakeLock();clearInterval(audioTimer);audioTimer=null;
+  setAudioUi('saving',tr('Oprire și salvare înregistrare nativă…'));await releaseAudioWakeLock();clearInterval(audioTimer);audioTimer=null;
   const elapsed=audioElapsed();
   try{
    const result=await window.CollectorNativeAudioRecorder.stop();
@@ -1003,13 +1004,13 @@ async function stopAudioRecording(){
    await window.CollectorNativeAudioRecorder.complete(record.id);
    audioRecorder=null;nativeAudioSession=null;
    const player=setAudioPlayback(record.id,window.CollectorNativeAudioRecorder.toPlayableUrl(record.uri));
-   setAudioUi('idle','Înregistrare nativă salvată pe telefon. '+formatAudioDuration(record.durationMs)+' · '+Math.round(record.size/1024)+' KB. '+(record.warning||'Nu a fost adăugat niciun eveniment în jurnal.'));
+   setAudioUi('idle',tr('Înregistrare nativă salvată pe telefon. ')+formatAudioDuration(record.durationMs)+' · '+Math.round(record.size/1024)+' KB. '+(record.warning||tr('Nu a fost adăugat niciun eveniment în jurnal.')));
    await renderAudioRecordings();
-  }catch(error){audioRecorder=null;nativeAudioSession=null;const recoverButton=document.getElementById('audioRecoverPending');if(recoverButton)recoverButton.hidden=false;setAudioUi('idle','Nu am putut salva înregistrarea nativă. Checkpointul a fost păstrat pentru recuperare: '+error.message)}
+  }catch(error){audioRecorder=null;nativeAudioSession=null;const recoverButton=document.getElementById('audioRecoverPending');if(recoverButton)recoverButton.hidden=false;setAudioUi('idle',tr('Nu am putut salva înregistrarea nativă. Checkpointul a fost păstrat pentru recuperare: ')+error.message)}
   return;
  }
- setAudioUi('saving','Oprire și salvare locală…');await releaseAudioWakeLock();
- try{audioRecorder.stop()}catch(error){stopAudioTracks();audioRecorder=null;const recoverable=await CollectorAudioStore.listInterruptedSessions().catch(()=>[]),recoverButton=document.getElementById('audioRecoverPending');if(recoverButton)recoverButton.hidden=!recoverable.length;setAudioUi('idle','Nu am putut opri înregistrarea: '+error.message+(recoverable.length?' Fragmentele capturate pot fi recuperate.':''))}
+ setAudioUi('saving',tr('Oprire și salvare locală…'));await releaseAudioWakeLock();
+ try{audioRecorder.stop()}catch(error){stopAudioTracks();audioRecorder=null;const recoverable=await CollectorAudioStore.listInterruptedSessions().catch(()=>[]),recoverButton=document.getElementById('audioRecoverPending');if(recoverButton)recoverButton.hidden=!recoverable.length;setAudioUi('idle',tr('Nu am putut opri înregistrarea: ')+error.message+(recoverable.length?' Fragmentele capturate pot fi recuperate.':''))}
 }
 async function playAudioRecording(recordId){
  try{
@@ -1020,7 +1021,7 @@ async function playAudioRecording(recordId){
   if(!record?.blob)throw Error('Fișierul audio nu mai există.');
   const objectUrl=URL.createObjectURL(record.blob);
   const player=setAudioPlayback(record.id,objectUrl,objectUrl);await player.play();
- }catch(error){setAudioUi('idle','Nu pot reda înregistrarea: '+error.message)}
+ }catch(error){setAudioUi('idle',tr('Nu pot reda înregistrarea: ')+error.message)}
 }
 async function deleteAudioRecording(recordId){
  try{
@@ -1148,7 +1149,7 @@ async function transcribeAndInterpretAudioRecording(recordingId,button){
   let savedTranscript=await store.get(recordingId),transcript=savedTranscript?.transcript||'';
   if(!transcript){
    button.textContent='Transcriere…';
-   setAudioUi('idle','Audio trimis pentru transcriere. Înregistrarea originală rămâne locală.');
+   setAudioUi('idle',tr('Audio trimis pentru transcriere. Înregistrarea originală rămâne locală.'));
    try{await writeAudioLifecycleCheckpoint(recordingId,'processing',{incrementAttempt:true})}catch(checkpointError){throw Error('Checkpoint-ul de recovery nu a putut fi salvat. Procesarea a fost oprită, iar înregistrarea originală este păstrată: '+checkpointError.message)}
    if(!window.CollectorOpenAIProvider?.transcribe)throw Error('Modulul de transcriere nu este încărcat.');
    const source=await CollectorAudioStore.get(recordingId);let blob=source?.blob;
@@ -1170,7 +1171,7 @@ async function transcribeAndInterpretAudioRecording(recordingId,button){
   const input=document.getElementById('commandInput');
   input.value=transcript;input.dispatchEvent(new Event('input',{bubbles:true}));
   showPage('assistant');
-  setAudioUi('idle',savedTranscript?'Am reutilizat transcriptul salvat pentru această înregistrare; nu am retranscris audio-ul. AI va interpreta acum.':'Transcriere reușită și salvată local. AI interpretează acum; verifică propunerea și confirmă explicit înainte de salvare.');
+  setAudioUi('idle',savedTranscript?'Am reutilizat transcriptul salvat pentru această înregistrare; nu am retranscris audio-ul. AI va interpreta acum.':tr('Transcriere reușită și salvată local. AI interpretează acum; verifică propunerea și confirmă explicit înainte de salvare.'));
   await renderAudioRecordings();
   document.getElementById('commandInput')?.focus();
   await runAICommand({audioRecordingId:recordingId});
@@ -1186,17 +1187,17 @@ async function renderAudioRecordings(){
  const list=document.getElementById('audioRecordingList');if(!list||!window.CollectorAudioStore)return;
  try{
   const records=await CollectorAudioStore.list();list.replaceChildren();
-  if(!records.length){const empty=document.createElement('p');empty.className='muted';empty.textContent='Nu există înregistrări audio locale.';list.append(empty);return}
+  if(!records.length){const empty=document.createElement('p');empty.className='muted';empty.textContent=tr('Nu există înregistrări audio locale.');list.append(empty);return}
   for(const record of records){
    const row=document.createElement('div');row.className='audio-recording-row';
    const info=document.createElement('div'),name=document.createElement('b'),meta=document.createElement('small');
    name.textContent=record.title||new Date(record.createdAt).toLocaleString(window.CollectorI18n?.locale()||'ro-RO');meta.textContent=new Date(record.createdAt).toLocaleString(window.CollectorI18n?.locale()||'ro-RO')+' · '+formatAudioDuration(record.durationMs)+' · '+Math.round(record.size/1024)+' KB'+(record.warning?' · '+record.warning:'');info.append(name,meta);
    const actions=document.createElement('div');actions.className='row-actions';
-   const play=document.createElement('button');play.className='secondary';play.type='button';play.textContent='Redă';play.setAttribute('aria-label','Redă înregistrarea din '+name.textContent);play.addEventListener('click',()=>playAudioRecording(record.id));
-   const transcribe=document.createElement('button');transcribe.className='secondary';transcribe.type='button';transcribe.dataset.audioTranscribeId=record.id;transcribe.textContent='Transcrie + AI';transcribe.setAttribute('aria-label','Transcrie și interpretează audio '+name.textContent);
-   try{const transcript=await window.CollectorAudioTranscriptCheckpointStore?.get(record.id);if(transcript)transcribe.textContent='Reia AI din transcript'}catch(_){transcribe.textContent='Verifică transcriptul'};
+   const play=document.createElement('button');play.className='secondary';play.type='button';play.textContent=tr('Redă');play.setAttribute('aria-label','Redă înregistrarea din '+name.textContent);play.addEventListener('click',()=>playAudioRecording(record.id));
+   const transcribe=document.createElement('button');transcribe.className='secondary';transcribe.type='button';transcribe.dataset.audioTranscribeId=record.id;transcribe.textContent=tr('Transcrie + AI');transcribe.setAttribute('aria-label','Transcrie și interpretează audio '+name.textContent);
+   try{const transcript=await window.CollectorAudioTranscriptCheckpointStore?.get(record.id);if(transcript)transcribe.textContent=tr('Reia AI din transcript')}catch(_){transcribe.textContent=tr('Verifică transcriptul')};
    transcribe.addEventListener('click',()=>void transcribeAndInterpretAudioRecording(record.id,transcribe));
-   const rename=document.createElement('button');rename.className='secondary';rename.type='button';rename.textContent='Redenumește';rename.setAttribute('aria-label','Redenumește înregistrarea '+name.textContent);rename.addEventListener('click',async()=>{const next=prompt('Titlu pentru această înregistrare:',record.title||name.textContent);if(next===null)return;try{await CollectorAudioStore.rename(record.id,next);await renderAudioRecordings()}catch(error){setAudioUi('idle','Nu am putut redenumi înregistrarea: '+error.message)}});const remove=document.createElement('button');remove.className='secondary';remove.type='button';remove.textContent='Șterge';remove.setAttribute('aria-label','Șterge înregistrarea din '+name.textContent);remove.addEventListener('click',()=>deleteAudioRecording(record.id));
+   const rename=document.createElement('button');rename.className='secondary';rename.type='button';rename.textContent=tr('Redenumește');rename.setAttribute('aria-label','Redenumește înregistrarea '+name.textContent);rename.addEventListener('click',async()=>{const next=prompt(tr('Titlu pentru această înregistrare:'),record.title||name.textContent);if(next===null)return;try{await CollectorAudioStore.rename(record.id,next);await renderAudioRecordings()}catch(error){setAudioUi('idle',tr('Nu am putut redenumi înregistrarea: ')+error.message)}});const remove=document.createElement('button');remove.className='secondary';remove.type='button';remove.textContent=tr('Șterge');remove.setAttribute('aria-label','Șterge înregistrarea din '+name.textContent);remove.addEventListener('click',()=>deleteAudioRecording(record.id));
    actions.append(play,transcribe,rename,remove);row.append(info,actions);list.append(row);
   }
  }catch(error){list.textContent='Nu pot citi înregistrările locale: '+error.message}
