@@ -268,7 +268,7 @@ test('A Core preview duplicate from an audio recording is verified instead of di
 test('The explicit deletion prompt is inside the reusable recovery-safe deletion service',()=>{
  const app=fs.readFileSync('app.js','utf8');
  const deletion=app.slice(app.indexOf('async function deleteAudioFromVerifiedCheckpoint'),app.indexOf('async function renderAudioRecordings'));
- assert.ok(deletion.includes("if(confirmBeforeDelete&&!confirm('Evenimentul structurat a fost verificat independent în jurnal."));
+ assert.ok(deletion.includes("if(confirmBeforeDelete&&!confirm(tr('Evenimentul structurat a fost verificat independent în jurnal."));
  assert.ok(deletion.includes('await CollectorAudioStore.remove(recordingId)'));
  assert.ok(deletion.includes('await verifyAudioCheckpointEvent(await store.get(recordingId))'));
 });
@@ -311,7 +311,7 @@ test('The generic audio list delete action requires verified Core state after pr
  assert.ok(remove.includes("['source_retained','audio_deletion_pending'].includes(checkpoint.state)"));
  assert.ok(remove.includes('deleteAudioFromVerifiedCheckpoint(recordId)'));
  assert.ok(remove.includes('if(checkpoint){'));
- assert.ok(remove.includes("if(!confirm('Această înregistrare nu are niciun checkpoint de procesare."));
+ assert.ok(remove.includes("if(!confirm(tr('Această înregistrare nu are niciun checkpoint de procesare."));
  assert.ok(remove.includes('CollectorAudioStore.verifyRemoved(recordId)'));
  const ui=app.slice(app.indexOf('async function renderAudioRecordings'),app.indexOf('function initializeWorkDraft'));
  assert.ok(ui.includes("remove.addEventListener('click',()=>deleteAudioRecording(record.id)"));
