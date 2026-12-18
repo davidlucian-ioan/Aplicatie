@@ -223,3 +223,26 @@ test('Recall task, temporal diagnostics and provenance labels are localized',()=
  ]) assert.notEqual(I18n.t(source),source,source);
  I18n.setLanguage('ro');
 });
+
+test('AI memory and reminder enhancement controls are localized',()=>{
+ I18n.setLanguage('en');
+ for(const source of [
+  'Sumar inteligent','Memorie candidată · nu este salvată încă','Salvează în memorie',
+  'Task-uri și reminders sugerate','Dată neclară','Acțiune',
+  'Necesită clarificare înainte de creare.','Necesită clarificare înainte de programare.',
+  'Creează task…','Programează…','Nu există conținut de memorie valid.',
+  'Core a respins salvarea memoriei: ','Salvarea memoriei nu a fost confirmată: ',
+  'Memorie salvată ✓','Memoria a fost salvată în jurnalul Collector.',
+  'Reîncearcă salvarea','Memoria nu a fost salvată: ',
+  'Validatorul reminder AI nu este încărcat.','Nu necesită reminder','Clarifică',
+  'Modelul Core pentru task-uri nu este încărcat.','Core a respins task-ul: ',
+  'Core nu a confirmat task-ul: ','Task deja creat','Task creat ✓',
+  'Acțiunea AI nu este validă pentru un reminder.',
+  'Serviciul de notificări native nu este disponibil pe acest dispozitiv.',
+  'Deja programat','Programat ✓',' · am folosit ora implicită 09:00, locală',
+  ' Notificarea este activă, dar istoricul Core este în așteptare; îl poți resincroniza din lista de alarme.',
+  ' Evenimentul reminderului este înregistrat în memoria Core.',
+  'Reîncearcă','Reminderul nu a fost programat: '
+ ]) assert.notEqual(I18n.t(source),source,source);
+ I18n.setLanguage('ro');
+});
