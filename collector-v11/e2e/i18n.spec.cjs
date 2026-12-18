@@ -123,6 +123,7 @@ test('English localization covers every primary workspace and keeps core control
 
   await page.reload();
   await expect(page.locator('#collectorLanguage')).toHaveValue('en');
+  await page.locator('#menuToggle').click();
   await page.locator('.nav[data-page="inventory"]').click();
   await expect(page.locator('#inventory .page-intro h2')).toHaveText('Inventory & balances');
   await expect(page.locator('#inventory .page-intro p')).toHaveText('Track quantities and stock movements.');
