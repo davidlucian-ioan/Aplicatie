@@ -44,6 +44,10 @@ jobs:
           cache: npm
           cache-dependency-path: collector-v11/package-lock.json
 
+      - name: Generate complete native dependency lockfile
+        working-directory: collector-v11
+        run: npm install --package-lock-only --no-audit --no-fund
+
       - name: Install locked dependencies
         working-directory: collector-v11
         run: npm ci --no-audit --no-fund
