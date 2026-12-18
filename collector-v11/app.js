@@ -100,7 +100,7 @@ async function commitNow(type,operations,payload={},extra={}){if(integrityBlocke
 if(!await persistRaw(result.db))throw Error('Nu am putut salva datele pe dispozitiv. Exportă datele și eliberează spațiu.');db=result.db;render();return result.event}catch(err){alert('Operația a fost anulată integral: '+err.message);return false}}
 function setMenuOpen(open){const sidebar=document.getElementById('appSidebar'),toggle=document.getElementById('menuToggle'),backdrop=document.getElementById('sidebarBackdrop');if(!sidebar||!toggle||!backdrop)return;const wasOpen=sidebar.classList.contains('open'),restoreFocus=!open&&wasOpen&&(sidebar.contains(document.activeElement)||document.activeElement===backdrop);sidebar.classList.toggle('open',open);backdrop.classList.toggle('visible',open);toggle.setAttribute('aria-expanded',String(open));toggle.setAttribute('aria-label',open?'Închide meniul':'Deschide meniul');if(restoreFocus)toggle.focus()}
 function setAppStatus(message){const status=document.getElementById('appStatus');if(status)status.textContent=message}
-function showPage(p){if(!titles[p])return;document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id===p));document.querySelectorAll('.nav').forEach(x=>{const active=x.dataset.page===p;x.classList.toggle('active',active);if(active)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')});document.getElementById('title').textContent=window.CollectorI18n?.t(titles[p][0])||titles[p][0];document.getElementById('subtitle').textContent=window.CollectorI18n?.t(titles[p][1])||titles[p][1];setMenuOpen(false);render()}
+function showPage(p){if(!titles[p])return;stopProposalSpeech();document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id===p));document.querySelectorAll('.nav').forEach(x=>{const active=x.dataset.page===p;x.classList.toggle('active',active);if(active)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')});document.getElementById('title').textContent=window.CollectorI18n?.t(titles[p][0])||titles[p][0];document.getElementById('subtitle').textContent=window.CollectorI18n?.t(titles[p][1])||titles[p][1];setMenuOpen(false);render()}
 document.addEventListener('collector:languagechange',()=>{const active=document.querySelector('.page.active');if(active&&titles[active.id])showPage(active.id)})
 document.querySelectorAll('.nav').forEach(n=>n.onclick=()=>showPage(n.dataset.page));
 document.getElementById('menuToggle')?.addEventListener('click',()=>setMenuOpen(!document.getElementById('appSidebar').classList.contains('open')));
@@ -460,7 +460,7 @@ async function runCommand(){
   pendingCoreCommand=command;
   box.innerHTML=`<b>Preview Core Port</b><p>${esc(summary)}</p><p>Modificări estimate — entități: ${result.projectionChanges.entities}, relații: ${result.projectionChanges.relations}, stoc: ${result.projectionChanges.stock}, financiar: ${result.projectionChanges.finance}.</p><p class="note">Nicio modificare nu a fost salvată încă. Confirmarea de mai jos execută atomic comanda și salvează în localStorage.</p><button class="primary" id="confirmCoreCommand">Confirmă și salvează</button> <button class="secondary" id="cancelCoreCommand">Anulează</button>`;
   document.getElementById('confirmCoreCommand').onclick=confirmCoreCommand;
-  document.getElementById('cancelCoreCommand').onclick=()=>{const cancelled=pendingCoreCommand;pendingCoreCommand=null;pendingAIEnhancements=null;ensureAICorePort().discardPreview?.(cancelled);box.textContent='Comandă anulată. Nu s-au modificat date.'};
+  document.getElementById('cancelCoreCommand').onclick=()=>{stopProposalSpeech();const cancelled=pendingCoreCommand;pendingCoreCommand=null;pendingAIEnhancements=null;ensureAICorePort().discardPreview?.(cancelled);box.textContent='Comandă anulată. Nu s-au modificat date.'};
  }catch(err){box.textContent='Preview eșuat: '+err.message}
 }
 async function runStructuredRecall(query){
@@ -528,7 +528,7 @@ function openRecallEvent(eventId){
  requestAnimationFrame(()=>{const row=document.querySelector('#eventList > [data-event-id="'+CSS.escape(eventId)+'"]');if(row){row.scrollIntoView({behavior:'smooth',block:'center'});row.classList.add('recall-source-highlight')}else{setAppStatus('Evenimentul sursă există în jurnal, dar nu este vizibil în lista curentă.')}})
 }
 async function confirmCoreCommand(){
- const box=document.getElementById('commandResult');if(!pendingCoreCommand||coreCommitPending)return;
+ const box=document.getElementById('commandResult');if(!pendingCoreCommand||coreCommitPending)return;stopProposalSpeech();
  coreCommitPending=true;
  const command=pendingCoreCommand;pendingCoreCommand=null;
  const stagedExtras=pendingAIEnhancements;pendingAIEnhancements=null;
@@ -740,10 +740,13 @@ async function runAICommand({audioRecordingId=null}={}){
   pendingCoreCommand=command;
   const opSummary=command.operations.map(op=>op.operation).join(', ');
   const correctionDetails=command.operations.filter(op=>op.operation==='attribute.correct').map(op=>{const data=op.data||{},entity=db.entities.find(e=>e.id===op.target),history=entity?.attributeHistory?.[data.name]||[],source=history.find(row=>row.eventId===data.correctsEventId),oldValue=source?.value??entity?.attributes?.[data.name]??'(valoare sursă indisponibilă)',format=value=>typeof value==='string'?value:JSON.stringify(value);return '<div class="note"><b>'+tr('Corecție propusă: ')+esc(entity?.name||op.target)+' · '+esc(data.name||'atribut')+'</b><p>'+tr('Valoare anterioară: ')+'<b>'+esc(format(oldValue))+'</b></p><p>'+tr('Valoare nouă: ')+'<b>'+esc(format(data.value))+'</b></p><p>'+tr('Eveniment-sursă: ')+'<code>'+esc(data.correctsEventId||'neprecizat')+'</code></p><p>'+tr('Corecția va păstra evenimentul Core și proveniența.')+'</p></div>';}).join('');
-  box.innerHTML=extras+'<section class="note"><b>'+tr('Propunere AI · ')+esc(response.model||'OpenAI')+'</b><p>'+esc(ai.answer||tr('Am interpretat cererea și am pregătit operația: ')+opSummary+'.')+'</p>'+correctionDetails+'<p>'+tr('Încredere interpretare: ')+Math.round(ai.confidence*100)+'%.</p><p>'+tr('Impact estimat — entități: ')+preview.projectionChanges.entities+', '+tr('relații: ')+preview.projectionChanges.relations+', '+tr('stoc: ')+preview.projectionChanges.stock+', '+tr('financiar: ')+preview.projectionChanges.finance+'.</p><p class="note">'+tr('OpenAI doar propune. Core a validat preview-ul. Datele nu au fost modificate. Verifică propunerea și confirmă explicit pentru salvare.')+'</p><button class="primary" id="confirmCoreCommand">'+tr('Confirmă și salvează')+'</button> <button class="secondary" id="cancelCoreCommand">'+tr('Anulează')+'</button></section>';
+  box.innerHTML=extras+'<section class="note"><b>'+tr('Propunere AI · ')+esc(response.model||'OpenAI')+'</b><p>'+esc(ai.answer||tr('Am interpretat cererea și am pregătit operația: ')+opSummary+'.')+'</p>'+correctionDetails+'<p>'+tr('Încredere interpretare: ')+Math.round(ai.confidence*100)+'%.</p><p>'+tr('Impact estimat — entități: ')+preview.projectionChanges.entities+', '+tr('relații: ')+preview.projectionChanges.relations+', '+tr('stoc: ')+preview.projectionChanges.stock+', '+tr('financiar: ')+preview.projectionChanges.finance+'.</p><p class="note">'+tr('OpenAI doar propune. Core a validat preview-ul. Datele nu au fost modificate. Verifică propunerea și confirmă explicit pentru salvare.')+'</p><div class="toolbar proposal-speech-controls"><button class="secondary" id="readBackCoreProposal" type="button"'+(proposalSpeech?.supported?'':' disabled')+'>'+tr('Ascultă rezumatul')+'</button><button class="secondary" id="stopCoreProposalReadback" type="button" hidden>'+tr('Oprește redarea')+'</button></div><p id="coreProposalSpeechStatus" class="muted" role="status" aria-live="polite">'+(proposalSpeech?.supported?'':tr('Redarea vocală nu este disponibilă pe acest dispozitiv.'))+'</p><button class="primary" id="confirmCoreCommand">'+tr('Confirmă și salvează')+'</button> <button class="secondary" id="cancelCoreCommand">'+tr('Anulează')+'</button></section>';
   bindAIEnhancements(box,ai,text,sourceId,turnId);
+  const readBackButton=document.getElementById('readBackCoreProposal');
+  if(readBackButton)readBackButton.onclick=()=>readBackProposal([ai.semanticSummary,ai.answer].filter(value=>typeof value==='string'&&value.trim()).join('. '));
+  document.getElementById('stopCoreProposalReadback')?.addEventListener('click',stopProposalSpeech);
   document.getElementById('confirmCoreCommand').onclick=confirmCoreCommand;
-  document.getElementById('cancelCoreCommand').onclick=async()=>{const cancelled=pendingCoreCommand;pendingCoreCommand=null;pendingAIEnhancements=null;ensureAICorePort().discardPreview?.(cancelled);if(sourceRecordingId)try{await writeAudioLifecycleCheckpoint(sourceRecordingId,'captured')}catch(_){}box.innerHTML='<p>'+tr('Propunere anulată. Nu s-au modificat date; înregistrarea originală este păstrată.')+'</p>'+extras;bindAIEnhancements(box,ai,text,sourceId,turnId)};
+  document.getElementById('cancelCoreCommand').onclick=async()=>{stopProposalSpeech();const cancelled=pendingCoreCommand;pendingCoreCommand=null;pendingAIEnhancements=null;ensureAICorePort().discardPreview?.(cancelled);if(sourceRecordingId)try{await writeAudioLifecycleCheckpoint(sourceRecordingId,'captured')}catch(_){}box.innerHTML='<p>'+tr('Propunere anulată. Nu s-au modificat date; înregistrarea originală este păstrată.')+'</p>'+extras;bindAIEnhancements(box,ai,text,sourceId,turnId)};
  }catch(error){
   const abandoned=pendingCoreCommand;
   pendingCoreCommand=null;pendingAIEnhancements=null;
@@ -875,9 +878,44 @@ document.getElementById('voiceButton').onclick=startVoiceCapture;
 document.getElementById('voiceSessionButton').onclick=startVoiceSession;
 let audioStorageReady=true,audioRecorder=null,audioStream=null,audioStartPending=false,audioChunks=[],audioStartedAt=0,audioPausedMs=0,audioPauseStartedAt=0,audioTimer=null,audioObjectUrl=null,audioPlaybackRecordId=null,nativeAudioSession=null,audioSessionId=null,audioChunkSaveQueue=Promise.resolve(),audioChunkPersistError=null;
 let audioWakeLock=null;
+
+const proposalSpeech=window.CollectorProposalSpeech?.createController({
+ getLanguage:()=>window.CollectorI18n?.speechLanguage?.()||'ro-RO',
+ isCaptureActive:()=>audioStartPending||!!audioRecorder||!!nativeAudioSession,
+ onState:(state)=>{
+  const speakButton=document.getElementById('readBackCoreProposal');
+  const stopButton=document.getElementById('stopCoreProposalReadback');
+  const status=document.getElementById('coreProposalSpeechStatus');
+  const active=state==='starting'||state==='speaking';
+  if(speakButton)speakButton.setAttribute('aria-pressed',String(active));
+  if(stopButton)stopButton.hidden=!active;
+  if(status){
+   const messages={
+    starting:tr('Se pregătește redarea vocală…'),
+    speaking:tr('Se redă rezumatul propunerii.'),
+    ended:tr('Redarea vocală s-a încheiat.'),
+    unsupported:tr('Redarea vocală nu este disponibilă pe acest dispozitiv.'),
+    'blocked-recording':tr('Oprește înregistrarea înainte de a asculta propunerea.'),
+    error:tr('Redarea vocală a eșuat.')
+   };
+   status.textContent=messages[state]||'';
+  }
+ }
+})||null;
+function stopProposalSpeech(){proposalSpeech?.stop()}
+function readBackProposal(text){
+ if(!proposalSpeech){setAppStatus(tr('Redarea vocală nu este disponibilă pe acest dispozitiv.'));return false}
+ const result=proposalSpeech.speak(text);
+ if(!result.ok){
+  const message=result.reason==='recording'?tr('Oprește înregistrarea înainte de a asculta propunerea.'):result.reason==='unsupported'?tr('Redarea vocală nu este disponibilă pe acest dispozitiv.'):tr('Redarea vocală a eșuat.');
+  setAppStatus(message);
+ }
+ return result.ok;
+}
+
 async function acquireAudioWakeLock(){if(!('wakeLock'in navigator)||document.visibilityState!=='visible')return false;if(audioWakeLock&&!audioWakeLock.released)return true;try{const lock=await navigator.wakeLock.request('screen');audioWakeLock=lock;lock.addEventListener('release',()=>{if(audioWakeLock===lock)audioWakeLock=null});return true}catch(error){audioWakeLock=null;return false}}
 async function releaseAudioWakeLock(){const lock=audioWakeLock;audioWakeLock=null;if(lock&&!lock.released){try{await lock.release()}catch(error){console.warn('Nu am putut elibera Screen Wake Lock:',error)}}}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&audioRecorder?.state==='recording')acquireAudioWakeLock();else if(document.visibilityState==='hidden'&&audioRecorder?.state==='recording'&&!audioRecorder.native)setAppStatus(tr('Collector a trecut în fundal. Fragmentele deja capturate sunt salvate periodic; sistemul de operare poate totuși suspenda microfonul sau browserul.'))});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')stopProposalSpeech();if(document.visibilityState==='visible'&&audioRecorder?.state==='recording')acquireAudioWakeLock();else if(document.visibilityState==='hidden'&&audioRecorder?.state==='recording'&&!audioRecorder.native)setAppStatus(tr('Collector a trecut în fundal. Fragmentele deja capturate sunt salvate periodic; sistemul de operare poate totuși suspenda microfonul sau browserul.'))});
 function formatAudioDuration(ms){const total=Math.max(0,Math.floor(ms/1000)),hours=Math.floor(total/3600),minutes=Math.floor(total%3600/60),seconds=total%60;return hours>0?String(hours).padStart(2,'0')+':'+String(minutes).padStart(2,'0')+':'+String(seconds).padStart(2,'0'):String(minutes).padStart(2,'0')+':'+String(seconds).padStart(2,'0')}
 function audioElapsed(){if(audioPauseStartedAt)return audioPausedMs;if(audioRecorder?.state==='recording')return Math.max(0,Date.now()-audioStartedAt-audioPausedMs);return audioPausedMs}
 function setAudioUi(state,message){const start=document.getElementById('audioRecordStart'),pause=document.getElementById('audioRecordPause'),resume=document.getElementById('audioRecordResume'),stop=document.getElementById('audioRecordStop'),global=document.getElementById('globalVoice'),status=document.getElementById('audioRecorderStatus');if(start)start.disabled=state!=='idle';if(pause)pause.disabled=state!=='recording';if(resume)resume.disabled=state!=='paused';if(stop)stop.disabled=!['recording','paused'].includes(state);if(global){const active=['recording','paused'].includes(state);global.disabled=['starting','saving'].includes(state);global.textContent=active?'■ Oprește înregistrarea':'🎙 Înregistrează';global.setAttribute('aria-label',active?'Oprește înregistrarea audio':'Începe înregistrarea audio');global.setAttribute('aria-pressed',String(active));global.classList.toggle('is-listening',state==='recording')}if(status&&message)status.textContent=message}
@@ -927,6 +965,7 @@ async function recoverInterruptedAudio(){
  finally{if(button)button.disabled=false}
 }
 async function startAudioRecording(){
+ stopProposalSpeech();
  if(audioStartPending||audioRecorder&&['recording','paused'].includes(audioRecorder.state))return;
  if(!audioStorageReady){setAudioUi('idle',tr('Stocarea audio nu este disponibilă. Nicio înregistrare nu a fost pornită.'));return}
  if(window.CollectorNativeAudioRecorder?.isAvailable())return startNativeAudioRecording();
@@ -1261,6 +1300,7 @@ function initializeWorkDraft(){
 async function clearAllLocalData(){
  const button=document.getElementById('clearLocalData'),status=document.getElementById('localDataClearStatus'),main=document.getElementById('mainContent');
  if(localDataErasing)return false;
+ stopProposalSpeech();
  if(audioStartPending||audioRecorder||nativeAudioSession){
   const message='Oprește și salvează mai întâi înregistrarea audio activă. Datele locale nu au fost șterse.';
   if(status)status.textContent=message;setAppStatus(message);return false;
