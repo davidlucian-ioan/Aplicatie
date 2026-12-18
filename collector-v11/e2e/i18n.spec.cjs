@@ -91,7 +91,8 @@ test('English localization covers every primary workspace and keeps core control
       id: 'history',
       heading: 'History',
       description: 'Filter the journal by item and event type.',
-      labels: ['Item', 'All items', 'All types']
+      labels: ['Item'],
+      options: [['#historyEntityFilter option[value=""]', 'All items'], ['#historyTypeFilter option[value=""]', 'All types']]
     },
     {
       id: 'audit',
@@ -113,6 +114,9 @@ test('English localization covers every primary workspace and keeps core control
     }
     for (const [selector, placeholder] of section.placeholders || []) {
       await expect(root.locator(selector)).toHaveAttribute('placeholder', placeholder);
+    }
+    for (const [selector, optionText] of section.options || []) {
+      await expect(root.locator(selector)).toHaveText(optionText);
     }
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   }
