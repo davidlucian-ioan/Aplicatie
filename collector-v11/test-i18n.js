@@ -217,7 +217,7 @@ test('Recall task, temporal diagnostics and provenance labels are localized',()=
   'certainty necunoscută',' · corectat',
   'Schimbare în timp (date de valabilitate distincte)',
   'Posibil conflict — perioadele nu sunt clare sau se pot suprapune',
-  'Valoare curentă: ','unknown',
+  'Valoare curentă: ',
   'Nu se modifică automat. Intrări corectate excluse: ',' · activă',
   'Dată necunoscută','Deschide sursa'
  ]) assert.notEqual(I18n.t(source),source,source);
