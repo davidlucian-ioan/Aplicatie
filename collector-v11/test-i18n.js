@@ -206,3 +206,20 @@ test('Recall evidence and AI synthesis interface are localized',()=>{
  ]) assert.notEqual(I18n.t(source),source,source);
  I18n.setLanguage('ro');
 });
+
+test('Recall task, temporal diagnostics and provenance labels are localized',()=>{
+ I18n.setLanguage('en');
+ for(const source of [
+  'Modulul de recall nu este disponibil.','Facts / atribute',
+  'Finalizat','Anulat','Amânat','În lucru','Deschis','Fără termen',
+  ' · Programare neconfirmată',' · Notificare programată',' · Prioritate ',
+  ' · Blocat de ',' · Sursă ',' · Reprogramat ','dată necunoscută',
+  'certainty necunoscută',' · corectat',
+  'Schimbare în timp (date de valabilitate distincte)',
+  'Posibil conflict — perioadele nu sunt clare sau se pot suprapune',
+  'Valoare curentă: ','unknown',
+  'Nu se modifică automat. Intrări corectate excluse: ',' · activă',
+  'Dată necunoscută','Deschide sursa'
+ ]) assert.notEqual(I18n.t(source),source,source);
+ I18n.setLanguage('ro');
+});
