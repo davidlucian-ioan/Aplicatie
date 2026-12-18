@@ -330,8 +330,10 @@ test('native CI installs and launches both mobile apps on platform emulators',as
  const {spawnSync}=require('node:child_process');
  for(const script of [androidScript,iosScript]){
   await fs.access(script);
-  const syntax=spawnSync('bash',['-n',script],{encoding:'utf8'});
-  assert.equal(syntax.status,0,script+' must pass bash -n: '+syntax.stderr);
+  if(process.platform!=='win32'){
+   const syntax=spawnSync('bash',['-n',script],{encoding:'utf8'});
+   assert.equal(syntax.status,0,script+' must pass bash -n: '+syntax.stderr);
+  }
  }
  assert.ok(workflow.includes('reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d'),'Android smoke test must use the pinned emulator-runner action');
  assert.ok(workflow.includes('bash collector-v11/scripts/smoke-android-emulator.sh'),'Android workflow must install and launch the built APK');
