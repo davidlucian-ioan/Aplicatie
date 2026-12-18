@@ -484,6 +484,35 @@
   'Nu am putut confirma setarea. Audio-ul va fi păstrat pentru siguranță: ':'Could not confirm the setting. Audio will be retained for safety: '
  });
 
+
+ // Recall evidence and AI synthesis interface.
+ Object.assign(MESSAGES.en,{
+  'Scrie o întrebare pentru a căuta în memorie.':'Write a question to search memory.',
+  ' dovezi găsite în memoria structurată. Răspunsul este bazat exclusiv pe aceste înregistrări.':'evidence items found in structured memory. The answer is based exclusively on these records.',
+  'Nu am găsit dovezi structurate pentru această întrebare. Nu voi completa prin presupuneri.':'No structured evidence was found for this question. I will not fill gaps with assumptions.',
+  'Nu există suficiente date salvate pentru a reconstrui acest context.':'There is not enough saved data to reconstruct this context.',
+  'Task-uri / reminders':'Tasks / reminders',
+  'Entități și context relațional':'Entities and relational context',
+  'Istoric atribute / valori anterioare':'Attribute history / previous values',
+  'Verificări temporale / posibile contradicții':'Temporal checks / possible contradictions',
+  'Relații / proveniență':'Relationships / provenance',
+  'Evenimente / context temporal':'Events / temporal context',
+  'Formulează răspuns cu AI din dovezile găsite':'Generate an AI answer from the retrieved evidence',
+  'AI primește numai dovezile recuperate mai sus, nu jurnalul complet și nu înregistrările audio. Sursele afișate sunt validate față de rezultatul local.':'AI receives only the evidence retrieved above, not the full journal or audio recordings. Displayed sources are validated against the local result.',
+  'Sinteza AI nu este disponibilă în această versiune.':'AI synthesis is unavailable in this version.',
+  'AI verifică dovezile…':'AI is checking the evidence…',
+  'Formulez răspunsul numai din informațiile găsite în memoria structurată.':'I am formulating an answer only from information found in structured memory.',
+  'AI nu a returnat un răspuns legat de dovezi verificabile. Consultă înregistrările de mai sus.':'AI did not return an answer linked to verifiable evidence. Review the records above.',
+  'Răspuns Collector':'Collector answer',
+  'Surse verificate:':'Verified sources:',
+  'Răspuns generat din ':'Answer generated from ',
+  ' surse structurale validate.':' validated structured sources.',
+  'Regenerează răspunsul':'Regenerate answer',
+  'Nu am putut formula un răspuns verificabil: ':'Could not formulate a verifiable answer: ',
+  'Recall a eșuat: ':'Recall failed: ',
+  'Nu am putut interoga memoria structurată.':'Could not query structured memory.'
+ });
+
  function normalize(value){return String(value||'').replace(/\s+/g,' ').trim()}
  function getLanguage(){try{const saved=root.localStorage?.getItem(KEY);if(SUPPORTED.includes(saved))return saved}catch(_){}const browser=String(root.navigator?.language||'ro').toLowerCase();return browser.startsWith('en')?'en':'ro'}
  let current=getLanguage(),observer=null;
