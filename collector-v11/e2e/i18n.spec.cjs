@@ -90,7 +90,7 @@ test('English localization covers every primary workspace and keeps core control
     {
       id: 'history',
       heading: 'History',
-      description: 'Complete, filterable timeline.',
+      description: 'Filter the journal by item and event type.',
       labels: ['Item', 'All items', 'All types']
     },
     {
