@@ -1,4 +1,5 @@
 name: Collector mobile build
+# One-time native lockfile bootstrap; revert to npm ci-only after the lock is committed.
 
 on:
   push:
