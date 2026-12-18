@@ -882,7 +882,7 @@ let audioWakeLock=null;
 
 const proposalSpeech=window.CollectorProposalSpeech?.createController({
  getLanguage:()=>window.CollectorI18n?.speechLanguage?.()||'ro-RO',
- isCaptureActive:()=>audioStartPending||!!audioRecorder||!!nativeAudioSession,
+ isCaptureActive:()=>audioStartPending||!!audioRecorder||!!nativeAudioSession||!!activeRecognition||voiceSessionActive,
  onState:(state)=>{
   const speakButton=document.getElementById('readBackCoreProposal');
   const stopButton=document.getElementById('stopCoreProposalReadback');
