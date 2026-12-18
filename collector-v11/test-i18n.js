@@ -287,7 +287,8 @@ test('English search placeholders and Work command example are localized',()=>{
   ['Caută tranzacție, descriere sau entitate…','Search transaction, description or entity…'],
   ['Caută atribut sau proprietate…','Search attribute or property…'],
   ['Caută în evenimente…','Search events…'],
-  ['Ex. Înregistrează observație: B3 are pH 6.4 Ex. Am vândut 2 Fancy din B3','e.g. Record an observation: B3 has pH 6.4. e.g. I sold 2 Fancy from B3']
+  ['Ex. Înregistrează observație: B3 are pH 6.4 Ex. Am vândut 2 Fancy din B3','e.g. Record an observation: B3 has pH 6.4. e.g. I sold 2 Fancy from B3'],
+  ['Ex. Înregistrează observație: B3 are pH 6.4\\nEx. Am vândut 2 Fancy din B3','e.g. Record an observation: B3 has pH 6.4\ne.g. I sold 2 Fancy from B3']
  ])assert.equal(I18n.t(source),expected,source);
  I18n.setLanguage('ro');
 });
