@@ -49,37 +49,43 @@ test('English localization covers every primary workspace and keeps core control
       id: 'entities',
       heading: 'Entities',
       description: 'Main register of tracked items.',
-      labels: ['+ Entity']
+      labels: ['+ Entity'],
+      placeholders: [['#entitySearch', 'Search by name, type or location…']]
     },
     {
       id: 'relations',
       heading: 'Relationships & locations',
       description: 'Structure and links between items.',
-      labels: ['Active relationships', 'Location hierarchy']
+      labels: ['Active relationships', 'Location hierarchy'],
+      placeholders: [['[data-filter-target="relationList"]', 'Search relationships…'], ['[data-filter-target="locationList"]', 'Search locations…']]
     },
     {
       id: 'inventory',
       heading: 'Inventory & balances',
       description: 'Track quantities and stock movements.',
-      labels: ['Current balances', '+ Stock movement']
+      labels: ['Current balances', '+ Stock movement'],
+      placeholders: [['[data-filter-target="stockList"]', 'Search population or location…']]
     },
     {
       id: 'finance',
       heading: 'Finance',
       description: 'Transactions and indicators derived from the journal.',
-      labels: ['Event-derived metrics', 'Transactions']
+      labels: ['Event-derived metrics', 'Transactions'],
+      placeholders: [['[data-filter-target="financeList"]', 'Search transaction, description or entity…']]
     },
     {
       id: 'attributes',
       heading: 'Attributes',
       description: 'Definitions, validation rules and history.',
-      labels: ['+ Attribute definition']
+      labels: ['+ Attribute definition'],
+      placeholders: [['[data-filter-target="attributeList"]', 'Search attribute or property…']]
     },
     {
       id: 'events',
       heading: 'Events',
       description: 'Observations and recorded activity.',
-      labels: ['+ Event / observation']
+      labels: ['+ Event / observation'],
+      placeholders: [['[data-filter-target="eventList"]', 'Search events…']]
     },
     {
       id: 'history',
@@ -91,7 +97,8 @@ test('English localization covers every primary workspace and keeps core control
       id: 'audit',
       heading: 'Audit & integrity',
       description: 'Checks, replay and journal status.',
-      labels: ['Data audit & integrity', 'Known limitations', 'Local data on this device']
+      labels: ['Data audit & integrity', 'Known limitations', 'Local data on this device'],
+      placeholders: [['[data-filter-target="auditList"]', 'Search audit…']]
     }
   ];
 
@@ -103,6 +110,9 @@ test('English localization covers every primary workspace and keeps core control
     await expect(root.locator('.page-intro p')).toHaveText(section.description);
     for (const label of section.labels) {
       await expect(root.getByText(label, { exact: true }).first()).toBeVisible();
+    }
+    for (const [selector, placeholder] of section.placeholders || []) {
+      await expect(root.locator(selector)).toHaveAttribute('placeholder', placeholder);
     }
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   }
