@@ -158,8 +158,7 @@ jobs:
         working-directory: collector-v11
         run: xcodebuild -project ios/App/App.xcodeproj -scheme App -sdk iphonesimulator -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/build CODE_SIGNING_ALLOWED=NO build
       - name: Smoke test iOS simulator install and launch
-        working-directory: collector-v11
-        run: bash scripts/smoke-ios-simulator.sh ios/build/Build/Products/Debug-iphonesimulator/App.app
+        run: bash collector-v11/scripts/smoke-ios-simulator.sh collector-v11/ios/build/Build/Products/Debug-iphonesimulator/App.app
       - name: Upload iOS simulator smoke diagnostics
         if: always()
         uses: actions/upload-artifact@v4
