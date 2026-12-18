@@ -19,7 +19,7 @@
    return hadSpeech;
   }
   function speak(value){
-   const text=String(value??'').replace(/\\s+/g,' ').trim();
+   const text=String(value??'').replace(/\s+/g,' ').trim();
    if(!text)return {ok:false,reason:'empty'};
    if(!supported){notify('unsupported');return {ok:false,reason:'unsupported'}}
    let recording=false;
