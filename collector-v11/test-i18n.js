@@ -246,3 +246,16 @@ test('AI memory and reminder enhancement controls are localized',()=>{
  ]) assert.notEqual(I18n.t(source),source,source);
  I18n.setLanguage('ro');
 });
+
+test('AI proposal spoken readback controls are localized in Romanian and English',()=>{
+ I18n.setLanguage('en');
+ for(const source of [
+  'Ascultă rezumatul','Oprește redarea',
+  'Redarea vocală nu este disponibilă pe acest dispozitiv.',
+  'Oprește înregistrarea înainte de a asculta propunerea.',
+  'Se pregătește redarea vocală…','Se redă rezumatul propunerii.',
+  'Redarea vocală s-a încheiat.','Redarea vocală a eșuat.'
+ ])assert.notEqual(I18n.t(source),source,source);
+ I18n.setLanguage('ro');
+ assert.equal(I18n.t('Ascultă rezumatul'),'Ascultă rezumatul');
+});
