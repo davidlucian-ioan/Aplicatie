@@ -114,7 +114,7 @@ test('structured memory pipeline loads before app in all entry points and routes
  assert.ok(app.includes('CollectorStructuredMemory.validateExtraction'));
  assert.ok(app.includes('CollectorStructuredMemory.resolveEntities(sm,db)'));
  assert.ok(app.includes('CollectorStructuredMemory.createCommand(sm,resolutions'));
- assert.ok(app.includes('Am găsit identități ambigue'));
+ assert.ok(app.includes("tr('Am găsit identități ambigue sau posibile duplicate și nu le voi uni automat: ')"));
 });
 
 
@@ -540,10 +540,10 @@ test('Think task dependency modal previews and confirms before committing a cycl
 test('Work trimite dovezi de corecție bounded și afișează valoarea veche, nouă și sursa înainte de confirmare',()=>{
  const app=fs.readFileSync('app.js','utf8');
  assert.ok(app.includes('context.correctionEvidence'));
- assert.ok(app.includes('Corecție propusă:'));
- assert.ok(app.includes('Valoare anterioară:'));
- assert.ok(app.includes('Valoare nouă:'));
- assert.ok(app.includes('Eveniment-sursă:'));
+ assert.ok(app.includes("'Corecție propusă: '"));
+ assert.ok(app.includes("'Valoare anterioară: '"));
+ assert.ok(app.includes("'Valoare nouă: '"));
+ assert.ok(app.includes("'Eveniment-sursă: '"));
  assert.ok(app.includes('correctsEventId'));
 });
 
