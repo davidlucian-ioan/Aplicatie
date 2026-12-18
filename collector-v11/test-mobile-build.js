@@ -338,7 +338,7 @@ test('native CI installs and launches both mobile apps on platform emulators',as
   }
  }
  assert.ok(workflow.includes('reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d'),'Android smoke test must use the pinned emulator-runner action');
- assert.match(workflow,/name: Smoke test Android install and launch on API 35 emulator\\n\\s+uses: reactivecircus\\/android-emulator-runner@[a-f0-9]+[^\\n]*\\n\\s+env:\\n\\s+ANDROID_I_WANT_MY_TCG: yes/,'hosted Linux runners without KVM must opt in to emulator TCG acceleration');
+ assert.match(workflow,/name: Smoke test Android install and launch on API 35 emulator\n\s+uses: reactivecircus\/android-emulator-runner@[a-f0-9]+[^\n]*\n\s+env:\n\s+ANDROID_I_WANT_MY_TCG: yes/,'hosted Linux runners without KVM must opt in to emulator TCG acceleration');
  assert.ok(workflow.includes('bash collector-v11/scripts/smoke-android-emulator.sh'),'Android workflow must install and launch the built APK');
  assert.ok(workflow.includes('bash collector-v11/scripts/smoke-ios-simulator.sh'),'iOS workflow must install and launch the simulator app');
  assert.ok(workflow.includes('collector-android-emulator-smoke'),'Android smoke diagnostics must be retained');
