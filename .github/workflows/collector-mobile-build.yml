@@ -91,12 +91,12 @@ jobs:
           done
       - name: Smoke test Android install and launch on API 35 emulator
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
-        env:
-          ANDROID_I_WANT_MY_TCG: yes
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
+          disable-linux-hw-accel: false
+          emulator-boot-timeout: 900
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: bash collector-v11/scripts/smoke-android-emulator.sh collector-v11/android/app/build/outputs/apk/debug/app-debug.apk
