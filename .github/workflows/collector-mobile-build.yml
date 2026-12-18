@@ -26,7 +26,7 @@ jobs:
   android:
     name: Android debug APK
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     env:
       COLLECTOR_API_BASE_URL: ${{ vars.COLLECTOR_API_BASE_URL }}
       COLLECTOR_SUPABASE_URL: ${{ vars.COLLECTOR_SUPABASE_URL }}
@@ -89,6 +89,23 @@ jobs:
             sleep $((attempt * 30))
             : > "$log_file"
           done
+      - name: Smoke test Android install and launch on API 35 emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash collector-v11/scripts/smoke-android-emulator.sh collector-v11/android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Upload Android emulator smoke diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: collector-android-emulator-smoke
+          path: collector-v11/test-results/android-emulator-smoke.log
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Upload Android debug APK
         uses: actions/upload-artifact@v4
         with:
@@ -100,7 +117,7 @@ jobs:
   ios:
     name: iOS simulator build
     runs-on: macos-26
-    timeout-minutes: 35
+    timeout-minutes: 45
     env:
       COLLECTOR_API_BASE_URL: ${{ vars.COLLECTOR_API_BASE_URL }}
       COLLECTOR_SUPABASE_URL: ${{ vars.COLLECTOR_SUPABASE_URL }}
@@ -140,6 +157,19 @@ jobs:
       - name: Build iOS simulator app
         working-directory: collector-v11
         run: xcodebuild -project ios/App/App.xcodeproj -scheme App -sdk iphonesimulator -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/build CODE_SIGNING_ALLOWED=NO build
+      - name: Smoke test iOS simulator install and launch
+        working-directory: collector-v11
+        run: bash scripts/smoke-ios-simulator.sh ios/build/Build/Products/Debug-iphonesimulator/App.app
+      - name: Upload iOS simulator smoke diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: collector-ios-simulator-smoke
+          path: |
+            collector-v11/test-results/ios-simulator-launch.log
+            collector-v11/test-results/ios-simulator-smoke.png
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Package iOS simulator app
         working-directory: collector-v11
         run: ditto -c -k --sequesterRsrc --keepParent ios/build/Build/Products/Debug-iphonesimulator/App.app collector-ios-simulator.zip
