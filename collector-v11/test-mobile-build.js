@@ -25,6 +25,7 @@ test('mobile bundle include doar activele runtime necesare',async()=>{
   assert.ok(WEB_FILES.includes('image-optimizer.js'),'local image optimizer must ship in mobile bundle');
   assert.ok(WEB_FILES.includes('photo-memory.js'),'photo memory storage must ship in mobile bundle');
   assert.ok(WEB_FILES.includes('ai/photo-chronology.js'),'photo chronology helper must ship in mobile bundle');
+  assert.ok(WEB_FILES.includes('proposal-speech.js'),'proposal speech controller must ship in mobile bundle');
   await assert.rejects(fs.access(path.join(out,'server.js')));
   await assert.rejects(fs.access(path.join(out,'.env')));
   await assert.rejects(fs.access(path.join(out,'test-engine.js')));
@@ -53,6 +54,7 @@ test('mobile bundle include doar activele runtime necesare',async()=>{
   assert.ok(html.includes('storage-adapter.js?v=0.3'));
   assert.ok(html.includes('reminders.js'));
   assert.ok(html.includes('native-audio-recorder.js'));
+  assert.ok(html.includes('proposal-speech.js?v=0.1'),'spoken proposal readback must load before app.js');
   assert.ok(html.includes('Cheia OpenAI nu este stocată pe telefon.'));
   assert.ok(!html.includes('OPENAI_API_KEY'));
   const mobileConfig=await fs.readFile(path.join(out,'collector-config.js'),'utf8');
@@ -340,4 +342,20 @@ test('native CI installs and launches both mobile apps on platform emulators',as
  assert.ok(workflow.includes('bash collector-v11/scripts/smoke-ios-simulator.sh'),'iOS workflow must install and launch the simulator app');
  assert.ok(workflow.includes('collector-android-emulator-smoke'),'Android smoke diagnostics must be retained');
  assert.ok(workflow.includes('collector-ios-simulator-smoke'),'iOS smoke diagnostics must be retained');
+});
+
+test('AI proposal speech readback stays opt-in, localized, and separate from Core confirmation',async()=>{
+ const app=await fs.readFile(path.join(__dirname,'app.js'),'utf8');
+ const speech=await fs.readFile(path.join(__dirname,'proposal-speech.js'),'utf8');
+ assert.ok(app.includes("readBackButton.onclick=()=>readBackProposal("),'speech must start only from an explicit button click');
+ assert.ok(app.includes("document.getElementById('confirmCoreCommand').onclick=confirmCoreCommand"),'Core commit remains behind the explicit confirmation button');
+ assert.ok(app.includes("isCaptureActive:()=>audioStartPending||!!audioRecorder||!!nativeAudioSession"),'spoken readback must be blocked while a browser or native recorder is active');
+ assert.ok(app.includes("window.CollectorI18n?.speechLanguage?.()"),'speech language must follow the selected UI language');
+ assert.ok(app.includes("stopProposalSpeech();"),'speech must stop on commit/navigation/background and before capture');
+ assert.ok(speech.includes('MAX_TEXT_CHARS=2400'),'readback input must be bounded');
+ for(const file of ['index.html','index-server.html','Deschide-prin-dublu-click.html']){
+  const html=await fs.readFile(path.join(__dirname,file),'utf8');
+  assert.match(html,/i18n\.js[^"]*"><\/script><script src="proposal-speech\.js/);
+  assert.match(html,/proposal-speech\.js[^"]*"><\/script><script src="app\.js/);
+ }
 });
