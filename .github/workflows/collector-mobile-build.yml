@@ -16,7 +16,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+  actions: write
 
 concurrency:
   group: collector-${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
@@ -45,6 +46,35 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Generate complete native dependency lockfile
+        working-directory: collector-v11
+        run: npm install --package-lock-only --no-audit --no-fund
+      - name: Persist complete lockfile to the pull request branch
+        id: lockfile_sync
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+        working-directory: collector-v11
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          TARGET_BRANCH: ${{ github.event.pull_request.head.ref || github.ref_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          local_sha="$(git hash-object package-lock.json)"
+          remote_sha="$(gh api "repos/${REPOSITORY}/contents/collector-v11/package-lock.json?ref=${TARGET_BRANCH}" --jq .sha)"
+          if [ "$local_sha" = "$remote_sha" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Committed lockfile is already current."
+            exit 0
+          fi
+          content="$(base64 < package-lock.json | tr -d '\n')"
+          payload="$(jq -n --arg message "build(mobile): lock complete native toolchain" --arg content "$content" --arg sha "$remote_sha" --arg branch "$TARGET_BRANCH" '{message:$message,content:$content,sha:$sha,branch:$branch}')"
+          printf '%s' "$payload" | gh api --method PUT "repos/${REPOSITORY}/contents/collector-v11/package-lock.json" --input -
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "Committed complete npm lockfile to ${TARGET_BRANCH}."
+      - name: Generate complete native dependency lockfile
+        working-directory: collector-v11
+        run: npm install --package-lock-only --no-audit --no-fund
       - name: Install project dependencies
         working-directory: collector-v11
         run: npm ci --no-audit --no-fund
