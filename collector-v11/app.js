@@ -576,14 +576,14 @@ async function confirmCoreCommand(){
 }
 function renderAIEnhancements(ai,sourceText,sourceId,turnId){
  const parts=[];
- if(ai.semanticSummary)parts.push('<section class="note"><b>Sumar inteligent</b><p>'+esc(ai.semanticSummary)+'</p></section>');
- if(ai.intent!=='clarify'&&(ai.semanticSummary||Array.isArray(ai.memoryFacts)&&ai.memoryFacts.length)&&sourceText)parts.push('<section class="note"><b>Memorie candidată · nu este salvată încă</b>'+ (Array.isArray(ai.memoryFacts)&&ai.memoryFacts.length?'<ul>'+ai.memoryFacts.slice(0,10).map(fact=>'<li>'+esc(fact)+'</li>').join('')+'</ul>':'')+'<button class="secondary" type="button" data-ai-memory-save="1">Salvează în memorie</button></section>');
+ if(ai.semanticSummary)parts.push('<section class="note"><b>'+tr('Sumar inteligent')+'</b><p>'+esc(ai.semanticSummary)+'</p></section>');
+ if(ai.intent!=='clarify'&&(ai.semanticSummary||Array.isArray(ai.memoryFacts)&&ai.memoryFacts.length)&&sourceText)parts.push('<section class="note"><b>'+tr('Memorie candidată · nu este salvată încă')+'</b>'+ (Array.isArray(ai.memoryFacts)&&ai.memoryFacts.length?'<ul>'+ai.memoryFacts.slice(0,10).map(fact=>'<li>'+esc(fact)+'</li>').join('')+'</ul>':'')+'<button class="secondary" type="button" data-ai-memory-save="1">'+tr('Salvează în memorie')+'</button></section>');
  if(Array.isArray(ai.reminderSuggestions)&&ai.reminderSuggestions.length){
-  parts.push('<section class="note"><b>Task-uri și reminders sugerate</b>'+ai.reminderSuggestions.slice(0,5).map((suggestion,index)=>{
-   const due=suggestion.due||{},when=due.date?(due.date+(due.time?' · '+due.time:'')):'Dată neclară';
-   const title=String(suggestion.title||'Acțiune').trim();
-   const isTask=suggestion.intent==='task';const detail=suggestion.clarificationQuestion||((suggestion.certainty==='certain'&&suggestion.explicitIntent&&!suggestion.negated)?'':(isTask?'Necesită clarificare înainte de creare.':'Necesită clarificare înainte de programare.'));
-   return '<div class="row reminder-row"><div><b>'+esc(title)+'</b><div class="muted">'+esc(when)+'</div>'+(detail?'<div class="muted">'+esc(detail)+'</div>':'')+'</div><button class="secondary" type="button" data-ai-reminder-index="'+index+'">'+(isTask?'Creează task…':'Programează…')+'</button></div>';
+  parts.push('<section class="note"><b>'+tr('Task-uri și reminders sugerate')+'</b>'+ai.reminderSuggestions.slice(0,5).map((suggestion,index)=>{
+   const due=suggestion.due||{},when=due.date?(due.date+(due.time?' · '+due.time:'')):tr('Dată neclară');
+   const title=String(suggestion.title||tr('Acțiune')).trim();
+   const isTask=suggestion.intent==='task';const detail=suggestion.clarificationQuestion||((suggestion.certainty==='certain'&&suggestion.explicitIntent&&!suggestion.negated)?'':(isTask?tr('Necesită clarificare înainte de creare.'):tr('Necesită clarificare înainte de programare.')));
+   return '<div class="row reminder-row"><div><b>'+esc(title)+'</b><div class="muted">'+esc(when)+'</div>'+(detail?'<div class="muted">'+esc(detail)+'</div>':'')+'</div><button class="secondary" type="button" data-ai-reminder-index="'+index+'">'+(isTask?tr('Creează task…'):tr('Programează…'))+'</button></div>';
   }).join('')+'</section>');
  }
  return parts.join('');
@@ -594,18 +594,18 @@ function bindAIEnhancements(box,ai,sourceText,sourceId,turnId){
   memoryButton.disabled=true;
   try{
    const summary=String(ai.semanticSummary||'').trim(),facts=(Array.isArray(ai.memoryFacts)?ai.memoryFacts:[]).map(x=>String(x).trim()).filter(Boolean).slice(0,10);
-   if(!summary&&!facts.length)throw Error('Nu există conținut de memorie valid.');
+   if(!summary&&!facts.length)throw Error(tr('Nu există conținut de memorie valid.'));
    const retainedSourceText=String(sourceId||'').startsWith('audio:')?'':String(sourceText||'').slice(0,1200);
    const description=['Memorie Collector',summary?('Rezumat: '+summary):'',facts.length?('Fapte: '+facts.join('; ')):'','Sursă: '+String(sourceId||'Work'),retainedSourceText?('Text original: '+retainedSourceText):''].filter(Boolean).join(' · ');
    const command={contractVersion:'collector.command.v1',intent:'ai.memory.save',source:'ai-memory',certainty:'certain',idempotencyKey:'collector-ai-memory:'+turnId,payload:{sourceId,semanticSummary:summary,memoryFacts:facts,sourceText:retainedSourceText||null},operations:[{operation:'event.note',target:null,data:{description}}],requiresConfirmation:true};
    const preview=await ensureAICorePort().preview(command);
-   if(preview.status!=='preview_ok')throw Error('Core a respins salvarea memoriei: '+preview.status);
+   if(preview.status!=='preview_ok')throw Error(tr('Core a respins salvarea memoriei: ')+preview.status);
    if(!confirm('Salvez această memorie în jurnalul Collector?\\n\\n'+description+'\\n\\nDatele nu sunt salvate încă.')){memoryButton.disabled=false;return}
    const result=await serializeMutation(()=>ensureAICorePort().execute(command,{confirmed:true}));
-   if(result.status!=='committed')throw Error('Salvarea memoriei nu a fost confirmată: '+result.status);
-   memoryButton.textContent='Memorie salvată ✓';
-   box.insertAdjacentHTML('beforeend','<p class="status-ok">Memoria a fost salvată în jurnalul Collector.</p>');
-  }catch(error){memoryButton.disabled=false;memoryButton.textContent='Reîncearcă salvarea';box.insertAdjacentHTML('beforeend','<p class="note">Memoria nu a fost salvată: '+esc(error.message)+'</p>')}
+   if(result.status!=='committed')throw Error(tr('Salvarea memoriei nu a fost confirmată: ')+result.status);
+   memoryButton.textContent=tr('Memorie salvată ✓');
+   box.insertAdjacentHTML('beforeend','<p class="status-ok">'+tr('Memoria a fost salvată în jurnalul Collector.')+'</p>');
+  }catch(error){memoryButton.disabled=false;memoryButton.textContent=tr('Reîncearcă salvarea');box.insertAdjacentHTML('beforeend','<p class="note">'+tr('Memoria nu a fost salvată: ')+esc(error.message)+'</p>')}
  });
 
  box.querySelectorAll('[data-ai-reminder-index]').forEach(button=>{
@@ -615,7 +615,7 @@ function bindAIEnhancements(box,ai,sourceText,sourceId,turnId){
    button.disabled=true;
    try{
     const validator=window.CollectorReminderIntent;
-    if(!validator)throw new Error('Validatorul reminder AI nu este încărcat.');
+    if(!validator)throw new Error(tr('Validatorul reminder AI nu este încărcat.'));
     const timezone=suggestion.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';
     const isAudioSource=String(sourceId||'').startsWith('audio:');
     const context=isAudioSource?String(ai.semanticSummary||suggestion.title||'Audio capture').slice(0,500):[suggestion.context,sourceText].filter(Boolean).join(' · ').slice(0,500);
@@ -624,35 +624,35 @@ function bindAIEnhancements(box,ai,sourceText,sourceId,turnId){
      title:suggestion.title,due:suggestion.due,timezone,sourceId,context,idempotencyKey:'collector-ai-reminder:'+turnId+':'+index,
      clarificationQuestion:suggestion.clarificationQuestion
     },{timezone,defaultHour:9,defaultMinute:0});
-    if(checked.action==='skip'){button.textContent='Nu necesită reminder';return}
-    if(checked.action==='clarify'){button.disabled=false;button.textContent='Clarifică';document.getElementById('commandResult').insertAdjacentHTML('beforeend','<p class="note">'+esc(checked.question)+'</p>');return}
+    if(checked.action==='skip'){button.textContent=tr('Nu necesită reminder');return}
+    if(checked.action==='clarify'){button.disabled=false;button.textContent=tr('Clarifică');document.getElementById('commandResult').insertAdjacentHTML('beforeend','<p class="note">'+esc(checked.question)+'</p>');return}
     if(checked.action==='create_task'){
      const taskApi=window.CollectorTaskCommand;
-     if(!taskApi?.createTaskCommand)throw new Error('Modelul Core pentru task-uri nu este încărcat.');
+     if(!taskApi?.createTaskCommand)throw new Error(tr('Modelul Core pentru task-uri nu este încărcat.'));
      const task=checked.task;
      const command=taskApi.createTaskCommand({taskId:turnId+':'+index,idempotencyKey:task.idempotencyKey||('collector-ai-task:'+turnId+':'+index),title:task.title,dueDate:task.dueDate,dueTime:task.dueTime,timezone:task.timezone,sourceId:task.sourceId,occurredAt:E.now()},db);
      const port=ensureAICorePort(),preview=await port.preview(command);
-     if(!['preview_ok','duplicate'].includes(preview.status))throw new Error('Core a respins task-ul: '+preview.status);
+     if(!['preview_ok','duplicate'].includes(preview.status))throw new Error(tr('Core a respins task-ul: ')+preview.status);
      const deadline=task.dueDate?(task.dueDate+(task.dueTime?' · '+task.dueTime+' '+(task.timezone||timezone):'')):'fără termen';
      if(!confirm('Creez task-ul în memoria Core?\\n\\n'+task.title+'\\nTermen: '+deadline+'\\n\\nNu se programează nicio notificare.')){button.disabled=false;return}
      const result=await serializeMutation(()=>port.execute(command,{confirmed:true}));
-     if(!['committed','duplicate'].includes(result.status)||!result.eventId)throw new Error('Core nu a confirmat task-ul: '+result.status);
-     button.textContent=result.status==='duplicate'?'Task deja creat':'Task creat ✓';
+     if(!['committed','duplicate'].includes(result.status)||!result.eventId)throw new Error(tr('Core nu a confirmat task-ul: ')+result.status);
+     button.textContent=result.status==='duplicate'?tr('Task deja creat'):tr('Task creat ✓');
      document.getElementById('commandResult').insertAdjacentHTML('beforeend','<p class="status-ok">Task '+(result.status==='duplicate'?'deja existent':'salvat')+': '+esc(task.title)+' · '+esc(deadline)+'. Nu a fost programată nicio notificare.</p>');
      render();
      return;
     }
-    if(checked.action!=='schedule'||!checked.reminder)throw new Error('Acțiunea AI nu este validă pentru un reminder.');
+    if(checked.action!=='schedule'||!checked.reminder)throw new Error(tr('Acțiunea AI nu este validă pentru un reminder.'));
     const dueText=new Date(checked.reminder.dueAt).toLocaleString(window.CollectorI18n?.locale()||'ro-RO');
     if(!confirm('Programez reminderul?\n\n'+checked.reminder.title+'\n'+dueText+'\n\nSursa: Work (textul original este păstrat în contextul reminderului).')){button.disabled=false;return}
     const scheduled=await window.CollectorReminders?.schedule?.({title:checked.reminder.title,at:checked.reminder.dueAt,sourceId:checked.reminder.sourceId,context:checked.reminder.context,idempotencyKey:checked.reminder.idempotencyKey});
-    if(!scheduled)throw new Error('Serviciul de notificări native nu este disponibil pe acest dispozitiv.');
-    button.textContent=scheduled.alreadyScheduled?'Deja programat':'Programat ✓';
-    const note=checked.usedDefaultTime?' · am folosit ora implicită 09:00, locală':'';
-    const coreNote=scheduled.coreSyncPending?' Notificarea este activă, dar istoricul Core este în așteptare; îl poți resincroniza din lista de alarme.':' Evenimentul reminderului este înregistrat în memoria Core.';
+    if(!scheduled)throw new Error(tr('Serviciul de notificări native nu este disponibil pe acest dispozitiv.'));
+    button.textContent=scheduled.alreadyScheduled?tr('Deja programat'):tr('Programat ✓');
+    const note=checked.usedDefaultTime?tr(' · am folosit ora implicită 09:00, locală'):'';
+    const coreNote=scheduled.coreSyncPending?tr(' Notificarea este activă, dar istoricul Core este în așteptare; îl poți resincroniza din lista de alarme.'):tr(' Evenimentul reminderului este înregistrat în memoria Core.');
     document.getElementById('commandResult').insertAdjacentHTML('beforeend','<p class="status-ok">Reminder '+(scheduled.alreadyScheduled?'era deja programat':'programat cu succes')+': '+esc(scheduled.title)+' · '+esc(dueText)+esc(note)+'.'+esc(coreNote)+'</p>');
     await window.CollectorReminders.render();
-   }catch(error){button.disabled=false;button.textContent='Reîncearcă';document.getElementById('commandResult').insertAdjacentHTML('beforeend','<p class="note">Reminderul nu a fost programat: '+esc(error.message)+'</p>')}
+   }catch(error){button.disabled=false;button.textContent=tr('Reîncearcă');document.getElementById('commandResult').insertAdjacentHTML('beforeend','<p class="note">'+tr('Reminderul nu a fost programat: ')+esc(error.message)+'</p>')}
   });
  });
 }
