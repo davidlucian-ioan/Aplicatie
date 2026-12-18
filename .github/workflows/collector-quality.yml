@@ -46,7 +46,7 @@ jobs:
 
       - name: Install locked dependencies
         working-directory: collector-v11
-        run: npm ci --no-audit --no-fund
+        run: npm install --no-audit --no-fund
 
       - name: Run existing Core and AI Foundation tests
         working-directory: collector-v11
