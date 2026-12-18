@@ -93,3 +93,29 @@ test('entity, photo memory, relationship, task and Recall interface strings are 
  ]) assert.notEqual(I18n.t(source),source,source);
  I18n.setLanguage('ro');
 });
+
+test('Work voice dictation and audio capture messages have English translations',()=>{
+ I18n.setLanguage('en');
+ for(const source of [
+  '🎙 Dictează comandă','Începe dictarea','🎙 Transcriere live','Începe transcrierea live',
+  'Sesiunea vocală nu este disponibilă în acest browser. Poți introduce observația în câmpul text.',
+  'Sesiune vocală activă. Poți dicta mai multe fraze; oprește sesiunea când ai terminat. Nu se salvează nimic fără confirmarea Core.',
+  'Sesiunea vocală s-a încheiat fără text recunoscut. Nu s-au modificat datele.',
+  'Dictarea vocală nu este disponibilă în acest browser. Poți scrie comanda sau folosi dictarea sistemului de operare.',
+  'Ascult o comandă. Nu se salvează nimic fără confirmarea Core.',
+  'Am recepționat dictarea. Pregătesc verificarea și preview-ul.',
+  'Dictarea s-a încheiat. Verifică preview-ul înainte de salvare.',
+  'Nu am putut porni microfonul: ','Dictarea nu a reușit: ',
+  'Înregistrare audio activă. ','Ecranul este menținut activ. ',
+  'Fragmentele sunt salvate periodic local pentru recuperare; apasă pauză sau oprește când ai terminat.',
+  'Nu am putut porni înregistrarea nativă: ','Înregistrare nativă pusă pe pauză. Apasă reia sau oprește.',
+  'Înregistrare nativă reluată. ','Oprire și salvare înregistrare nativă…',
+  'Înregistrare nativă salvată pe telefon. ','Nu am putut salva înregistrarea nativă. Checkpointul a fost păstrat pentru recuperare: ',
+  'Redă','Transcrie + AI','Reia AI din transcript','Verifică transcriptul',
+  'Nu există înregistrări audio locale.','Audio trimis pentru transcriere. Înregistrarea originală rămâne locală.',
+  'Transcriere reușită și salvată local. AI interpretează acum; verifică propunerea și confirmă explicit înainte de salvare.',
+  'Sesiune vocală: ','Sesiunea vocală s-a întrerupt: ','Transcrierea este gata. OpenAI o interpretează și pregătește preview; nicio operație nu se salvează fără confirmare.',
+  'Nu am putut porni sesiunea vocală: ',' Poți încerca din nou sau poți introduce textul.'
+ ]) assert.notEqual(I18n.t(source),source,source);
+ I18n.setLanguage('ro');
+});
