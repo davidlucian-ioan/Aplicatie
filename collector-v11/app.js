@@ -659,22 +659,22 @@ function bindAIEnhancements(box,ai,sourceText,sourceId,turnId){
 async function runAICommand({audioRecordingId=null}={}){
  const box=document.getElementById('commandResult'),text=document.getElementById('commandInput').value.trim();
  const sourceRecordingId=typeof audioRecordingId==='string'&&audioRecordingId.trim()?audioRecordingId:null;
- if(aiInterpretationPending||pendingCoreCommand||coreCommitPending){box.textContent='Există deja o interpretare sau o salvare în curs. Confirmă ori anulează propunerea curentă înainte de a începe alta.';return}
- if(!text){box.textContent='Scrie sau dictează mai întâi ce dorești să înregistrezi.';return}
+ if(aiInterpretationPending||pendingCoreCommand||coreCommitPending){box.textContent=tr('Există deja o interpretare sau o salvare în curs. Confirmă ori anulează propunerea curentă înainte de a începe alta.');return}
+ if(!text){box.textContent=tr('Scrie sau dictează mai întâi ce dorești să înregistrezi.');return}
  // A new turn starts with no inherited confirmation or source-retention context.
  pendingAIEnhancements=null;
  aiInterpretationPending=true;
  const button=document.getElementById('parseWithAI');
- if(button){button.disabled=true;button.textContent='AI procesează…'}
- box.textContent='Trimit textul către OpenAI pentru interpretare. Nicio modificare nu este salvată în această etapă.';
+ if(button){button.disabled=true;button.textContent=tr('AI procesează…')}
+ box.textContent=tr('Trimit textul către OpenAI pentru interpretare. Nicio modificare nu este salvată în această etapă.');
  try{
   if(sourceRecordingId){
-   try{await writeAudioLifecycleCheckpoint(sourceRecordingId,'processing')}catch(checkpointError){throw Error('Checkpoint-ul de recovery nu a putut fi salvat. Interpretarea a fost oprită, iar înregistrarea audio este păstrată: '+checkpointError.message)}
+   try{await writeAudioLifecycleCheckpoint(sourceRecordingId,'processing')}catch(checkpointError){throw Error(tr('Checkpoint-ul de recovery nu a putut fi salvat. Interpretarea a fost oprită, iar înregistrarea audio este păstrată: ')+checkpointError.message)}
    const transcriptStore=window.CollectorAudioTranscriptCheckpointStore;
-   if(!transcriptStore)throw Error('Stocarea transcriptului audio nu este disponibilă. Audio-ul original a fost păstrat.');
+   if(!transcriptStore)throw Error(tr('Stocarea transcriptului audio nu este disponibilă. Audio-ul original a fost păstrat.'));
    await transcriptStore.put(sourceRecordingId,text);
   }
-  if(!window.CollectorOpenAIProvider)throw Error('Modulul OpenAI nu este încărcat. Pornește Collector prin serverul local.');
+  if(!window.CollectorOpenAIProvider)throw Error(tr('Modulul OpenAI nu este încărcat. Pornește Collector prin serverul local.'));
   const context={
    locale:window.CollectorI18n?.locale()||'ro-RO',
    entities:db.entities.slice(0,150).map(e=>({id:e.id,name:e.name,type:e.type})),
@@ -698,7 +698,7 @@ async function runAICommand({audioRecordingId=null}={}){
     const ambiguous=resolutions.filter(r=>r.match==='ambiguous');
     if(ambiguous.length){
      const names=ambiguous.map(r=>r.name+' ('+r.candidateIds.map(id=>db.entities.find(e=>e.id===id)?.name||id).join(', ')+')').join('; ');
-     ai.intent='clarify';ai.question='Am găsit identități ambigue sau posibile duplicate și nu le voi uni automat: '+names+'. Confirmă entitatea corectă.';
+     ai.intent='clarify';ai.question=tr('Am găsit identități ambigue sau posibile duplicate și nu le voi uni automat: ')+names+tr('. Confirmă entitatea corectă.');
     }else{
      ai.command=CollectorStructuredMemory.createCommand(sm,resolutions,{captureId:turnId,turnId});
      ai.intent='propose';ai.semanticSummary=sm.summary;ai.memoryFacts=sm.facts.map(f=>{const entity=sm.entities.find(e=>e.key===f.subject);return (entity?.name||f.subject)+': '+f.name+' = '+String(f.value)});
@@ -707,12 +707,12 @@ async function runAICommand({audioRecordingId=null}={}){
    }
   }
   const extras=renderAIEnhancements(ai,text,sourceId,turnId);
-  if(ai.intent==='answer'){if(sourceRecordingId)try{await writeAudioLifecycleCheckpoint(sourceRecordingId,'captured')}catch(_){}box.innerHTML='<p>'+esc(ai.answer||'Nu am un răspuns disponibil.')+'</p>'+extras;bindAIEnhancements(box,ai,text,sourceId,turnId);return}
-  if(ai.intent==='clarify'||(ai.intent==='propose'&&Array.isArray(ai.ambiguities)&&ai.ambiguities.length)){if(sourceRecordingId)try{await writeAudioLifecycleCheckpoint(sourceRecordingId,'failed',{error:ai.question||ai.clarificationQuestion||'Este necesară o clarificare.'})}catch(_){}box.innerHTML='<p>'+esc(ai.question||ai.clarificationQuestion||'Am nevoie de o clarificare.')+'</p>'+extras;bindAIEnhancements(box,ai,text,sourceId,turnId);return}
-  if(ai.intent==='refuse'){if(sourceRecordingId)try{await writeAudioLifecycleCheckpoint(sourceRecordingId,'captured')}catch(_){}box.innerHTML='<p>'+esc(ai.answer||'Nu pot procesa această solicitare.')+'</p>'+extras;bindAIEnhancements(box,ai,text,sourceId,turnId);return}
-  if(ai.intent!=='propose'||!ai.command||!Array.isArray(ai.command.operations)||!ai.command.operations.length)throw Error('OpenAI nu a returnat o comandă validă pentru Collector.');
+  if(ai.intent==='answer'){if(sourceRecordingId)try{await writeAudioLifecycleCheckpoint(sourceRecordingId,'captured')}catch(_){}box.innerHTML='<p>'+esc(ai.answer||tr('Nu am un răspuns disponibil.'))+'</p>'+extras;bindAIEnhancements(box,ai,text,sourceId,turnId);return}
+  if(ai.intent==='clarify'||(ai.intent==='propose'&&Array.isArray(ai.ambiguities)&&ai.ambiguities.length)){if(sourceRecordingId)try{await writeAudioLifecycleCheckpoint(sourceRecordingId,'failed',{error:ai.question||ai.clarificationQuestion||tr('Este necesară o clarificare.')})}catch(_){}box.innerHTML='<p>'+esc(ai.question||ai.clarificationQuestion||tr('Am nevoie de o clarificare.'))+'</p>'+extras;bindAIEnhancements(box,ai,text,sourceId,turnId);return}
+  if(ai.intent==='refuse'){if(sourceRecordingId)try{await writeAudioLifecycleCheckpoint(sourceRecordingId,'captured')}catch(_){}box.innerHTML='<p>'+esc(ai.answer||tr('Nu pot procesa această solicitare.'))+'</p>'+extras;bindAIEnhancements(box,ai,text,sourceId,turnId);return}
+  if(ai.intent!=='propose'||!ai.command||!Array.isArray(ai.command.operations)||!ai.command.operations.length)throw Error(tr('OpenAI nu a returnat o comandă validă pentru Collector.'));
   const commandOperations=sourceRecordingId?ai.command.operations.filter(operation=>operation?.operation!=='event.note'):ai.command.operations;
-  if(!commandOperations.length)throw Error('Audio-ul nu a produs entități, atribute, relații sau alte date structurate. Înregistrarea originală a fost păstrată; nicio notă brută nu a fost salvată.');
+  if(!commandOperations.length)throw Error(tr('Audio-ul nu a produs entități, atribute, relații sau alte date structurate. Înregistrarea originală a fost păstrată; nicio notă brută nu a fost salvată.'));
   const command={
    ...ai.command,
    operations:commandOperations,
@@ -732,11 +732,11 @@ async function runAICommand({audioRecordingId=null}={}){
    }
    ensureAICorePort().discardPreview?.(command);
    pendingAIEnhancements=null;
-   if(sourceRecordingId)try{await writeAudioLifecycleCheckpoint(sourceRecordingId,'failed',{error:'Core preview: '+preview.status})}catch(_){}
-   box.innerHTML='<p>'+esc(preview.status==='duplicate'?'Această intenție a fost deja înregistrată.':'Core a respins preview-ul: '+preview.status)+'</p>'+extras;
+   if(sourceRecordingId)try{await writeAudioLifecycleCheckpoint(sourceRecordingId,'failed',{error:tr('Core preview: ')+preview.status})}catch(_){}
+   box.innerHTML='<p>'+esc(preview.status==='duplicate'?tr('Această intenție a fost deja înregistrată.'):tr('Core a respins preview-ul: ')+preview.status)+'</p>'+extras;
    bindAIEnhancements(box,ai,text,sourceId,turnId);return;
   }
-  if(sourceRecordingId)try{await writeAudioLifecycleCheckpoint(sourceRecordingId,'validated',{captureId:turnId,previewEventId:preview.eventId})}catch(checkpointError){setAudioUi('idle','Propunerea este validată, dar checkpoint-ul de recovery nu a putut fi scris. Audio-ul original rămâne păstrat: '+checkpointError.message)}
+  if(sourceRecordingId)try{await writeAudioLifecycleCheckpoint(sourceRecordingId,'validated',{captureId:turnId,previewEventId:preview.eventId})}catch(checkpointError){setAudioUi('idle',tr('Propunerea este validată, dar checkpoint-ul de recovery nu a putut fi scris. Audio-ul original rămâne păstrat: ')+checkpointError.message)}
   pendingCoreCommand=command;
   const opSummary=command.operations.map(op=>op.operation).join(', ');
   const correctionDetails=command.operations.filter(op=>op.operation==='attribute.correct').map(op=>{const data=op.data||{},entity=db.entities.find(e=>e.id===op.target),history=entity?.attributeHistory?.[data.name]||[],source=history.find(row=>row.eventId===data.correctsEventId),oldValue=source?.value??entity?.attributes?.[data.name]??'(valoare sursă indisponibilă)',format=value=>typeof value==='string'?value:JSON.stringify(value);return '<div class="note"><b>Corecție propusă: '+esc(entity?.name||op.target)+' · '+esc(data.name||'atribut')+'</b><p>Valoare anterioară: <b>'+esc(format(oldValue))+'</b></p><p>Valoare nouă: <b>'+esc(format(data.value))+'</b></p><p>Eveniment-sursă: <code>'+esc(data.correctsEventId||'neprecizat')+'</code></p><p>Corecția va păstra evenimentul Core și proveniența.</p></div>';}).join('');
@@ -749,9 +749,9 @@ async function runAICommand({audioRecordingId=null}={}){
   pendingCoreCommand=null;pendingAIEnhancements=null;
   if(abandoned)ensureAICorePort().discardPreview?.(abandoned);
   if(sourceRecordingId)try{await writeAudioLifecycleCheckpoint(sourceRecordingId,'failed',{error:error.message})}catch(_){}
-  box.textContent='Interpretarea AI nu a putut fi finalizată: '+error.message;
+  box.textContent=tr('Interpretarea AI nu a putut fi finalizată: ')+error.message;
  }
- finally{aiInterpretationPending=false;if(button){button.disabled=false;button.textContent='Interpretează cu AI'}}
+ finally{aiInterpretationPending=false;if(button){button.disabled=false;button.textContent=tr('Interpretează cu AI')}}
 }
 async function refreshSubscriptionStatus(){
  const status=document.getElementById('subscriptionStatus'),list=document.getElementById('subscriptionPackages');
@@ -1193,14 +1193,14 @@ async function renderAudioRecordings(){
    const info=document.createElement('div'),name=document.createElement('b'),meta=document.createElement('small');
    name.textContent=record.title||new Date(record.createdAt).toLocaleString(window.CollectorI18n?.locale()||'ro-RO');meta.textContent=new Date(record.createdAt).toLocaleString(window.CollectorI18n?.locale()||'ro-RO')+' · '+formatAudioDuration(record.durationMs)+' · '+Math.round(record.size/1024)+' KB'+(record.warning?' · '+record.warning:'');info.append(name,meta);
    const actions=document.createElement('div');actions.className='row-actions';
-   const play=document.createElement('button');play.className='secondary';play.type='button';play.textContent=tr('Redă');play.setAttribute('aria-label','Redă înregistrarea din '+name.textContent);play.addEventListener('click',()=>playAudioRecording(record.id));
-   const transcribe=document.createElement('button');transcribe.className='secondary';transcribe.type='button';transcribe.dataset.audioTranscribeId=record.id;transcribe.textContent=tr('Transcrie + AI');transcribe.setAttribute('aria-label','Transcrie și interpretează audio '+name.textContent);
+   const play=document.createElement('button');play.className='secondary';play.type='button';play.textContent=tr('Redă');play.setAttribute('aria-label',tr('Redă înregistrarea din ')+name.textContent);play.addEventListener('click',()=>playAudioRecording(record.id));
+   const transcribe=document.createElement('button');transcribe.className='secondary';transcribe.type='button';transcribe.dataset.audioTranscribeId=record.id;transcribe.textContent=tr('Transcrie + AI');transcribe.setAttribute('aria-label',tr('Transcrie și interpretează audio ')+name.textContent);
    try{const transcript=await window.CollectorAudioTranscriptCheckpointStore?.get(record.id);if(transcript)transcribe.textContent=tr('Reia AI din transcript')}catch(_){transcribe.textContent=tr('Verifică transcriptul')};
    transcribe.addEventListener('click',()=>void transcribeAndInterpretAudioRecording(record.id,transcribe));
-   const rename=document.createElement('button');rename.className='secondary';rename.type='button';rename.textContent=tr('Redenumește');rename.setAttribute('aria-label','Redenumește înregistrarea '+name.textContent);rename.addEventListener('click',async()=>{const next=prompt(tr('Titlu pentru această înregistrare:'),record.title||name.textContent);if(next===null)return;try{await CollectorAudioStore.rename(record.id,next);await renderAudioRecordings()}catch(error){setAudioUi('idle',tr('Nu am putut redenumi înregistrarea: ')+error.message)}});const remove=document.createElement('button');remove.className='secondary';remove.type='button';remove.textContent=tr('Șterge');remove.setAttribute('aria-label','Șterge înregistrarea din '+name.textContent);remove.addEventListener('click',()=>deleteAudioRecording(record.id));
+   const rename=document.createElement('button');rename.className='secondary';rename.type='button';rename.textContent=tr('Redenumește');rename.setAttribute('aria-label',tr('Redenumește înregistrarea ')+name.textContent);rename.addEventListener('click',async()=>{const next=prompt(tr('Titlu pentru această înregistrare:'),record.title||name.textContent);if(next===null)return;try{await CollectorAudioStore.rename(record.id,next);await renderAudioRecordings()}catch(error){setAudioUi('idle',tr('Nu am putut redenumi înregistrarea: ')+error.message)}});const remove=document.createElement('button');remove.className='secondary';remove.type='button';remove.textContent=tr('Șterge');remove.setAttribute('aria-label',tr('Șterge înregistrarea din ')+name.textContent);remove.addEventListener('click',()=>deleteAudioRecording(record.id));
    actions.append(play,transcribe,rename,remove);row.append(info,actions);list.append(row);
   }
- }catch(error){list.textContent='Nu pot citi înregistrările locale: '+error.message}
+ }catch(error){list.textContent=tr('Nu pot citi înregistrările locale: ')+error.message}
 }
 document.getElementById('audioRecordStart').addEventListener('click',startAudioRecording);
 document.getElementById('audioRecordPause').addEventListener('click',pauseAudioRecording);
