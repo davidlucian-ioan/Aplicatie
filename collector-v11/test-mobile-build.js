@@ -322,3 +322,20 @@ test('Cloud API PR workflow runs on every PR HEAD so the integration baseline ha
  assert.match(prTrigger,/branches:\s*\[main\]/);
  assert.doesNotMatch(prTrigger,/paths:/,'PR Cloud API test must not be silently skipped by path filters');
 });
+
+test('native CI installs and launches both mobile apps on platform emulators',async()=>{
+ const workflow=await fs.readFile(path.join(__dirname,'../.github/workflows/collector-mobile-build.yml'),'utf8');
+ const androidScript=path.join(__dirname,'scripts','smoke-android-emulator.sh');
+ const iosScript=path.join(__dirname,'scripts','smoke-ios-simulator.sh');
+ const {spawnSync}=require('node:child_process');
+ for(const script of [androidScript,iosScript]){
+  await fs.access(script);
+  const syntax=spawnSync('bash',['-n',script],{encoding:'utf8'});
+  assert.equal(syntax.status,0,script+' must pass bash -n: '+syntax.stderr);
+ }
+ assert.ok(workflow.includes('reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d'),'Android smoke test must use the pinned emulator-runner action');
+ assert.ok(workflow.includes('bash collector-v11/scripts/smoke-android-emulator.sh'),'Android workflow must install and launch the built APK');
+ assert.ok(workflow.includes('bash collector-v11/scripts/smoke-ios-simulator.sh'),'iOS workflow must install and launch the simulator app');
+ assert.ok(workflow.includes('collector-android-emulator-smoke'),'Android smoke diagnostics must be retained');
+ assert.ok(workflow.includes('collector-ios-simulator-smoke'),'iOS smoke diagnostics must be retained');
+});
