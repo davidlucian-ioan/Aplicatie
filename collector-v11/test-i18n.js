@@ -141,5 +141,47 @@ test('voice session and interrupted audio recovery messages are localized',()=>{
   'Am reutilizat transcriptul salvat pentru această înregistrare; nu am retranscris audio-ul. AI va interpreta acum.',
   'Procesarea nu a putut fi finalizată: ',' Audio-ul original este păstrat.'
  ]) assert.notEqual(I18n.t(source),source,source);
+
+test('OpenAI interpretation preview, clarification and audio recovery UI are localized',()=>{
+ I18n.setLanguage('en');
+ for(const source of [
+  'Există deja o interpretare sau o salvare în curs. Confirmă ori anulează propunerea curentă înainte de a începe alta.',
+  'Scrie sau dictează mai întâi ce dorești să înregistrezi.',
+  'AI procesează…',
+  'Trimit textul către OpenAI pentru interpretare. Nicio modificare nu este salvată în această etapă.',
+  'Checkpoint-ul de recovery nu a putut fi salvat. Interpretarea a fost oprită, iar înregistrarea audio este păstrată: ',
+  'Stocarea transcriptului audio nu este disponibilă. Audio-ul original a fost păstrat.',
+  'Modulul OpenAI nu este încărcat. Pornește Collector prin serverul local.',
+  'Am găsit identități ambigue sau posibile duplicate și nu le voi uni automat: ',
+  '. Confirmă entitatea corectă.',
+  'Nu am un răspuns disponibil.','Este necesară o clarificare.','Am nevoie de o clarificare.',
+  'Nu pot procesa această solicitare.','OpenAI nu a returnat o comandă validă pentru Collector.',
+  'Audio-ul nu a produs entități, atribute, relații sau alte date structurate. Înregistrarea originală a fost păstrată; nicio notă brută nu a fost salvată.',
+  'Această intenție a fost deja înregistrată.','Core a respins preview-ul: ',
+  'Propunerea este validată, dar checkpoint-ul de recovery nu a putut fi scris. Audio-ul original rămâne păstrat: ',
+  'Corecție propusă: ','Valoare anterioară: ','Valoare nouă: ','Eveniment-sursă: ',
+  'Corecția va păstra evenimentul Core și proveniența.','Propunere AI · ',
+  'Am interpretat cererea și am pregătit operația: ','Încredere interpretare: ',
+  'Impact estimat — entități: ','relații: ','stoc: ','financiar: ',
+  'OpenAI doar propune. Core a validat preview-ul. Datele nu au fost modificate. Verifică propunerea și confirmă explicit pentru salvare.',
+  'Confirmă și salvează','Anulează',
+  'Propunere anulată. Nu s-au modificat date; înregistrarea originală este păstrată.',
+  'Interpretarea AI nu a putut fi finalizată: ','Nu pot citi înregistrările locale: ',
+  'Checkpoint-urile de procesare audio nu sunt inițializate.',
+  'Recovery a detectat și reindexat ',' checkpoint-uri orfane după o întrerupere.',
+  'Nu există procesări AI audio întrerupte. Înregistrările păstrate rămân disponibile în Work.',
+  ' procesări audio necesită verificare. Recuperarea este manuală; nimic nu este retranscris sau șters automat.',
+  'Verifică finalizarea ștergerii','Reia transcriere + AI','Sursa audio nu este disponibilă local.',
+  'Nu am găsit controlul pentru înregistrarea audio recuperată.','Reîncearcă recovery',
+  'Reîncearcă verificarea','Nu pot citi checkpoint-urile de recovery: ',
+  'Setarea de retenție audio nu a putut fi citită. Pentru siguranță, înregistrările vor fi păstrate.',
+  'Setarea nu a fost confirmată de stocare.','Recitirea setării de retenție nu corespunde.',
+  'Audio original va fi păstrat după salvarea memoriei.',
+  'Audio original va fi eliminat după commit-ul Core verificat.',
+  'Nu am putut confirma setarea. Audio-ul va fi păstrat pentru siguranță: '
+ ]) assert.notEqual(I18n.t(source),source,source);
+ I18n.setLanguage('ro');
+});
+
  I18n.setLanguage('ro');
 });
