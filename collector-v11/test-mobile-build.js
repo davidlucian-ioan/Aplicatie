@@ -171,14 +171,14 @@ test('toolchain verifier detects missing and mismatched package versions',async(
    await fs.mkdir(packageDir,{recursive:true});
    await fs.writeFile(path.join(packageDir,'package.json'),JSON.stringify({name,version}));
   }
-  assert.deepEqual(verifyMobileToolchain({root}),{ok:true,actual:EXPECTED,errors:[]});
+  assert.deepEqual(verifyMobileToolchain({root,verifyProjectLock:false}),{ok:true,actual:EXPECTED,errors:[]});
   const mismatchPath=path.join(root,'node_modules','@capacitor','core','package.json');
   await fs.writeFile(mismatchPath,JSON.stringify({name:'@capacitor/core',version:'0.0.0'}));
-  const mismatch=verifyMobileToolchain({root});
+  const mismatch=verifyMobileToolchain({root,verifyProjectLock:false});
   assert.equal(mismatch.ok,false);assert.ok(mismatch.errors.some(error=>error.includes('expected 8.6.2, found 0.0.0')));
   await fs.unlink(mismatchPath);
-  const missing=verifyMobileToolchain({root});
-  assert.equal(missing.ok,false);assert.ok(missing.errors.some(error=>error.includes('@capacitor/core: package manifest missing')));
+  const missing=verifyMobileToolchain({root,verifyProjectLock:false});
+  assert.equal(missing.ok,false);assert.ok(missing.errors.some(error=>error.includes('@capacitor/core installed package: missing or unreadable')));
  }finally{await fs.rm(root,{recursive:true,force:true})}
 });
 
