@@ -47,15 +47,7 @@ jobs:
           java-version: '21'
       - name: Install project dependencies
         working-directory: collector-v11
-        run: npm install --no-audit --no-fund
-      - name: Capture generated npm lockfile for reproducibility bootstrap
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: collector-mobile-toolchain-lock-bootstrap
-          path: collector-v11/package-lock.json
-          if-no-files-found: error
-          retention-days: 1
+        run: npm ci --no-audit --no-fund
       - name: Verify Capacitor 8 toolchain
         working-directory: collector-v11
         run: npm run mobile:verify-toolchain && ./node_modules/.bin/cap --version
@@ -126,7 +118,7 @@ jobs:
         run: xcodebuild -version
       - name: Install project dependencies
         working-directory: collector-v11
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Verify Capacitor 8 toolchain
         working-directory: collector-v11
         run: npm run mobile:verify-toolchain && ./node_modules/.bin/cap --version
