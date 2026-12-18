@@ -201,6 +201,46 @@
 
 
 
+
+ // Additional voice-session and interrupted-recording recovery messages.
+ Object.assign(MESSAGES.en,{
+  "Oprește transcrierea live":"Stop live transcription",
+  "Sesiune vocală: ":"Voice session: ",
+  "Sesiunea vocală s-a întrerupt: ":"Voice session interrupted: ",
+  " Textul capturat până acum este păstrat pentru verificare.":" The text captured so far is preserved for review.",
+  "Transcrierea este gata. OpenAI o interpretează și pregătește preview; nicio operație nu se salvează fără confirmare.":"Transcription is ready. OpenAI is interpreting it and preparing a preview; no operation is saved without confirmation.",
+  "Nu am putut porni sesiunea vocală: ":"Could not start the voice session: ",
+  "Dictarea nu a reușit: ":"Dictation failed: ",
+  " Poți încerca din nou sau poți introduce textul.":" You can try again or enter the text.",
+  "Sesiunea s-a oprit: ":"Session stopped: ",
+  "Încerc recuperarea înregistrării întrerupte…":"Attempting to recover the interrupted recording…",
+  "Înregistrarea întreruptă a fost recuperată și salvată. ":"The interrupted recording was recovered and saved. ",
+  "Verifică redarea.":"Check playback.",
+  "Înregistrarea întreruptă a fost recuperată din ":"The interrupted recording was recovered from ",
+  " fragmente. Verifică redarea.":" chunks. Check playback.",
+  "Recuperarea nu a reușit; datele parțiale au fost păstrate pentru o nouă încercare: ":"Recovery failed; partial data was preserved for another attempt: ",
+  "Backup-ul periodic al înregistrării nu a reușit: ":"Periodic recording backup failed: ",
+  "Eroare la înregistrarea audio: ":"Audio recording error: ",
+  "eroare necunoscută":"unknown error",
+  "Nu s-a finalizat fișierul complet, dar există fragmente recuperabile. Apasă „Recuperează”.":"The complete file was not finalized, but recoverable chunks exist. Select “Recover”.",
+  "Nu am putut salva înregistrarea locală: ":"Could not save the recording locally: ",
+  "Evenimentul Core a fost reverificat, iar absența înregistrării audio a fost confirmată independent.":"The Core event was reverified, and the absence of the audio recording was independently confirmed.",
+  "Înregistrarea a intrat deja în procesare (":"The recording is already being processed (",
+  "). Sursa este păstrată pentru recovery; ștergerea este blocată până la commit-ul verificat.":"). The source is preserved for recovery; deletion is blocked until a verified commit.",
+  "Această înregistrare nu are niciun checkpoint de procesare. O ștergi definitiv fără transcriere sau salvare în Core?":"This recording has no processing checkpoint. Permanently delete it without transcription or saving to Core?",
+  "Înregistrarea neprocesată a fost ștearsă și absența ei a fost confirmată independent.":"The unprocessed recording was deleted and its absence was independently confirmed.",
+  "Nu am putut confirma ștergerea. Înregistrarea este păstrată sau necesită recovery: ":"Could not confirm deletion. The recording is preserved or requires recovery: ",
+  "Evenimentul structurat a fost verificat independent în jurnal. Ștergi definitiv înregistrarea audio originală de pe acest dispozitiv?":"The structured event was independently verified in the journal. Permanently delete the original audio recording from this device?",
+  "Există deja o interpretare sau o salvare în curs. Confirmă ori anulează propunerea curentă înainte de a procesa altă înregistrare.":"An interpretation or save is already in progress. Confirm or cancel the current proposal before processing another recording.",
+  "Stocarea transcriptelor nu este disponibilă. Audio-ul original a fost păstrat.":"Transcript storage is unavailable. The original audio was preserved.",
+  "Am reutilizat transcriptul salvat pentru această înregistrare; nu am retranscris audio-ul. AI va interpreta acum.":"I reused the saved transcript for this recording; the audio was not transcribed again. AI will interpret it now.",
+  "Procesarea nu a putut fi finalizată: ":"Processing could not be completed: ",
+  " Audio-ul original este păstrat.":" The original audio is preserved.",
+  "Înregistrarea audio originală rămâne locală.":"The original audio recording remains local.",
+  "Audio-ul original a fost păstrat conform setării Work. Memoria structurată este salvată și verificată independent.":"The original audio was preserved according to the Work setting. Structured memory was saved and independently verified.",
+  "Audio-ul temporar a fost eliminat după salvarea și verificarea independentă a memoriei structurate.":"Temporary audio was deleted after structured memory was saved and independently verified.",
+  "Datele structurate sunt salvate; audio-ul original a fost păstrat deoarece eliminarea nu a putut fi verificată. Poți reîncerca din lista de înregistrări. Detalii: ":"Structured data is saved; the original audio was preserved because deletion could not be verified. You can retry from the recordings list. Details: ",
+ });
  // Work voice dictation and audio capture status messages.
  Object.assign(MESSAGES.en,{
   "■ Oprește dictarea":"■ Stop dictation",
