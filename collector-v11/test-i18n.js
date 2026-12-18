@@ -259,3 +259,20 @@ test('AI proposal spoken readback controls are localized in Romanian and English
  I18n.setLanguage('ro');
  assert.equal(I18n.t('Ascultă rezumatul'),'Ascultă rezumatul');
 });
+
+test('all top-level page headings and descriptions have English translations',()=>{
+ I18n.setLanguage('en');
+ for(const [source,expected] of [
+  ['Privire de ansamblu','Overview'],
+  ['Registrul principal al elementelor urmărite.','Main register of tracked items.'],
+  ['Structura și legăturile dintre elemente.','Structure and links between items.'],
+  ['Populații și solduri','Inventory & balances'],
+  ['Urmărește cantitățile și mișcările de stoc.','Track quantities and stock movements.'],
+  ['Tranzacții și indicatori derivați din jurnal.','Transactions and indicators derived from the journal.'],
+  ['Definiții, reguli de validare și istoric.','Definitions, validation rules and history.'],
+  ['Observații și activitatea înregistrată.','Observations and recorded activity.'],
+  ['Filtrează jurnalul după element și tip de eveniment.','Filter the journal by item and event type.'],
+  ['Verificări, replay și starea jurnalului.','Checks, replay and journal status.']
+ ])assert.equal(I18n.t(source),expected,source);
+ I18n.setLanguage('ro');
+});
