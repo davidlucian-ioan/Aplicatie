@@ -349,7 +349,7 @@ test('AI proposal speech readback stays opt-in, localized, and separate from Cor
  const speech=await fs.readFile(path.join(__dirname,'proposal-speech.js'),'utf8');
  assert.ok(app.includes("readBackButton.onclick=()=>readBackProposal("),'speech must start only from an explicit button click');
  assert.ok(app.includes("document.getElementById('confirmCoreCommand').onclick=confirmCoreCommand"),'Core commit remains behind the explicit confirmation button');
- assert.ok(app.includes("isCaptureActive:()=>audioStartPending||!!audioRecorder||!!nativeAudioSession"),'spoken readback must be blocked while a browser or native recorder is active');
+ assert.ok(app.includes("isCaptureActive:()=>audioStartPending||!!audioRecorder||!!nativeAudioSession||!!activeRecognition||voiceSessionActive"),'spoken readback must be blocked while audio capture, one-shot dictation, or live speech recognition is active');
  assert.ok(app.includes("window.CollectorI18n?.speechLanguage?.()"),'speech language must follow the selected UI language');
  assert.ok(app.includes("stopProposalSpeech();"),'speech must stop on commit/navigation/background and before capture');
  assert.ok(speech.includes('MAX_TEXT_CHARS=2400'),'readback input must be bounded');
