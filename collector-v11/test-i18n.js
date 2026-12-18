@@ -119,3 +119,27 @@ test('Work voice dictation and audio capture messages have English translations'
  ]) assert.notEqual(I18n.t(source),source,source);
  I18n.setLanguage('ro');
 });
+
+test('voice session and interrupted audio recovery messages are localized',()=>{
+ I18n.setLanguage('en');
+ for(const source of [
+  'Oprește transcrierea live','Sesiune vocală: ','Sesiunea vocală s-a întrerupt: ',
+  ' Textul capturat până acum este păstrat pentru verificare.',
+  'Transcrierea este gata. OpenAI o interpretează și pregătește preview; nicio operație nu se salvează fără confirmare.',
+  'Nu am putut porni sesiunea vocală: ','Dictarea nu a reușit: ',' Poți încerca din nou sau poți introduce textul.',
+  'Încerc recuperarea înregistrării întrerupte…','Înregistrarea întreruptă a fost recuperată și salvată. ',
+  'Înregistrarea întreruptă a fost recuperată din ',' fragmente. Verifică redarea.',
+  'Recuperarea nu a reușit; datele parțiale au fost păstrate pentru o nouă încercare: ',
+  'Eroare la înregistrarea audio: ','eroare necunoscută',
+  'Nu s-a finalizat fișierul complet, dar există fragmente recuperabile. Apasă „Recuperează”.',
+  'Evenimentul Core a fost reverificat, iar absența înregistrării audio a fost confirmată independent.',
+  'Înregistrarea a intrat deja în procesare (','). Sursa este păstrată pentru recovery; ștergerea este blocată până la commit-ul verificat.',
+  'Această înregistrare nu are niciun checkpoint de procesare. O ștergi definitiv fără transcriere sau salvare în Core?',
+  'Înregistrarea neprocesată a fost ștearsă și absența ei a fost confirmată independent.',
+  'Nu am putut confirma ștergerea. Înregistrarea este păstrată sau necesită recovery: ',
+  'Stocarea transcriptelor nu este disponibilă. Audio-ul original a fost păstrat.',
+  'Am reutilizat transcriptul salvat pentru această înregistrare; nu am retranscris audio-ul. AI va interpreta acum.',
+  'Procesarea nu a putut fi finalizată: ',' Audio-ul original este păstrat.'
+ ]) assert.notEqual(I18n.t(source),source,source);
+ I18n.setLanguage('ro');
+});
