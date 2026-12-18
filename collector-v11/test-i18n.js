@@ -142,6 +142,9 @@ test('voice session and interrupted audio recovery messages are localized',()=>{
   'Procesarea nu a putut fi finalizată: ',' Audio-ul original este păstrat.'
  ]) assert.notEqual(I18n.t(source),source,source);
 
+ I18n.setLanguage('ro');
+});
+
 test('OpenAI interpretation preview, clarification and audio recovery UI are localized',()=>{
  I18n.setLanguage('en');
  for(const source of [
@@ -183,5 +186,3 @@ test('OpenAI interpretation preview, clarification and audio recovery UI are loc
  I18n.setLanguage('ro');
 });
 
- I18n.setLanguage('ro');
-});
