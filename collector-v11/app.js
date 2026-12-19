@@ -822,7 +822,8 @@ document.getElementById('cloudAccountLinkForm')?.addEventListener('submit',async
  const email=document.getElementById('cloudAccountEmail').value,password=document.getElementById('cloudAccountPassword').value;
  status.textContent='Asociez emailul contului cloud curent…';
  try{const account=await window.CollectorAuth.linkEmailPassword(email,password);document.getElementById('cloudAccountPassword').value='';
-  status.textContent='Contul curent este asociat cu '+account.email+'. Verifică emailul dacă Supabase solicită confirmare.';
+  if(account.pendingEmailConfirmation){status.textContent='Am trimis un email de confirmare la '+account.email+'. Deschide linkul primit, revino în Collector și introdu din nou aceeași adresă și parola pentru finalizarea asocierii.';}
+  else{status.textContent='Contul '+account.email+' este confirmat și parola a fost setată. Acum poți recupera abonamentul cu acest cont.';}
   await refreshSubscriptionStatus();await refreshAIProviderStatus();
  }catch(error){status.textContent='Nu am putut asocia contul: '+error.message}
 });
