@@ -97,7 +97,7 @@ function fixture(){
   CollectorAuthBundle:{createSecureStorageAdapter:()=>secureAdapter},
   CollectorProtectedSQLiteBackup:Backup,CollectorSQLiteProtectedMigration:Migration
  };
- return {root,values,files,secureValues,databases,notifications,deliveredNotifications,audioStore,filesystem,storage,secureStorage,sqlite};
+ return {root,values,files,secureValues,databases,notifications,deliveredNotifications,notificationListeners,audioStore,filesystem,storage,secureStorage,sqlite};
 }
 
 test('device acceptance runner exercises native storage, files, secure keys, reminders, audio and SQLite recovery',async()=>{
@@ -120,6 +120,7 @@ test('device acceptance runner exercises native storage, files, secure keys, rem
  ]);
  assert.equal(x.notifications.size,0,'test notification must be cancelled');
  assert.equal(x.deliveredNotifications.size,0,'delivered test notification must be removed from the notification center');
+ assert.equal(x.notificationListeners.size,0,'temporary native notification listener must be removed after the test');
  assert.equal(x.databases.size,0,'scratch SQLite database must be deleted');
  assert.equal(x.secureValues.size,0,'all synthetic SecureStorage values must be removed');
  assert.equal([...x.files.keys()].some(path=>path.startsWith('collector-device-acceptance/')),false,'Filesystem probe file must be deleted');
@@ -137,5 +138,6 @@ test('device acceptance continues independent checks and reports microphone deni
  assert.equal(report.results.at(-1).status,'PASS','SQLite acceptance must run even when microphone permission is denied');
  assert.equal(x.notifications.size,0);
  assert.equal(x.deliveredNotifications.size,0);
+ assert.equal(x.notificationListeners.size,0);
  assert.equal(x.databases.size,0);
 });
