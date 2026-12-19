@@ -158,3 +158,44 @@ Tarifele Standard pentru `gpt-6.1-terra` și `gpt-6-luna` au fost corectate la v
 6. **Produs:** sync multi-device și cloud backup nu sunt implementate; TTS complet nu este validat; limbile disponibile rămân română și engleză, cu acoperire UI încă incompletă.
 
 PR #55 rămâne Draft. `main` nu a fost modificat; nu s-a făcut merge, deploy, billing live sau activare a criptării SQLite.
+
+
+
+## Re-audit checkpoint — 19 decembrie 2026
+
+**HEAD verificat:** `0c9b8665f33be611edf8ad42c76d04c278cc506b`.
+
+### Corecție: toolchain nativ reproductibil
+
+Constatarea mai veche potrivit căreia lockfile-ul nu includea dependențele native tranzitive este depășită:
+- `collector-v11/package.json` declară versiunile exacte pentru cele 12 dependențe native/toolchain directe.
+- `collector-v11/package-lock.json` folosește lockfileVersion 3 și conține 177 de intrări de pachete, inclusiv graful tranzitiv și integrity hashes.
+- Scriptul `mobile:install-toolchain` execută `npm ci --no-audit --no-fund`, urmat de `mobile:verify-toolchain`.
+- Verificatorul compară versiunea instalată, `package.json`, intrarea root din lockfile, versiunea pachetului, URL HTTPS și SHA-512 integrity.
+- Workflow-urile Android și iOS rulează `npm ci` și verificarea toolchain-ului înainte de build.
+
+Prin urmare, **lockfile-ul complet nu mai este un blocker activ**. Actualizările de dependențe trebuie să păstreze manifestul, lockfile-ul și testul de verificare sincronizate.
+
+### CI pe același HEAD
+
+- Quality Suite run `50473974525`: **PASS**.
+- Cloud API run `50473974399`: **PASS**.
+- Mobile Build run `50473974387`: **în execuție la ultima verificare**.
+  - iOS Simulator build și smoke test instalare/pornire: **PASS**.
+  - Android debug APK build: **PASS**.
+  - Android API 35 emulator install/launch smoke: **în execuție**; nu este încă un rezultat PASS.
+
+### Restanțe confirmate
+
+1. **Android smoke test:** așteaptă finalizarea testului de instalare/pornire pe emulator și inspectează logul dacă eșuează.
+2. **Dispozitive fizice Android/iOS:** rulează scenariile D01–D12 din `PHYSICAL-DEVICE-ACCEPTANCE.md`; CI simulator/emulator nu înlocuiește testarea hardware reală.
+3. **SQLite:** migrare DB v7, backup/recovery, întreruperi, wrong/missing key, storage pressure și Core replay pe telefoane reale. Toate flag-urile de criptare rămân OFF.
+4. **Audio și notificări:** captură lungă, background/restart, playback, Bluetooth, permisiuni, Doze/Focus și reboot pe dispozitive reale.
+5. **Servicii externe:** staging Supabase, Auth/RLS/RPC, Cloud API HTTPS, OpenAI Recall/interpret/transcribe E2E și limite de cost.
+6. **Billing:** RevenueCat sandbox matrix pentru purchase, restore, renewal, cancellation, refund, expiration, grace period și account recovery.
+7. **Distribuție și conformitate:** AAB/IPA semnate, Privacy/Terms/GDPR final, store declarations, suport și observability.
+8. **Limitări de produs:** sync multi-device și cloud backup nu sunt implementate; TTS end-to-end și comportamentul complet al memoriei/reminderelor necesită validare suplimentară.
+
+### Control de siguranță
+
+PR #55 rămâne Draft/open. `main` nu a fost modificat. Nu s-a făcut merge, deploy, billing live sau activare a criptării SQLite. Niciun rezultat de test pe dispozitiv fizic nu este pretins.
