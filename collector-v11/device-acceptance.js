@@ -201,9 +201,17 @@
     }});
     status.textContent='Rezultat: '+report.passed+' PASS, '+report.failed+' FAIL. Platformă: '+report.platform+'.';
     download.disabled=false;
-   }catch(error){status.textContent='Rularea testelor a eșuat: '+String(error?.message||error)}
+    if(config.deviceAcceptanceAutoRunEnabled===true)root.console?.info?.('COLLECTOR_DEVICE_ACCEPTANCE_RESULT '+JSON.stringify(report));
+   }catch(error){
+    status.textContent='Rularea testelor a eșuat: '+String(error?.message||error);
+    if(config.deviceAcceptanceAutoRunEnabled===true)root.console?.error?.('COLLECTOR_DEVICE_ACCEPTANCE_ERROR '+String(error?.message||error));
+   }
    finally{button.disabled=false}
   });
+  if(config.deviceAcceptanceAutoRunEnabled===true){
+   status.textContent='Testele native vor porni automat pentru verificarea CI…';
+   root.setTimeout(()=>button.click(),1500);
+  }
   download.addEventListener('click',()=>{
    if(!report)return;
    const blob=new Blob([JSON.stringify(report,null,2)],{type:'application/json'});
