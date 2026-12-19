@@ -67,7 +67,7 @@ function fixture(){
   },
   async getPending(){return {notifications:[...notifications.values()]}},
   async getDeliveredNotifications(){
-   for(const [id,item] of notifications){deliveredNotifications.set(id,item);notifications.delete(id)}
+   for(const [id,item] of notifications)deliveredNotifications.set(id,item);
    return {notifications:[...deliveredNotifications.values()]}
   },
   async removeDeliveredNotifications({notifications:items}){for(const item of items)deliveredNotifications.delete(item.id)},
