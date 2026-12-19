@@ -73,7 +73,25 @@ async function buildMobile(outDir=path.join(ROOT,'www')){
    await fs.mkdir(vendorDir,{recursive:true});
    await fs.copyFile(bridge.source,path.join(vendorDir,bridge.file));
    if(!html.includes(bridge.marker))throw new Error('Nu găsesc punctul de încărcare pentru pluginul '+bridge.file+'.');
-   html=html.replace(bridge.marker,'<script src="vendor/'+bridge.file+'"></script>'+bridge.marker);
+   if(bridge.file==='capacitor-filesystem.js'){
+    // Filesystem 8.1.x emits a UMD bridge with an external "synapse" global.
+    // Bundle the exact pinned dependency under that global name before loading the plugin.
+    const synapseEntry=path.join(ROOT,'node_modules','@capacitor','synapse','dist','synapse.mjs');
+    await fs.access(synapseEntry);
+    const esbuild=require('esbuild');
+    await esbuild.build({
+     entryPoints:[synapseEntry],
+     bundle:true,
+     platform:'browser',
+     format:'iife',
+     globalName:'synapse',
+     target:['es2020'],
+     outfile:path.join(vendorDir,'capacitor-synapse.js')
+    });
+    html=html.replace(bridge.marker,'<script src="vendor/capacitor-synapse.js"></script><script src="vendor/'+bridge.file+'"></script>'+bridge.marker);
+   }else{
+    html=html.replace(bridge.marker,'<script src="vendor/'+bridge.file+'"></script>'+bridge.marker);
+   }
   }catch(error){
    if(error.code!=='ENOENT')throw error;
   }
@@ -84,9 +102,10 @@ async function buildMobile(outDir=path.join(ROOT,'www')){
  const revenueCatAppleApiKey=String(process.env.COLLECTOR_REVENUECAT_APPLE_API_KEY||'').trim();
  const revenueCatGoogleApiKey=String(process.env.COLLECTOR_REVENUECAT_GOOGLE_API_KEY||'').trim();
  const deviceAcceptanceEnabled=String(process.env.COLLECTOR_DEVICE_ACCEPTANCE||'').toLowerCase()==='true';
+ const deviceAcceptanceAutoRunEnabled=String(process.env.COLLECTOR_DEVICE_ACCEPTANCE_AUTORUN||'').toLowerCase()==='true';
  if(apiBaseUrl&&!/^https:\/\/[a-z0-9.-]+(?::\d+)?(?:\/.*)?$/i.test(apiBaseUrl))throw new Error('COLLECTOR_API_BASE_URL trebuie să fie un URL HTTPS valid.');
  if(supabaseUrl&&!/^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(supabaseUrl))throw new Error('COLLECTOR_SUPABASE_URL trebuie să fie un URL HTTPS valid.');
- await fs.writeFile(path.join(target,'collector-config.js'),"(function(root){'use strict';root.CollectorConfig=Object.freeze({apiBaseUrl:"+JSON.stringify(apiBaseUrl)+",supabaseUrl:"+JSON.stringify(supabaseUrl)+",supabaseAnonKey:"+JSON.stringify(supabaseAnonKey)+",revenueCatAppleApiKey:"+JSON.stringify(revenueCatAppleApiKey)+",revenueCatGoogleApiKey:"+JSON.stringify(revenueCatGoogleApiKey)+",deviceAcceptanceEnabled:"+JSON.stringify(deviceAcceptanceEnabled)+",sqliteEncryptionEnabled:false});})(typeof window!=='undefined'?window:globalThis);\n");
+ await fs.writeFile(path.join(target,'collector-config.js'),"(function(root){'use strict';root.CollectorConfig=Object.freeze({apiBaseUrl:"+JSON.stringify(apiBaseUrl)+",supabaseUrl:"+JSON.stringify(supabaseUrl)+",supabaseAnonKey:"+JSON.stringify(supabaseAnonKey)+",revenueCatAppleApiKey:"+JSON.stringify(revenueCatAppleApiKey)+",revenueCatGoogleApiKey:"+JSON.stringify(revenueCatGoogleApiKey)+",deviceAcceptanceEnabled:"+JSON.stringify(deviceAcceptanceEnabled)+",deviceAcceptanceAutoRunEnabled:"+JSON.stringify(deviceAcceptanceAutoRunEnabled)+",sqliteEncryptionEnabled:false});})(typeof window!=='undefined'?window:globalThis);\n");
  let esbuild=null;
  try{esbuild=require('esbuild');require.resolve('@supabase/supabase-js');require.resolve('@aparajita/capacitor-secure-storage')}catch{}
  if(esbuild){
