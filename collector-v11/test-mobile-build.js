@@ -38,6 +38,9 @@ test('mobile bundle include doar activele runtime necesare',async()=>{
   assert.match(capacitorCore,/capacitorExports/,'Capacitor core IIFE must define the global expected by plugin.js bridges');
   assert.ok(html.indexOf('vendor/capacitor-core.js')>=0,'Capacitor core runtime must ship in the mobile bundle');
   assert.match(await fs.readFile(path.join(out,'collector-config.js'),'utf8'),/deviceAcceptanceAutoRunEnabled:false/,'device acceptance must not autorun in the installable tester APK');
+  const acceptanceRunner=await fs.readFile(path.join(out,'device-acceptance.js'),'utf8');
+  assert.ok(acceptanceRunner.includes("config.deviceAcceptanceAutoRunEnabled===true"),'native acceptance autorun must be gated by the dedicated CI build flag');
+  assert.ok(acceptanceRunner.includes('COLLECTOR_DEVICE_ACCEPTANCE_RESULT '),'native acceptance runner must emit a machine-readable CI result');
   for(const bridge of ['vendor/capacitor-sqlite.js','vendor/capacitor-filesystem.js','vendor/local-notifications.js','vendor/capacitor-audio-recorder.js']){
    const bridgeIndex=html.indexOf(bridge);
    if(bridgeIndex>=0)assert.ok(html.indexOf('vendor/capacitor-core.js')<bridgeIndex,'Capacitor core runtime must load before '+bridge);
@@ -365,8 +368,14 @@ test('native CI installs and launches both mobile apps on platform emulators',as
  assert.match(workflow,/name: Smoke test Android install and launch on API 35 emulator\n\s+uses: reactivecircus\/android-emulator-runner@[a-f0-9]+[^\n]*\n\s+with:\n[\s\S]*?arch: x86_64\n\s+profile: pixel_7_pro\n\s+force-avd-creation: true\n\s+emulator-boot-timeout: 1200/,'Android emulator must use a clean x86_64 Pixel 7 Pro AVD and allow a 20-minute boot');
  assert.match(workflow,/timeout 10s adb devices -l[\s\S]*timeout 15s adb logcat/,'diagnostic collection must be bounded and must not hang when ADB loses the emulator');
  const androidArtifact=workflow.indexOf('name: Upload Android debug APK');
+ const androidAcceptance=workflow.indexOf('name: Build Android native acceptance APK');
  const androidSmoke=workflow.indexOf('name: Smoke test Android install and launch on API 35 emulator');
- assert.ok(androidArtifact>=0&&androidSmoke>androidArtifact,'Android debug APK must be uploaded before the emulator smoke test so physical-device testing is not blocked by CI emulator availability');
+ assert.ok(androidArtifact>=0&&androidAcceptance>androidArtifact&&androidSmoke>androidAcceptance,'manual installable APK must be uploaded before the dedicated CI acceptance build and emulator tests');
+ assert.ok(workflow.includes('COLLECTOR_DEVICE_ACCEPTANCE_AUTORUN=true npm run mobile:build'),'Android CI must run native acceptance checks in a separate test-only bundle');
+ const smokeSource=await fs.readFile(androidScript,'utf8');
+ assert.ok(smokeSource.includes('COLLECTOR_DEVICE_ACCEPTANCE_RESULT'),'Android emulator test must wait for the real native acceptance report');
+ assert.ok(smokeSource.includes('report.failed !== 0 || report.passed !== required.length'),'Android emulator test must fail unless every native acceptance check passes');
+ assert.ok(smokeSource.includes('android.permission.RECORD_AUDIO'),'Android emulator test must grant microphone permission before recording');
  assert.ok(workflow.includes('gpu swiftshader_indirect'),'Linux emulator must use software rendering when no host GPU is exposed');
  assert.ok(workflow.includes('bash collector-v11/scripts/smoke-android-emulator.sh'),'Android workflow must install and launch the built APK');
  const androidSmokeSource=await fs.readFile(androidScript,'utf8');
