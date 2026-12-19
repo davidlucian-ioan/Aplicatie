@@ -39,7 +39,7 @@
  async function linkEmailPassword(email,password){
   if(!client||!configured)throw new Error('Activează mai întâi contul cloud.');
   const normalizedEmail=String(email||'').trim().toLowerCase(),normalizedPassword=String(password||'');
-  if(!normalizedEmail||!/^\\S+@\\S+\\.\\S+$/.test(normalizedEmail))throw new Error('Introdu o adresă de email validă.');
+  if(!normalizedEmail||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail))throw new Error('Introdu o adresă de email validă.');
   if(normalizedPassword.length<8)throw new Error('Parola trebuie să aibă cel puțin 8 caractere.');
   const current=await client.auth.getUser();
   if(current.error)throw current.error;
