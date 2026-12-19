@@ -10,6 +10,8 @@ const {buildMobile,WEB_FILES}=require('./build-mobile');
 test('app.js parses without syntax errors',async()=>{
  const app=await fs.readFile(path.join(__dirname,'app.js'),'utf8');
  assert.doesNotThrow(()=>new vm.Script(app,{filename:'app.js'}),'app.js must parse before browser tests or mobile bundling');
+ const acceptance=await fs.readFile(path.join(__dirname,'device-acceptance.js'),'utf8');
+ assert.doesNotThrow(()=>new vm.Script(acceptance,{filename:'device-acceptance.js'}),'device acceptance runner must parse before mobile bundling');
 });
 
 test('mobile bundle include doar activele runtime necesare',async()=>{
@@ -147,6 +149,8 @@ test('Android and iOS builds use the same lockfile-pinned native toolchain',asyn
  assert.match(iosSection,/run: \.\/node_modules\/\.bin\/cap add ios/);
  assert.match(iosSection,/run: \.\/node_modules\/\.bin\/cap sync ios/);
  assert.match(iosSection,/run: npm ci --no-audit --no-fund/,'iOS must install from the committed lockfile');
+ assert.match(androidSection,/COLLECTOR_DEVICE_ACCEPTANCE:\s*'true'/,'Android debug build must enable the on-device acceptance panel');
+ assert.match(iosSection,/COLLECTOR_DEVICE_ACCEPTANCE:\s*'true'/,'iOS debug build must enable the on-device acceptance panel');
  assert.match(androidSection,/run: npm run mobile:verify-toolchain && \.\/node_modules\/\.bin\/cap --version/);
  assert.match(androidSection,/run: \.\/node_modules\/\.bin\/cap add android/);
  assert.match(androidSection,/run: \.\/node_modules\/\.bin\/cap sync android/);
@@ -371,7 +375,7 @@ test('AI proposal speech readback stays opt-in, localized, and separate from Cor
 });
 
 test('native device acceptance UI is enabled only in explicit mobile test builds',async()=>{
- const root=await fs.mkdtemp(path.join(os.tmpdir(),'collector-device-acceptance-build-'));
+ const root=await fs.mkdtemp(path.join(__dirname,'.tmp-device-acceptance-build-'));
  const previous=process.env.COLLECTOR_DEVICE_ACCEPTANCE;
  try{
   process.env.COLLECTOR_DEVICE_ACCEPTANCE='true';
