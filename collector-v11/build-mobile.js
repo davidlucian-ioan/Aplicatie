@@ -51,6 +51,15 @@ async function buildMobile(outDir=path.join(ROOT,'www')){
  // Bundle native Capacitor plugin bridges only when their packages are installed.
  const indexPath=path.join(target,'index.html');
  let html=await fs.readFile(indexPath,'utf8');
+ // Capacitor's plugin.js IIFEs reference the global exported by core/dist/capacitor.js.
+ // Load the core runtime before every plugin bridge; the native bridge alone does not define capacitorExports.
+ const coreRuntime=path.join(ROOT,'node_modules','@capacitor','core','dist','capacitor.js');
+ await fs.access(coreRuntime);
+ const vendorDir=path.join(target,'vendor');
+ await fs.mkdir(vendorDir,{recursive:true});
+ await fs.copyFile(coreRuntime,path.join(vendorDir,'capacitor-core.js'));
+ if(!html.includes('<head>'))throw new Error('Nu găsesc <head> pentru runtime-ul Capacitor.');
+ html=html.replace('<head>','<head><script src="vendor/capacitor-core.js"></script>');
  const bridges=[
   {source:path.join(ROOT,'node_modules','@capacitor-community','sqlite','dist','plugin.js'),file:'capacitor-sqlite.js',marker:'<script src="storage-adapter.js?v=0.3"></script>'},
   {source:path.join(ROOT,'node_modules','@capacitor','filesystem','dist','plugin.js'),file:'capacitor-filesystem.js',marker:'<script src="audio-store.js?v=0.1"></script>'},
