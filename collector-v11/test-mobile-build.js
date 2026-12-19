@@ -34,6 +34,13 @@ test('mobile bundle include doar activele runtime necesare',async()=>{
   await assert.rejects(fs.access(path.join(out,'test-engine.js')));
   const html=await fs.readFile(path.join(out,'index.html'),'utf8');
   assert.ok(html.includes('device-acceptance.js?v=0.1'),'native device acceptance runner must be loaded after the app bootstrap');
+  const capacitorCore=await fs.readFile(path.join(out,'vendor','capacitor-core.js'),'utf8');
+  assert.match(capacitorCore,/capacitorExports/,'Capacitor core IIFE must define the global expected by plugin.js bridges');
+  assert.ok(html.indexOf('vendor/capacitor-core.js')>=0,'Capacitor core runtime must ship in the mobile bundle');
+  for(const bridge of ['vendor/capacitor-sqlite.js','vendor/capacitor-filesystem.js','vendor/local-notifications.js','vendor/capacitor-audio-recorder.js']){
+   const bridgeIndex=html.indexOf(bridge);
+   if(bridgeIndex>=0)assert.ok(html.indexOf('vendor/capacitor-core.js')<bridgeIndex,'Capacitor core runtime must load before '+bridge);
+  }
   assert.match(html,/photo-memory\.js[^"]*"><\/script><script src="image-optimizer\.js/,'photo storage and optimizer must load before app.js');
   // Regression gate: the distributable mobile bundle must not contain server-side credentials.
   const bundleFiles=[];
@@ -353,6 +360,8 @@ test('native CI installs and launches both mobile apps on platform emulators',as
  assert.ok(androidArtifact>=0&&androidSmoke>androidArtifact,'Android debug APK must be uploaded before the emulator smoke test so physical-device testing is not blocked by CI emulator availability');
  assert.ok(workflow.includes('gpu swiftshader_indirect'),'Linux emulator must use software rendering when no host GPU is exposed');
  assert.ok(workflow.includes('bash collector-v11/scripts/smoke-android-emulator.sh'),'Android workflow must install and launch the built APK');
+ const androidSmokeSource=await fs.readFile(androidScript,'utf8');
+ assert.match(androidSmokeSource,/JavaScript Error:|E\/Capacitor\/Console/,'Android smoke test must fail on WebView JavaScript errors, not only native crashes');
  assert.ok(workflow.includes('bash collector-v11/scripts/smoke-ios-simulator.sh'),'iOS workflow must install and launch the simulator app');
  assert.ok(workflow.includes('collector-android-emulator-smoke'),'Android smoke diagnostics must be retained');
  assert.ok(workflow.includes('collector-ios-simulator-smoke'),'iOS smoke diagnostics must be retained');
