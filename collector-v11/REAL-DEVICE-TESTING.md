@@ -21,9 +21,26 @@ adb shell monkey -p ro.collector.mobile 1
 
 Dacă instalarea raportează un conflict de semnătură cu o versiune instalată anterior, exportă datele de test și dezinstalează vechea versiune înainte de reinstalare. Nu dezinstala o versiune care conține date reale fără backup verificat.
 
-### Ce trebuie testat pe telefonul Android
+### Verificare automată pe Android și iPhone
 
-Completează scenariile D01–D12 din `PHYSICAL-DEVICE-ACCEPTANCE.md`. Începe cu lansare, permisiuni, recorder/playback, notificări, SecureStorage și SQLite. Nu activa criptarea SQLite; flagurile rămân OFF. Salvează modelul telefonului, versiunea Android, commit SHA, spațiul liber și logurile sanitizate.
+În buildurile debug generate de workflow, secțiunea **Audit** conține panoul **Acceptanță dispozitiv (build de test)**.
+
+1. Instalează buildul de test și deschide Collector.
+2. Intră în **Audit** și caută panoul de acceptanță.
+3. Rulează **Rulează testele native**. Acordă permisiunile solicitate pentru notificări și microfon.
+4. Așteaptă raportul și descarcă **Raport JSON**. Raportul include platforma, numele fiecărui test, PASS/FAIL și durata.
+5. Atașează raportul la PR #55 împreună cu modelul dispozitivului, versiunea OS și commitul instalat.
+
+Panoul verifică:
+- SQLite-ul Collector curent printr-o cheie temporară (scriere, readback, ștergere verificată).
+- Filesystem app-private (scriere/citire/ștergere), SecureStorage și permisiunile.
+- Local Notifications (schedule, getPending, cancel).
+- O înregistrare AAC de aproximativ 2 secunde, salvată în AudioStore, citită înapoi și apoi ștearsă.
+- Migrare, snapshot criptat, corupere sintetică și recovery tranzacțional într-o **bază SQLite temporară separată**, care este ștearsă la final.
+
+Testul de notificări programează o notificare la câteva minute în viitor și o anulează imediat; nu ar trebui să emită un reminder. Testul audio folosește microfonul și șterge înregistrarea de test. Testul migrare/recovery nu atinge baza Collector existentă. Dacă un test eșuează, raportul păstrează detaliul erorii; nu repeta testul audio dacă există deja o sesiune întreruptă până când aceasta nu este recuperată.
+
+Panoul automat nu înlocuiește scenariile extinse D01–D12 din `PHYSICAL-DEVICE-ACCEPTANCE.md` (force-stop, reboot, spațiu redus, lifecycle, v7 upgrade). Nu activa criptarea SQLite; flagurile rămân OFF. Salvează modelul telefonului, versiunea Android, commit SHA, spațiul liber și logurile sanitizate.
 
 ## iPhone — instalare locală cu Xcode și semnare de dezvoltare
 
@@ -38,7 +55,7 @@ Pe un Mac:
    cd collector-v11
    npm ci
    npm run mobile:verify-toolchain
-   npm run mobile:build
+   COLLECTOR_DEVICE_ACCEPTANCE=true npm run mobile:build
    npx cap add ios
    node configure-native-projects.js ios
    npx cap sync ios
