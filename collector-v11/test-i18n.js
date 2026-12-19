@@ -293,11 +293,17 @@ test('English search placeholders and Work command example are localized',()=>{
  I18n.setLanguage('ro');
 });
 
-test('every literal app.js translation key exists in the English catalog',()=>{
+test('every literal runtime UI translation key exists in the English catalog',()=>{
  const fs=require('node:fs');
- const app=fs.readFileSync(require('node:path').join(__dirname,'app.js'),'utf8');
- const literals=[...app.matchAll(/\btr\(\s*'((?:\\.|[^'\\])*)'\s*\)/g)]
-  .map(match=>match[1].replace(/\\'/g,"'").replace(/\\n/g,'\n').replace(/\\\\/g,'\\'));
- const missing=[...new Set(literals)].filter(key=>!I18n.hasTranslation(key,'en'));
- assert.deepEqual(missing,[], 'Missing English translations for app.js tr() literals:\n'+missing.map(key=>' - '+key).join('\n'));
+ const paths=['app.js','reminders.js'];
+ const missing=[];
+ for(const file of paths){
+  const source=fs.readFileSync(require('node:path').join(__dirname,file),'utf8');
+  const literals=[...source.matchAll(/(?:\btr|\bI18n\.t)\(\s*'((?:\\.|[^'\\])*)'\s*\)/g)]
+   .map(match=>match[1].replace(/\\'/g,"'").replace(/\\n/g,'\n').replace(/\\\\/g,'\\'));
+  for(const key of new Set(literals)){
+   if(!I18n.hasTranslation(key,'en'))missing.push(file+': '+key);
+  }
+ }
+ assert.deepEqual(missing,[], 'Missing English translations for runtime UI literals:\n'+missing.map(key=>' - '+key).join('\n'));
 });
