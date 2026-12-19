@@ -34,11 +34,11 @@ Dacă instalarea raportează un conflict de semnătură cu o versiune instalată
 Panoul verifică:
 - SQLite-ul Collector curent printr-o cheie temporară (scriere, readback, ștergere verificată).
 - Filesystem app-private (scriere/citire/ștergere), SecureStorage și permisiunile.
-- Local Notifications (schedule, getPending, cancel).
+- Local Notifications: cere permisiunea, programează o notificare sintetică la 4 secunde, verifică livrarea în centrul nativ și elimină doar acea notificare; verifică apoi că nu a rămas pending sau delivered.
 - O înregistrare AAC de aproximativ 2 secunde, salvată în AudioStore, citită înapoi și apoi ștearsă.
 - Migrare, snapshot criptat, corupere sintetică și recovery tranzacțional într-o **bază SQLite temporară separată**, care este ștearsă la final.
 
-Testul de notificări programează o notificare la câteva minute în viitor și o anulează imediat; nu ar trebui să emită un reminder. Testul audio folosește microfonul și șterge înregistrarea de test. Testul migrare/recovery nu atinge baza Collector existentă. Dacă un test eșuează, raportul păstrează detaliul erorii; nu repeta testul audio dacă există deja o sesiune întreruptă până când aceasta nu este recuperată.
+Testul de notificări programează o notificare sintetică la aproximativ 4 secunde, așteaptă livrarea confirmată de API-ul nativ și o elimină individual după verificare. Testul verifică și evenimentul foreground când sistemul îl emite; nu curăță alte notificări ale utilizatorului. Testul audio folosește microfonul și șterge înregistrarea de test. Testul migrare/recovery nu atinge baza Collector existentă. Dacă un test eșuează, raportul păstrează detaliul erorii; nu repeta testul audio dacă există deja o sesiune întreruptă până când aceasta nu este recuperată.
 
 Panoul automat nu înlocuiește scenariile extinse D01–D12 din `PHYSICAL-DEVICE-ACCEPTANCE.md` (force-stop, reboot, spațiu redus, lifecycle, v7 upgrade). Nu activa criptarea SQLite; flagurile rămân OFF. Salvează modelul telefonului, versiunea Android, commit SHA, spațiul liber și logurile sanitizate.
 
