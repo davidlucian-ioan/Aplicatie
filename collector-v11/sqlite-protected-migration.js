@@ -115,10 +115,10 @@
    const snapshot=await backupStore.readSnapshot({backupId}),options={database};await sqlite.beginTransaction(options);
    let restored=0;
    try{
-    await sqlite.run({database,statement:'DELETE FROM '+TABLE,values:[]});
+    await sqlite.run({database,statement:'DELETE FROM '+TABLE,values:[],transaction:false});
     for await(const row of snapshot.rows){
      const valid=validRow(row);
-     await sqlite.run({database,statement:'INSERT INTO '+TABLE+' (key,value) VALUES (?,?)',values:[valid.key,valid.value]});
+     await sqlite.run({database,statement:'INSERT INTO '+TABLE+' (key,value) VALUES (?,?)',values:[valid.key,valid.value],transaction:false});
      restored++;
     }
     await sqlite.commitTransaction(options);
