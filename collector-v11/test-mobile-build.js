@@ -338,7 +338,8 @@ test('native CI installs and launches both mobile apps on platform emulators',as
   }
  }
  assert.ok(workflow.includes('reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d'),'Android smoke test must use the pinned emulator-runner action');
- assert.match(workflow,/name: Smoke test Android install and launch on API 35 emulator\n\s+uses: reactivecircus\/android-emulator-runner@[a-f0-9]+[^\n]*\n\s+with:\n[\s\S]*?disable-linux-hw-accel: false\n\s+emulator-boot-timeout: 900/,'hosted Linux runners must keep TCG fallback enabled and allow a 15-minute software boot');
+ assert.match(workflow,/  android:\n\s+name: Android debug APK\n\s+# macOS provides hardware virtualization; hosted Linux runners cannot reliably boot this AVD\.\n\s+runs-on: macos-26/,'Android emulator smoke test must run on a macOS host with hardware virtualization');
+ assert.match(workflow,/name: Smoke test Android install and launch on API 35 emulator\n\s+uses: reactivecircus\/android-emulator-runner@[a-f0-9]+[^\n]*\n\s+with:\n[\s\S]*?arch: arm64-v8a\n\s+emulator-boot-timeout: 900/,'Android emulator must use the native Apple Silicon system image and allow a 15-minute boot');
  assert.ok(workflow.includes('bash collector-v11/scripts/smoke-android-emulator.sh'),'Android workflow must install and launch the built APK');
  assert.ok(workflow.includes('bash collector-v11/scripts/smoke-ios-simulator.sh'),'iOS workflow must install and launch the simulator app');
  assert.ok(workflow.includes('collector-android-emulator-smoke'),'Android smoke diagnostics must be retained');
