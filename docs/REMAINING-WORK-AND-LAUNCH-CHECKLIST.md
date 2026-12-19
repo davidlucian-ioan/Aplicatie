@@ -1,9 +1,9 @@
 # Collector — Remaining Work and Launch Checklist
 
-Last reviewed: 2026-12-12  
+Last reviewed: 2026-12-19  
 Tracking branch: `feature/openai-provider-integration`  
 Pull request: [#55](https://github.com/davidlucian-ioan/Aplicatie/pull/55)  
-Reviewed HEAD: `48c398eaa3c82c02bf8da5f3498b11a4d1617247`
+Reviewed HEAD: `551f6b689c5bf0f8fed36e6805df7b9bab857685`
 
 > This is a delivery checklist, not a claim that the items below are already implemented or validated. Update each item only after inspecting the implementation and recording test evidence. Keep work on the feature branch; do not merge, deploy, publish, or run real billing without explicit approval.
 
@@ -11,9 +11,9 @@ Reviewed HEAD: `48c398eaa3c82c02bf8da5f3498b11a4d1617247`
 
 At the reviewed HEAD, the following PR-triggered workflows completed successfully:
 
-- Cloud API + container — run [#48964981137](https://github.com/davidlucian-ioan/Aplicatie/actions/runs/48964981137)
-- Quality Suite — run [#48964981115](https://github.com/davidlucian-ioan/Aplicatie/actions/runs/48964981115): 571 Node tests, 52 Chromium E2E, 51 Firefox E2E, and 51 WebKit E2E passed; zero failures.
-- Mobile Build — run [#48964981096](https://github.com/davidlucian-ioan/Aplicatie/actions/runs/48964981096): Android debug APK and iOS simulator build passed.
+- Cloud API + container — run [#50511957162](https://github.com/davidlucian-ioan/Aplicatie/actions/runs/50511957162): PASS.
+- Quality Suite — run [#50511957192](https://github.com/davidlucian-ioan/Aplicatie/actions/runs/50511957192): Node/Core, invariants, Replay benchmark, Chromium, Firefox and WebKit passed; nightly Stryker mutation baseline was skipped by workflow policy.
+- Mobile Build — run [#50511957216](https://github.com/davidlucian-ioan/Aplicatie/actions/runs/50511957216): Android debug APK, Android API 35 emulator install/launch smoke, iOS Simulator build and iOS simulator install/launch smoke all passed.
 
 CI success validates the automated checks represented by those workflows. It does **not** prove production service configuration, physical-device behavior, store transactions, security certification, or launch readiness.
 
@@ -21,8 +21,8 @@ CI success validates the automated checks represented by those workflows. It doe
 
 ### P0 — Release blockers / reliability
 
-- [ ] **Reproducible mobile builds:** Android debug APK and iOS simulator builds pass on CI. Still open: mobile Capacitor/native packages are installed by a separate `npm install --no-save --no-package-lock` step, so their transitive dependency graph is not fully lockfile-reproducible. Move the native toolchain into a committed lockfile and pin/document Node, npm, Java, Gradle and Xcode before release.
-- [ ] **SQLite at-rest protection:** assess current storage threat model and platform support; design secure key generation/storage and a versioned, recoverable migration to encrypted storage (e.g. SQLCipher if compatible). Do not enable encryption by simply flipping a setting.
+- [x] **Reproducible mobile builds:** closed for the current toolchain. `collector-v11/package.json` pins the direct native/toolchain dependencies; `package-lock.json` contains the transitive graph and integrity hashes; `mobile:install-toolchain` uses `npm ci`; `mobile:verify-toolchain` checks manifest/lockfile/installed versions and integrity. Android and iOS CI run the verifier before build. Revalidate this invariant whenever dependencies change; pinning hosted Java/Gradle/Xcode runner images remains an operational release consideration.
+- [ ] **SQLite at-rest protection:** protected snapshot/restore, native secure-key storage and recovery safeguards are integrated and covered by automated tests. Encryption feature flags remain OFF. Physical Android/iOS acceptance is still required for existing DB v7 migration, wrong/missing keys, interrupted restore, storage pressure and Core replay before activation.
 - [ ] **Recovery and data integrity:** exercise interrupted writes, app termination, schema upgrades, corrupt/partial local state, and recovery paths; add regression tests.
 - [ ] **Deletion guarantees:** verify account deletion and local data deletion across Core journal, attachments, cached AI context, cloud records, and provider identity; document what cannot be deleted by Collector (e.g. store subscription records).
 - [ ] **Secrets and dependency audit:** confirm no provider/service-role secrets are bundled in mobile or web artifacts; review dependency vulnerabilities, permissions, logging, and sensitive-data redaction.
@@ -106,3 +106,17 @@ Collector is not a permanent audio recorder. Audio is temporary input for AI int
 `capture audio → AI transcription/interpretation → structured proposal → user preview/confirmation → deterministic Core write`
 
 Do not send full audio archives or the entire event journal to the AI provider by default. Keep context minimized and allowlisted.
+
+
+## 9. Revalidation — 2026-12-19
+
+- Verified PR #55 head: `551f6b689c5bf0f8fed36e6805df7b9bab857685`.
+- Cloud API run `50511957162`: PASS (authenticated API tests + container build).
+- Quality Suite run `50511957192`: PASS (Core/AI, generated invariants, phase-2 regressions, Replay benchmark, Chromium, Firefox, WebKit). Nightly Stryker mutation steps were skipped by workflow policy, not failed.
+- Mobile Build run `50511957216`: PASS. Android debug APK and native acceptance APK built; API 35 emulator install/launch smoke passed. iOS simulator build and install/launch smoke passed.
+- All job steps completed without failures. This validates CI emulator/simulator acceptance only; it does not replace physical-device testing.
+- PR remains open/draft/unmerged. No production deployment, live billing, physical-device acceptance, or SQLite encryption activation is claimed.
+
+## 10. Still requiring external access or physical devices
+
+The remaining unchecked items below are not safe to mark complete from repository CI alone: real Android/iPhone acceptance (audio/background, notifications/Doze/Focus, SQLite key lifecycle and recovery), Supabase staging configuration and security tests, OpenAI live Recall/interpret/transcribe acceptance with an authorized budget, RevenueCat Apple/Google sandbox lifecycle, signed AAB/IPA release candidates, privacy/legal review, and production monitoring/backup/rollback. Sync/cloud backup and complete TTS remain product gaps unless separately scoped and implemented.
