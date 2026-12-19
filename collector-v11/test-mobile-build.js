@@ -339,7 +339,9 @@ test('native CI installs and launches both mobile apps on platform emulators',as
  }
  assert.ok(workflow.includes('reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d'),'Android smoke test must use the pinned emulator-runner action');
  assert.match(workflow,/  android:\n\s+name: Android debug APK\n\s+# Ubuntu hosted runners provide KVM for the x86_64 Android emulator\.\n\s+runs-on: ubuntu-24\.04/,'Android emulator smoke test must run on an Ubuntu host with KVM support');
- assert.match(workflow,/name: Smoke test Android install and launch on API 35 emulator\n\s+uses: reactivecircus\/android-emulator-runner@[a-f0-9]+[^\n]*\n\s+with:\n[\s\S]*?arch: x86_64\n\s+emulator-boot-timeout: 900/,'Android emulator must use the x86_64 KVM system image and allow a 15-minute boot');
+ assert.match(workflow,/name: Enable KVM group permissions\n\s+run: \|\n[\s\S]*?udevadm control --reload-rules[\s\S]*?udevadm trigger --name-match=kvm[\s\S]*?test -r \/dev\/kvm && test -w \/dev\/kvm/,'Linux emulator CI must configure readable/writable KVM access before boot');
+ assert.match(workflow,/name: Smoke test Android install and launch on API 35 emulator\n\s+uses: reactivecircus\/android-emulator-runner@[a-f0-9]+[^\n]*\n\s+with:\n[\s\S]*?arch: x86_64\n\s+profile: pixel_7_pro\n\s+force-avd-creation: true\n\s+emulator-boot-timeout: 1200/,'Android emulator must use a clean x86_64 Pixel 7 Pro AVD and allow a 20-minute boot');
+ assert.match(workflow,/timeout 10s adb devices -l[\s\S]*timeout 15s adb logcat/,'diagnostic collection must be bounded and must not hang when ADB loses the emulator');
  const androidArtifact=workflow.indexOf('name: Upload Android debug APK');
  const androidSmoke=workflow.indexOf('name: Smoke test Android install and launch on API 35 emulator');
  assert.ok(androidArtifact>=0&&androidSmoke>androidArtifact,'Android debug APK must be uploaded before the emulator smoke test so physical-device testing is not blocked by CI emulator availability');
