@@ -19,7 +19,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: collector-${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  # Isolate each commit so a hung emulator diagnostic on an older SHA cannot block a newer installable APK.
+  group: collector-${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
