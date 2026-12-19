@@ -381,6 +381,10 @@ test('native CI installs and launches both mobile apps on platform emulators',as
  assert.ok(smokeSource.includes('report.failed !== 0 || report.passed !== required.length'),'Android emulator test must fail unless every native acceptance check passes');
  assert.ok(smokeSource.includes('android.permission.RECORD_AUDIO'),'Android emulator test must grant microphone permission before recording');
  assert.ok(workflow.includes('gpu swiftshader_indirect'),'Linux emulator must use software rendering when no host GPU is exposed');
+ const imageProvision=workflow.slice(workflow.indexOf('name: Preinstall Android API 35 x86_64 system image with retry'),workflow.indexOf('name: Smoke test Android install and launch on API 35 emulator'));
+ assert.match(imageProvision,/for attempt in 1 2 3/,'Android system image install must retry transient/corrupt SDK downloads');
+ assert.ok(imageProvision.includes('Pkg.Path=system-images;android-35;google_apis;x86_64'),'Android emulator image must be verified before launch');
+ assert.ok(imageProvision.includes('rm -rf "$image_dir"'),'corrupt partial system images must be removed before retry');
  assert.ok(workflow.includes('bash collector-v11/scripts/smoke-android-emulator.sh'),'Android workflow must install and launch the built APK');
  const androidSmokeSource=await fs.readFile(androidScript,'utf8');
  assert.match(androidSmokeSource,/JavaScript Error:|E\/Capacitor\/Console/,'Android smoke test must fail on WebView JavaScript errors, not only native crashes');
