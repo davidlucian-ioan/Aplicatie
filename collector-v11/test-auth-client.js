@@ -5,16 +5,16 @@ require('./auth-client');
 
 const root=globalThis;
 const previous={config:root.CollectorConfig,bundle:root.CollectorAuthBundle,localStorage:root.localStorage,fetch:root.fetch};
-let values=new Map(),created=0,signedOut=0;
+let values=new Map(),created=0,signedOut=0,authUser=null,userUpdates=[];
 function setup(){
- values=new Map();created=0;signedOut=0;
+ values=new Map();created=0;signedOut=0;userUpdates=[];authUser={id:'user-1',is_anonymous:true,email:null,email_confirmed_at:null};
  root.localStorage={getItem:key=>values.get(key)||null,setItem:(key,value)=>values.set(key,String(value)),removeItem:key=>values.delete(key)};
  root.CollectorConfig={supabaseUrl:'https://project.supabase.co',supabaseAnonKey:'anon-public',apiBaseUrl:'https://api.example.test'};
  root.CollectorAuthBundle={createClient:()=>{created++;let session=null;return {auth:{
   async getSession(){return {data:{session},error:null}},
   async signInAnonymously(){session={access_token:'access-token',user:{id:'user-1',is_anonymous:true}};return {data:{session},error:null}},
-  async getUser(){return {data:{user:{id:'user-1'}},error:null}},
-  async updateUser({email}){return {data:{user:{id:'user-1',email,is_anonymous:false}},error:null}},
+  async getUser(){return {data:{user:{...authUser}},error:null}},
+  async updateUser(attributes){userUpdates.push({...attributes});if(attributes.email)authUser={...authUser,email:attributes.email};if(attributes.password)authUser={...authUser,is_anonymous:false};return {data:{user:{...authUser}},error:null}},
   async signInWithPassword({email}){session={access_token:'signed-in-token',user:{id:'stable-user-id',email,is_anonymous:false}};return {data:{session,user:session.user},error:null}},
   async signOut(){signedOut++;session=null;return {error:null}}
  }}}};
@@ -46,10 +46,15 @@ test('account deletion calls authenticated backend and persists opt-out',async()
  assert.equal(root.CollectorAuth.isOptedOut(),true);assert.equal(signedOut,1);
 });
 
-test('anonymous account can be linked to email and password without changing its user id',async()=>{
+test('anonymous account verifies email before setting password without changing its user id',async()=>{
  setup();await root.CollectorAuth.initialize(root.CollectorConfig);
- const result=await root.CollectorAuth.linkEmailPassword('person@example.com','strong-password');
- assert.equal(result.userId,'user-1');assert.equal(result.email,'person@example.com');assert.equal(result.isAnonymous,false);
+ const pending=await root.CollectorAuth.linkEmailPassword('person@example.com','strong-password');
+ assert.equal(pending.userId,'user-1');assert.equal(pending.email,'person@example.com');assert.equal(pending.pendingEmailConfirmation,true);
+ assert.deepEqual(userUpdates,[{email:'person@example.com'}]);
+ authUser={...authUser,is_anonymous:false,email_confirmed_at:'2026-12-19T12:00:00.000Z'};
+ const linked=await root.CollectorAuth.linkEmailPassword('person@example.com','strong-password');
+ assert.equal(linked.userId,'user-1');assert.equal(linked.email,'person@example.com');assert.equal(linked.isAnonymous,false);assert.equal(linked.pendingEmailConfirmation,false);
+ assert.deepEqual(userUpdates,[{email:'person@example.com'},{password:'strong-password'}]);
 });
 test('existing account can sign in and returns its stable user id',async()=>{
  setup();await root.CollectorAuth.initialize(root.CollectorConfig);
