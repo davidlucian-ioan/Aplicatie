@@ -50,7 +50,7 @@ CI success validates the automated checks represented by those workflows. It doe
 
 - [ ] Create/configure a dedicated staging project and production project.
 - [x] Apply and verify billing/AI migrations 001–005, RLS state, table grants, and privileged RPC permissions on Supabase project `jmipgihhyqtzxtwgwxqe`.
-- [ ] Verify Auth provider settings (Anonymous + Email/Password), email confirmation/redirect URLs, password/account recovery, and account deletion with a real test account.
+- [ ] Verify Auth provider settings (Anonymous sign-ins + Manual Linking; Email/Password is enabled by default), email confirmation/redirect URLs, password/account recovery, and account deletion with a real test account.
 - [ ] Configure HTTPS hosting, environment-specific server secrets, health checks, logs, backups, and monitoring.
 - [ ] Confirm OpenAI credentials remain server-side; validate model selection, budget limits, rate limits, timeout behavior, and spend alerts.
 - [ ] Run staging security checks against unauthorized access, cross-account data access, replay/idempotency, and deletion.
@@ -143,6 +143,14 @@ The remaining unchecked items below are not safe to mark complete from repositor
 - Supabase project `jmipgihhyqtzxtwgwxqe` is active in `eu-west-2`; public project URL and publishable client key are now the defaults in `collector-v11/collector-config.js` and `build-mobile.js`. The publishable key is intentionally client-visible; no service-role or secret key is included.
 - Mobile bundle test now asserts the default Supabase URL/key are present while the API base URL remains empty and SQLite encryption remains disabled.
 - Billing/AI migrations 001–003 plus grants/index corrections 004–005 are applied. RLS is enabled; client roles have no direct access to billing tables; service-role RPC access was checked.
-- Supabase Auth provider toggles and email redirect configuration have not been verified through a real sign-up/confirmation/recovery flow. Enable Anonymous sign-in and confirm Email/Password in the Supabase Dashboard before device testing.
+- Supabase Auth provider toggles and email redirect configuration have not been verified through a real sign-up/confirmation/recovery flow. Enable Anonymous sign-ins and Manual Linking in the Supabase Dashboard before device testing; Email/Password is enabled by default. Keep email confirmation enabled.
 - `COLLECTOR_API_BASE_URL` remains unset. Cloud API has not been deployed; server-only secrets (service-role key, OpenAI key, RevenueCat webhook secret) are not in Git and must be configured in the chosen HTTPS host secret manager.
 - Current branch checkpoint before CI revalidation: `e443ed18b71b20373b6bfff88f8762b16a34061b`. PR #55 remains draft/open/unmerged. Do not mark live Auth, Cloud API, OpenAI, RevenueCat, or device acceptance complete until tested against the real services.
+
+
+## 14. Auth account-linking correction — 2026-12-19
+
+- Updated the mobile account recovery flow to follow Supabase's documented sequence: request email identity linking first, wait for the user to confirm the email, then set the password on a subsequent submission. The password is not sent during the email-link request.
+- Added regression coverage asserting the first Auth update contains only the email and the second update contains only the password after confirmation.
+- UI now tells the user to confirm the email and re-enter the same email/password to finish linking.
+- Supabase Dashboard still requires `Allow anonymous sign-ins` and `Allow manual linking`; the Auth connector available here cannot read or change those hosted Auth provider toggles. Keep email confirmation enabled.
