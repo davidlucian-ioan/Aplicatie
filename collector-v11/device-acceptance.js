@@ -124,26 +124,57 @@
    }
    return {recorded:true,persisted:true,readback:true,deleted:true,durationMs:1600};
   });
-  await check('Backup SQLite criptat — snapshot sintetic cu readback nativ',async()=>{
-   const factory=environment.CollectorProtectedSQLiteBackup?.createProtectedSQLiteBackupStore;
-   const fs=plugins.Filesystem,secure=environment.CollectorAuthBundle?.createSecureStorageAdapter?.();
-   assert(typeof factory==='function'&&fs&&secure,'Backup SQLite protejat sau pluginurile native lipsesc.');
-   const store=factory({filesystem:fs,secureStorage:secure,cryptoImpl:environment.crypto});
-   const backupId=makeId('device_acceptance_backup');
-   const rows=[
-    {key:'collector_device_acceptance_a',value:makeId('synthetic-a')},
-    {key:'collector_device_acceptance_b',value:makeId('synthetic-b')}
-   ];
-   let committed=false;
+  await check('SQLite temporar — migrare și recovery tranzacțional cu date sintetice',async()=>{
+   const sqlite=plugins.CapacitorSQLite,fs=plugins.Filesystem,secure=environment.CollectorAuthBundle?.createSecureStorageAdapter?.();
+   const backupFactory=environment.CollectorProtectedSQLiteBackup?.createProtectedSQLiteBackupStore;
+   const migrationFactory=environment.CollectorSQLiteProtectedMigration?.createSQLiteProtectedMigration;
+   assert(sqlite&&fs&&secure&&typeof backupFactory==='function'&&typeof migrationFactory==='function','SQLite, Filesystem, SecureStorage sau protected migration nu sunt disponibile.');
+   const database=makeId('collector_device_acceptance');
+   const pointerValues=new Map();
+   const pointerStorage={get length(){return pointerValues.size},key(index){return [...pointerValues.keys()][index]??null},getItem(key){return pointerValues.get(key)??null},setItem(key,value){pointerValues.set(key,String(value))},removeItem(key){pointerValues.delete(key)}};
+   let connected=false,tableCreated=false,backupStore=null,migration=null,backup=null;
    try{
-    const write=await store.writeSnapshot({backupId,rows});
-    committed=true;
-    assert(write?.verified===true&&write?.encrypted===true&&write.totalRows===rows.length,'Snapshotul nu a fost confirmat criptat și verificat.');
-    const snapshot=await store.readSnapshot({backupId});
-    const actual=[];for await(const row of snapshot.rows)actual.push(row);
-    assert(JSON.stringify(actual)===JSON.stringify(rows),'Conținutul snapshotului criptat diferă de datele sintetice.');
-   }finally{if(committed)await store.removeBackup({backupId})}
-   return {encrypted:true,syntheticRows:rows.length,readback:true,backupRemoved:true};
+    await sqlite.createConnection({database,encrypted:false,mode:'no-encryption',version:1,readonly:false});
+    connected=true;
+    await sqlite.open({database});
+    await sqlite.execute({database,statements:'CREATE TABLE IF NOT EXISTS collector_kv (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)'});
+    tableCreated=true;
+    const sourceRows=[
+     {key:'collector_acceptance_a',value:makeId('synthetic-a')},
+     {key:'collector_acceptance_b',value:makeId('synthetic-b')}
+    ];
+    for(const row of sourceRows)await sqlite.run({database,statement:'INSERT OR REPLACE INTO collector_kv (key,value) VALUES (?,?)',values:[row.key,row.value]});
+    backupStore=backupFactory({filesystem:fs,secureStorage:secure,cryptoImpl:environment.crypto});
+    migration=migrationFactory({sqlite,backupStore,storage:pointerStorage,database,pageSize:1});
+    backup=await migration.writeSnapshot();
+    assert(backup?.verified===true&&backup.totalRows===sourceRows.length,'Snapshotul DB temporar nu a fost verificat.');
+    const before=await migration.verifySnapshot(backup.backupId);
+    assert(before.same===true&&before.count===sourceRows.length,'Snapshotul inițial nu corespunde bazei temporare.');
+    await sqlite.run({database,statement:'INSERT OR REPLACE INTO collector_kv (key,value) VALUES (?,?)',values:[sourceRows[1].key,'deliberate-synthetic-corruption']});
+    await sqlite.run({database,statement:'INSERT OR REPLACE INTO collector_kv (key,value) VALUES (?,?)',values:['collector_acceptance_extra','must-be-rolled-back']});
+    const recovered=await migration.recoverPending();
+    assert(recovered.recovered===true&&recovered.verified===true,'Recovery-ul tranzacțional nu a restaurat snapshotul sintetic.');
+    const after=await sqlite.query({database,statement:'SELECT key,value FROM collector_kv ORDER BY key',values:[],readonly:false});
+    const actual=(after?.values||[]).map(row=>({key:String(row.key),value:String(row.value)}));
+    assert(JSON.stringify(actual)===JSON.stringify(sourceRows),'Rândurile SQLite diferă după recovery.');
+    assert(await migration.complete({coreValidated:true})===true,'Cleanup-ul snapshotului de test nu s-a încheiat.');
+    backup=null;
+    return {database,syntheticRows:sourceRows.length,paginated:true,transactionalRestore:true,readback:true,cleanup:true};
+   }finally{
+    if(migration&&backupStore){
+     const pointer=migration.readPointer();
+     if(pointer?.backupId){
+      await backupStore.removeBackup({backupId:pointer.backupId});
+      if(pointer.legacyBackupId)await backupStore.removeBackup({backupId:pointer.legacyBackupId});
+      pointerStorage.removeItem(POINTER_KEY);
+     }
+    }
+    if(connected){
+     if(tableCreated)try{await sqlite.execute({database,statements:'DROP TABLE IF EXISTS collector_kv'})}catch(error){}
+     try{await sqlite.closeConnection({database})}catch(error){}
+     try{await sqlite.deleteDatabase({database})}catch(error){}
+    }
+   }
   });
   const finishedAt=new Date().toISOString();
   return Object.freeze({startedAt,finishedAt,platform:cap?.getPlatform?.()||'unknown',passed:results.filter(item=>item.status==='PASS').length,failed:results.filter(item=>item.status==='FAIL').length,results});
