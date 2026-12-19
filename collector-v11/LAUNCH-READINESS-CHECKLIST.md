@@ -1,13 +1,19 @@
 # Collector — checklist de pregătire pentru lansare
 
-Ultima verificare CI: 14 decembrie 2026 · HEAD `d1f4fae42561d91b000dc0a4d86b23f20b81c0a5`
+Ultima verificare CI: 19 decembrie 2026 · HEAD `0c9b8665f33be611edf8ad42c76d04c278cc506b`
 Branch de lucru: feature/openai-provider-integration · PR #55 (draft)
 
-Scop: diferențiază codul implementat, CI automat și validarea externă/fizică. Un build verde nu înseamnă aprobarea pentru publicare.
+Scop: diferențiază codul implementat, CI automat și validarea externă/fizică. Un build verde nu înseamnă aprobarea pentru publicare. Statusurile din checkpoint-urile datate mai vechi sunt istoric și sunt supersedate de verificarea de mai jos.
 
-## Starea actuală
+## Starea actuală — 19 decembrie 2026
 
-**CI pentru HEAD `d1f4fae42561d91b000dc0a4d86b23f20b81c0a5`: Quality Suite PASS (run `49287552995`), Cloud API PASS (run `49287552971`) și Mobile Build PASS (run `49287552946`). Quality include Core/AI, invariants, Replay benchmark și E2E Chromium/Firefox/WebKit. Mobile Build a generat Android debug APK și iOS Simulator app. Aceste rezultate nu reprezintă testare pe dispozitive fizice, pachete semnate sau validare pentru publicare.
+**HEAD verificat:** `0c9b8665f33be611edf8ad42c76d04c278cc506b`.
+- Quality Suite run `50473974525`: **PASS**.
+- Cloud API run `50473974399`: **PASS**.
+- Mobile Build run `50473974387`: încă în execuție la ultima verificare. iOS simulator build + install/launch smoke: **PASS**; Android debug APK build: **PASS**; Android API 35 install/launch smoke: în execuție.
+- `package.json` pin-uiește 12 dependențe native/toolchain directe; `package-lock.json` v3 conține 177 de intrări și versiunile/integrity pentru graful tranzitiv. `mobile:install-toolchain` rulează `npm ci --no-audit --no-fund`, apoi verificatorul compară versiunile instalate, manifestul și lockfile-ul. Ambele joburi mobile rulează `npm ci` și `mobile:verify-toolchain`.
+
+Aceste rezultate nu reprezintă testare pe dispozitive fizice, pachete semnate sau validare pentru publicare.
 
 | Domeniu | Stare verificată | Gate pentru lansare |
 |---|---|---|
@@ -19,7 +25,7 @@ Scop: diferențiază codul implementat, CI automat și validarea externă/fizic�
 | AI cloud | Endpoint server-side, context allowlisted, Core preview/confirm | Supabase real, HTTPS deploy, secrete, e2e și spend caps |
 | Billing | RevenueCat client + webhook/entitlement/meters SQL implementate în PR #55 | Configurare proiect real + sandbox store tests + webhook verificat |
 | Sincronizare | Nu este implementată | Nu promite sync/backup multi-device |
-| Pachete native | Versiuni directe pin-uite în scriptul `mobile:install-toolchain`; package-lock nu conține toolchain-ul complet | Lockfile reproductibil pentru toolchain mobil |
+| Pachete native | 12 dependențe native/toolchain directe pin-uite; lockfile v3 cu 177 intrări și graf tranzitiv; `npm ci` + verificare în CI Android/iOS | Menține lockfile-ul sincronizat cu `package.json`; verifică pe fiecare HEAD final |
 | Distribuție | CI produce APK debug și iOS Simulator app, nu pachete semnate | AAB/IPA/archive semnate, provisioning și store upload |
 | Legal / privacy | Drafturi interne pregătite | Completare operator/furnizori/contact/retention + revizuire juridică |
 | Store listing | Necompletat | Icon, screenshots, descrieri, age rating, App Privacy/Data Safety |
@@ -44,7 +50,7 @@ Scop: diferențiază codul implementat, CI automat și validarea externă/fizic�
 
 - [ ] Build Android AAB semnat cu keystore și Play App Signing; nu publica APK debug.
 - [ ] Build iOS Archive/IPA semnat, certificates/profiles și App Store Connect/TestFlight; build-ul simulator nu este distribuibil.
-- [ ] Reproductibilitate: `mobile:install-toolchain` pin-uiește versiunile directe și `mobile:verify-toolchain` le verifică în Android/iOS CI, dar scriptul încă folosește `npm install --no-save --no-package-lock`; dependențele tranzitive nu sunt fixate integral. Migrează toolchain-ul în lockfile și validează cu `npm ci` într-un mediu curat.
+- [x] Reproductibilitate toolchain: `package.json` și `package-lock.json` v3 blochează dependențele directe și tranzitive; `mobile:install-toolchain` rulează `npm ci`, iar Android/iOS CI execută `mobile:verify-toolchain`. Verificat în repository și în workflow-urile de pe HEAD `0c9b866`; păstrează această verificare la actualizările de dependențe.
 - [ ] Verifică bundle-ul final: fără .env, service-role key, OpenAI API key, server local, teste, rapoarte sau documente interne.
 - [ ] Verifică bundle-ul final și App Privacy / Google Play Data safety pe baza fluxurilor reale: Supabase Auth, OpenAI text/context, RevenueCat/store metadata, audio local și speech recognition oferit de browser/OS.
 - [ ] Publică URL-uri funcționale pentru Privacy Policy, Terms, Support și Account Deletion (unde este cerut).
@@ -258,3 +264,10 @@ Artefactele sunt disponibile în run-ul Mobile Build: Android debug APK și iOS 
 - [ ] AAB/IPA semnate, backend staging real, RevenueCat sandbox, privacy/legal final și observability.
 
 Acest checkpoint validează doar SHA-ul indicat. APK-ul este debug, aplicația iOS este pentru Simulator. Nu autorizează merge, deploy, billing live, activarea criptării SQLite sau publicarea în magazine.
+
+
+## Corecție de audit — 19 decembrie 2026
+
+Statusul vechi despre toolchain-ul nativ incomplet este supersedat. În HEAD `0c9b8665f33be611edf8ad42c76d04c278cc506b`, `package.json` conține 12 dependențe native/toolchain directe pin-uite, `package-lock.json` v3 are 177 de intrări, iar scriptul `mobile:install-toolchain` folosește `npm ci --no-audit --no-fund`. Verificatorul validează versiunea instalată, `package.json`, intrarea root din lockfile, versiunea pachetului, URL HTTPS și SHA-512 integrity pentru fiecare dependență așteptată. Restanța de lockfile complet nu mai este un blocker activ.
+
+CI pe HEAD-ul menționat: Quality Suite PASS (`50473974525`), Cloud API PASS (`50473974399`), Mobile Build încă în execuție (`50473974387`): iOS simulator smoke PASS; Android debug APK build PASS, Android emulator install/launch smoke în execuție la ultima verificare. Nu declara Mobile Build PASS până la finalizarea smoke testului Android.
