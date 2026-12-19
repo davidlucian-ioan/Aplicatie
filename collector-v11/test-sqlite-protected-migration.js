@@ -207,3 +207,34 @@ test('retries legacy-backup deletion without losing its durable cleanup checkpoi
  assert.equal(base.fs.files.size,0);
  assert.equal(base.secure.values.size,0);
 });
+
+test('isolated database migration preserves its database identity through transactional recovery',async()=>{
+ const database='collector_device_acceptance';
+ const sqlite=makeSQLite([
+  {key:'collector_acceptance_a',value:'synthetic-before-a'},
+  {key:'collector_acceptance_b',value:'synthetic-before-b'}
+ ]);
+ const storage=makeStorage();
+ const {coordinator,fs,secure,backupStore}=makeCoordinator({sqlite,storage,pageSize:1});
+ const isolated=createSQLiteProtectedMigration({sqlite,backupStore,storage,cryptoImpl:webcrypto,database,pageSize:1});
+ const backup=await isolated.writeSnapshot();
+ assert.equal(JSON.parse(storage.getItem(POINTER_KEY)).database,database);
+ sqlite.rows.set('collector_acceptance_b','synthetic-mutated');
+ sqlite.rows.set('collector_acceptance_extra','must-be-rolled-back');
+ const recovered=await isolated.recoverPending();
+ assert.equal(recovered.recovered,true);
+ assert.equal(recovered.verified,true);
+ assert.deepEqual([...sqlite.rows],[['collector_acceptance_a','synthetic-before-a'],['collector_acceptance_b','synthetic-before-b']]);
+ assert.equal(await isolated.verifySnapshot(backup.backupId).then(result=>result.same),true);
+ assert.equal(await isolated.complete({coreValidated:true}),true);
+ assert.equal(storage.getItem(POINTER_KEY),null);
+ assert.equal(fs.files.size,0);
+ assert.equal(secure.values.size,0);
+ assert.equal(coordinator.readPointer(),null);
+});
+
+test('isolated database names are validated before SQL access',()=>{
+ const sqlite=makeSQLite(),storage=makeStorage();
+ const {backupStore}=makeCoordinator({sqlite,storage});
+ assert.throws(()=>createSQLiteProtectedMigration({sqlite,backupStore,storage,database:'collector; DROP TABLE collector_kv;'}),/database name is invalid/);
+});
