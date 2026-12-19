@@ -90,20 +90,46 @@
      const migration=getProtectedMigration();
      encryptionState=await encryptionBootstrap.prepareSQLiteEncryption({sqlite,database,backupStorage:legacy,protectedMigration:migration});
     }
-    if(typeof sqlite.isConnection==='function'){
-     const state=await sqlite.isConnection(connection);
-     if(state?.result&&requireEncryption){
+    const connectionOptions={database,encrypted:encryptionState?.encrypted===true,mode:encryptionState?.mode||'no-encryption',version:1,readonly:false};
+     let connectionExists=null;
+     let databaseOpen=false;
+     if(typeof sqlite.isConnection==='function'){
+      try{
+       const state=await sqlite.isConnection(connection);
+       connectionExists=state?.result===true;
+      }catch(error){
+       const message=String(error?.message||error);
+       if(!/isConnection.*not implemented|not implemented.*isConnection/i.test(message))throw error;
+       // capacitor-community/sqlite 8.1.1 Android has a generated JS proxy for
+       // isConnection but its native plugin does not implement that method.
+       connectionExists=null;
+      }
+     }
+     if(connectionExists===true&&requireEncryption){
       if(typeof sqlite.closeConnection!=='function')throw new Error('Cannot safely refresh existing SQLite connection for encryption verification.');
       await sqlite.closeConnection(connection);
+      await sqlite.createConnection(connectionOptions);
+     }else if(connectionExists===false){
+      await sqlite.createConnection(connectionOptions);
+     }else if(connectionExists===null){
+      if(typeof sqlite.isDBOpen==='function'){
+       try{databaseOpen=(await sqlite.isDBOpen(connection))?.result===true}
+       catch(error){
+        if(!/connection.*not.*found|no.*connection|connection.*does not exist/i.test(String(error?.message||error)))throw error;
+       }
+      }
+      if(!databaseOpen){
+       try{await sqlite.createConnection(connectionOptions)}
+       catch(error){
+        if(!/already exists|connection.*exists|exists.*connection|already connected/i.test(String(error?.message||error)))throw error;
+       }
+      }
+      if(requireEncryption)throw new Error('Cannot verify an existing SQLite connection on this native plugin version; encrypted migration remains blocked.');
      }
-     if(!state?.result||requireEncryption)await sqlite.createConnection({database,encrypted:encryptionState?.encrypted===true,mode:encryptionState?.mode||'no-encryption',version:1,readonly:false});
-    }else{
-     await sqlite.createConnection({database,encrypted:encryptionState?.encrypted===true,mode:encryptionState?.mode||'no-encryption',version:1,readonly:false});
-    }
-    if(typeof sqlite.isDBOpen==='function'){
-     const openState=await sqlite.isDBOpen(connection);
-     if(!openState?.result)await sqlite.open(connection);
-    }else await sqlite.open(connection);
+     if(typeof sqlite.isDBOpen==='function'){
+      const openState=databaseOpen?{result:true}:await sqlite.isDBOpen(connection);
+      if(!openState?.result)await sqlite.open(connection);
+     }else await sqlite.open(connection);
     await sqlite.execute({database,statements:'CREATE TABLE IF NOT EXISTS '+TABLE+' (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)'});
     if(requireEncryption){
      const encrypted=(await sqlite.isDatabaseEncrypted({database})).result;
