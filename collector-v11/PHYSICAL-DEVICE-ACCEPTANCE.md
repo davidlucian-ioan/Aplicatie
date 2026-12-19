@@ -71,3 +71,17 @@ For each D01–D12 and each platform:
 - [ ] A separate explicit approval is obtained before changing any encryption flag.
 
 Until all exit criteria pass, SQLite encryption remains disabled and this item remains a release blocker.
+
+## Automated native acceptance panel (debug builds)
+
+Before running the full D01–D12 matrix, install the debug build generated with `COLLECTOR_DEVICE_ACCEPTANCE=true` and run the panel in **Audit → Acceptanță dispozitiv (build de test)**. Export its JSON report and attach it to the PR.
+
+The panel runs non-destructive probes against the installed native app:
+- Current Collector SQLite adapter: create/read/delete one unique temporary key, with verified absence afterward.
+- App-private Filesystem: write/read/delete a temporary file under `DATA`.
+- Native SecureStorage: set/read/remove one unique key; no plaintext fallback.
+- Local Notifications: request/check permission, schedule a notification in the future, verify it in `getPending`, cancel it and verify its absence.
+- Native AAC recorder + AudioStore: record approximately two seconds, persist/read back metadata, verify the audio file, remove it and verify its absence.
+- Protected migration on a disposable SQLite database with synthetic rows: create an encrypted paginated snapshot, alter synthetic rows, perform transactional recovery, verify exact rows, delete the snapshot and drop the scratch database.
+
+This automated panel does not change the existing Collector database except for one temporary key that is removed and verified. The destructive migration/recovery probe runs only on a newly created scratch database and drops it on completion. It does not enable SQLite at-rest encryption. The panel does not replace the force-stop, reboot, storage-pressure, upgrade-from-v7, or long-duration lifecycle scenarios below.
