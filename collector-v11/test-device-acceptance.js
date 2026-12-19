@@ -111,7 +111,7 @@ test('device acceptance runner exercises native storage, files, secure keys, rem
   'SQLite nativ — scriere, citire și ștergere verificată',
   'Filesystem app-private — scriere, citire și ștergere',
   'SecureStorage — ciclu de viață cheie',
-  'Notificări native — programare, listare și anulare',
+  'Notificări native — livrare efectivă, verificare și cleanup',
   'Recorder AAC — captură, persistență, readback și ștergere',
   'SQLite temporar — migrare și recovery tranzacțional cu date sintetice'
  ]);
