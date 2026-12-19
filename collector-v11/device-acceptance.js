@@ -222,6 +222,9 @@
   button.addEventListener('click',async()=>{
    button.disabled=true;download.disabled=true;list.replaceChildren();status.textContent='Testele rulează…';
    try{
+    const main=root.document?.getElementById('mainContent');
+    for(let attempt=0;main?.inert===true&&attempt<120;attempt++)await new Promise(resolve=>root.setTimeout(resolve,250));
+    if(main?.inert===true)throw new Error('Aplicația încă se inițializează; acceptanța nativă nu a pornit.');
     report=await runDeviceAcceptance({environment:root,onResult(result){
      const item=root.document.createElement('li');item.textContent=result.status+' — '+result.name+(result.error?': '+result.error:result.detail?' — '+JSON.stringify(result.detail):'');list.append(item);
     }});
@@ -235,7 +238,7 @@
    finally{button.disabled=false}
   });
   if(config.deviceAcceptanceAutoRunEnabled===true){
-   status.textContent='Testele native vor porni automat pentru verificarea CI…';
+   status.textContent='Testele native vor porni automat pentru verificarea CI după inițializarea aplicației…';
    root.setTimeout(()=>button.click(),1500);
   }
   download.addEventListener('click',()=>{
