@@ -74,22 +74,50 @@
    assert(remaining===null||remaining===undefined,'Cheia SecureStorage persistă după ștergere.');
    return {keyLifecycle:true,plaintextFallback:false};
   });
-  await check('Notificări native — programare, listare și anulare',async()=>{
+  await check('Notificări native — livrare efectivă, verificare și cleanup',async()=>{
    const plugin=plugins.LocalNotifications;assert(plugin,'Local Notifications plugin indisponibil.');
    let permissions=await plugin.checkPermissions();
    if(permissions?.display!=='granted')permissions=await plugin.requestPermissions();
    assert(permissions?.display==='granted','Permisiunea pentru notificări nu a fost acordată.');
-   assert(typeof plugin.getPending==='function','Local Notifications nu oferă getPending pentru verificarea programării.');
-   const id=(Date.now()%2147483646)+1;let scheduled=false;
+   assert(typeof plugin.getPending==='function'&&typeof plugin.getDeliveredNotifications==='function','Local Notifications trebuie să expună pending și delivered readback.');
+   assert(typeof plugin.removeDeliveredNotifications==='function','Local Notifications nu poate curăța notificarea livrată fără a atinge alte notificări.');
+   const id=(Date.now()%2147483646)+1;
+   let scheduled=false,listener=null,receivedEvent=null,delivered=false;
    try{
-    await plugin.schedule({notifications:[{id,title:'Collector device test',body:'Notificare de test anulată automat.',schedule:{at:new Date(Date.now()+5*60_000)},extra:{collectorDeviceAcceptance:true},isExactNotification:false}]});
+    if(typeof plugin.addListener==='function'){
+     listener=await plugin.addListener('localNotificationReceived',notification=>{
+      if(Number(notification?.id)===id)receivedEvent=notification;
+     });
+    }
+    await plugin.schedule({notifications:[{id,title:'Collector device test',body:'Notificare sintetică de acceptanță; eliminată automat.',schedule:{at:new Date(Date.now()+4000)},extra:{collectorDeviceAcceptance:true},isExactNotification:false}]});
     scheduled=true;
     const pending=await plugin.getPending();
     assert(Array.isArray(pending?.notifications)&&pending.notifications.some(item=>Number(item.id)===id),'Notificarea programată nu apare în getPending.');
-   }finally{if(scheduled)await plugin.cancel({notifications:[{id}]})}
-   const after=await plugin.getPending();
-   assert(!after?.notifications?.some(item=>Number(item.id)===id),'Notificarea de test nu a fost eliminată.');
-   return {notificationId:id,scheduledAndCancelled:true};
+    for(let attempt=0;attempt<12;attempt++){
+     const result=await plugin.getDeliveredNotifications();
+     const match=(result?.notifications||[]).find(item=>Number(item.id)===id);
+     if(match){delivered=true;break}
+     await delay(1000);
+    }
+    assert(delivered,'Notificarea nu a fost livrată de sistem în 12 secunde sau nu apare în delivered readback.');
+    const afterPending=await plugin.getPending();
+    assert(!afterPending?.notifications?.some(item=>Number(item.id)===id),'Notificarea livrată a rămas în lista pending.');
+   }finally{
+    if(scheduled){
+     try{await plugin.cancel({notifications:[{id}]})}catch(error){}
+     if(typeof plugin.getDeliveredNotifications==='function'){
+      const result=await plugin.getDeliveredNotifications();
+      const matches=(result?.notifications||[]).filter(item=>Number(item.id)===id);
+      if(matches.length)await plugin.removeDeliveredNotifications({notifications:matches});
+     }
+    }
+    await listener?.remove?.();
+   }
+   const finalPending=await plugin.getPending();
+   const finalDelivered=await plugin.getDeliveredNotifications();
+   assert(!finalPending?.notifications?.some(item=>Number(item.id)===id),'Notificarea de test a rămas programată după cleanup.');
+   assert(!finalDelivered?.notifications?.some(item=>Number(item.id)===id),'Notificarea de test a rămas în notification center după cleanup.');
+   return {notificationId:id,delivered:true,foregroundEventReceived:!!receivedEvent,removedOnlyTestNotification:true};
   });
   await check('Recorder AAC — captură, persistență, readback și ștergere',async()=>{
    const recorder=environment.CollectorNativeAudioRecorder,audio=environment.CollectorAudioStore;
