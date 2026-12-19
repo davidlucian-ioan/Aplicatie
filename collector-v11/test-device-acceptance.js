@@ -106,6 +106,9 @@ test('device acceptance runner exercises native storage, files, secure keys, rem
  assert.equal(report.platform,'android');
  assert.equal(report.failed,0,JSON.stringify(report.results.filter(item=>item.status==='FAIL')));
  assert.equal(report.passed,7);
+ const notificationResult=report.results.find(item=>item.name.startsWith('Notificări native'));
+ assert.equal(notificationResult?.detail?.delivered,true,'notification test must verify that the synthetic notification was actually delivered');
+ assert.equal(notificationResult?.detail?.foregroundEventReceived,true,'notification test must verify foreground event delivery in the native fixture');
  assert.deepEqual(report.results.map(item=>item.name),[
   'Platformă și pluginuri native',
   'SQLite nativ — scriere, citire și ștergere verificată',
@@ -133,5 +136,6 @@ test('device acceptance continues independent checks and reports microphone deni
  assert.equal(report.results.find(item=>item.name.startsWith('Recorder AAC')).status,'FAIL');
  assert.equal(report.results.at(-1).status,'PASS','SQLite acceptance must run even when microphone permission is denied');
  assert.equal(x.notifications.size,0);
+ assert.equal(x.deliveredNotifications.size,0);
  assert.equal(x.databases.size,0);
 });
