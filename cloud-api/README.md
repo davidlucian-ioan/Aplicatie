@@ -1,6 +1,6 @@
 # Collector Cloud API
 
-Backend Node.js separat pentru aplicația mobilă. API-ul nu trebuie expus public înainte de aplicarea migrărilor Supabase și configurarea secretelor de producție.
+Backend Node.js separat pentru aplicația mobilă. Proiectul Supabase Collector (`jmipgihhyqtzxtwgwxqe`, regiunea `eu-west-2`) este creat, iar migrările de billing/AI 001–005 sunt aplicate și verificate. Cloud API nu trebuie expus public înainte de configurarea secretelor server-side și a unui host HTTPS.
 
 ## Endpoint-uri
 
@@ -45,9 +45,11 @@ Alte variabile:
 - `COLLECTOR_ALLOWED_ORIGINS` — listă separată prin virgulă, de ex. `capacitor://localhost,https://localhost,https://app.example.com`.
 - `COLLECTOR_RATE_LIMIT_MAX_USERS` — capacitatea maximă a cache-ului rate-limit per utilizator; implicit 10.000. Intrările expirate sunt curățate, iar la atingerea plafonului este eliminată cea mai veche intrare.
 
-## Configurare Supabase — obligatoriu înainte de deploy
+## Configurare Supabase — stare curentă și cerințe rămase
 
-1. Aplică în ordine `migrations/001_billing_and_ai_usage.sql`, `migrations/002_global_ai_budget_and_pricing.sql`, apoi `migrations/003_subscription_tiers.sql` în proiectul Supabase.
+Proiectul Collector `jmipgihhyqtzxtwgwxqe` este activ în `eu-west-2`. Migrările 001–003 și corecțiile 004–005 sunt deja aplicate. Tabelele de billing/AI au RLS activ, iar accesul direct al rolurilor `anon` și `authenticated` este revocat; operațiile privilegiate sunt rezervate serverului. Nu reaplica migrările deja aplicate.
+
+Pentru deploy, verifică în Dashboard că metodele Auth necesare sunt activate: Email/Password și Anonymous sign-in (aplicația pornește cu o sesiune anonimă și permite asocierea ei cu email/parolă). Configurează URL-ul Site URL și redirect URLs pentru fluxul de confirmare email, în funcție de schemele reale ale aplicației.
 2. Migrarea 001 creează tabelele de entitlement, buget individual, usage și billing events; migrarea 002 adaugă plafonul global și rezervarea atomică; migrarea 003 adaugă `plan_tier` și RPC-urile tier-aware.
 3. `collector_reserve_ai_usage_v3` selectează limita Small/Medium/Large din tier-ul salvat în baza de date, în aceeași tranzacție cu rezervarea. Un tier fără buget configurat este refuzat cu `plan_budget_not_configured`.
 4. Webhook-ul RevenueCat mapează doar product ID-uri din allowlist-urile explicite Small/Medium/Large și persistă tier-ul. Un product ID configurat în mai multe tier-uri este respins.
@@ -81,17 +83,17 @@ Backend-ul tratează achiziția/reînnoirea, schimbarea produsului, reactivarea,
 
 Status-ul AI expune bugetul lunar, suma consumată, suma rezervată și suma rămasă, plus tier-ul server-side. Pentru Small/Medium/Large, plafoanele trebuie configurate separat și nu există valori comerciale implicite. Defaultul tehnic de 1 USD/utilizator/lună se aplică numai produselor Pro legacy; nu reprezintă o limită aprobată pentru noile planuri. Rezervările cunoscute ca eșuate la provider sunt eliberate imediat; rezervările rămase nefinalizate peste 10 minute sunt contabilizate conservator la valoarea maximă rezervată, deoarece workerul poate fi căzut după un răspuns billable și înainte de settlement.
 
-- Migrarea trebuie aplicată într-un proiect Supabase real; nu există încă proiect conectat/deploy.
+- Proiectul Supabase și schema de billing/AI sunt conectate și aplicate; aplicația folosește acum URL-ul proiectului și cheia publishable în build-ul client. API-ul Cloud încă nu are un host configurat (`COLLECTOR_API_BASE_URL` este gol) și nu este deployat.
 - Aplicația mobilă include bridge-ul RevenueCat Capacitor 14.1.2, afișarea ofertelor curente, purchase, restore și asocierea/recuperarea contului prin email/parolă. Codul nu este încă validat cu produse și chei reale în sandbox; funcțiile de achiziție rămân dezactivate până la configurarea variabilelor publice din build și a produselor în magazine/RevenueCat.
 - Trebuie validate transferul între conturi, recuperarea achizițiilor după reinstalare, confirmarea emailului și comportamentul webhook-urilor reale. Android launchMode este configurat pentru fluxul de achiziție, iar iOS In-App Purchase capability este activată de scriptul nativ.
 - Sync multi-device, workspace membership, backup cloud și conflict handling nu sunt implementate.
 - Bugetul de 1 USD/lună este default tehnic inițial, nu plan comercial final; recalibrează-l pe baza usage-ului real și a prețului modelului activ. Tarifele input/output se configurează separat pentru a evita calcularea greșită a costului.
-- Migrarea SQL trebuie aplicată într-un proiect Supabase real; fără aceasta, status-ul, webhook-ul și metering-ul nu vor funcționa. Setează variabilele build `COLLECTOR_REVENUECAT_APPLE_API_KEY` și `COLLECTOR_REVENUECAT_GOOGLE_API_KEY` (publice) și server `REVENUECAT_WEBHOOK_AUTHORIZATION`, `REVENUECAT_PRO_PRODUCT_IDS`.
+- Pentru activarea completă a API-ului setează variabilele publice build `COLLECTOR_API_BASE_URL`, `COLLECTOR_REVENUECAT_APPLE_API_KEY` și `COLLECTOR_REVENUECAT_GOOGLE_API_KEY`; configurează în host secretele server `SUPABASE_SERVICE_ROLE_KEY`, `OPENAI_API_KEY`, `REVENUECAT_WEBHOOK_AUTHORIZATION`, allowlist-urile de product IDs și plafoanele de buget.
 - AI status și endpoint-urile trebuie testate cu proiect Supabase, chei, webhook și achiziții sandbox reale înainte de activarea publică.
 
 ## Acceptance Recall cu provider real (billable, opt-in)
 
-Cloud API și testele CI folosesc provider mock; acestea nu dovedesc că Supabase, entitlement-ul, cheia OpenAI și Responses API funcționează într-un deployment real. Repository-ul nu conține secrete și nu declară un proiect Supabase de producție conectat.
+Cloud API și testele CI folosesc provider mock; acestea nu dovedesc că Supabase, entitlement-ul, cheia OpenAI și Responses API funcționează într-un deployment real. Repository-ul nu conține secrete administrative. Proiectul Supabase Collector este conectat și schema este aplicată; Cloud API nu este încă deployat, iar niciun apel OpenAI live nu a fost executat.
 
 După configurarea unui Cloud API real, a migrării Supabase, a unui utilizator cu Collector Pro activ și a unui buget AI suficient, smoke testul poate fi pornit manual:
 
