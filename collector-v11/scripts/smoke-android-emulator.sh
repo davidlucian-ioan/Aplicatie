@@ -37,21 +37,32 @@ if [[ -z "$PID" ]]; then
 fi
 
 ACCEPTANCE_FOUND=false
-for attempt in $(seq 1 90); do
+MISSING_PID_ATTEMPTS=0
+for attempt in $(seq 1 180); do
   if adb logcat -d -v brief 2>/dev/null | grep -Fq "$ACCEPTANCE_MARKER"; then
     ACCEPTANCE_FOUND=true
     break
   fi
+
+  # ADB can briefly return an empty pidof result while the Activity/WebView is
+  # starting or the emulator is reconnecting. Do not treat one empty response
+  # as an application exit; require 30 consecutive seconds without a process.
   PID="$(adb shell pidof "$PACKAGE_ID" 2>/dev/null | tr -d '\r' || true)"
   if [[ -z "$PID" ]]; then
-    break
+    MISSING_PID_ATTEMPTS=$((MISSING_PID_ATTEMPTS + 1))
+    if [[ "$MISSING_PID_ATTEMPTS" -ge 30 ]]; then
+      echo "Collector process was not visible through ADB for 30 consecutive seconds." >&2
+      break
+    fi
+  else
+    MISSING_PID_ATTEMPTS=0
   fi
   sleep 1
 done
 
 adb logcat -d -v brief > "$LOG_PATH"
 if [[ "$ACCEPTANCE_FOUND" != true ]]; then
-  echo "Native device acceptance did not produce its result marker within 90 seconds." >&2
+  echo "Native device acceptance did not produce its result marker within 180 seconds." >&2
   grep -Ein 'FATAL EXCEPTION|Fatal signal|am_crash|JavaScript Error|Uncaught|Capacitor/Console' "$LOG_PATH" >&2 || true
   exit 1
 fi
