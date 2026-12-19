@@ -29,11 +29,11 @@ test('mobile bundle include doar activele runtime necesare',async()=>{
   assert.ok(WEB_FILES.includes('ai/photo-chronology.js'),'photo chronology helper must ship in mobile bundle');
   assert.ok(WEB_FILES.includes('proposal-speech.js'),'proposal speech controller must ship in mobile bundle');
   assert.ok(WEB_FILES.includes('device-acceptance.js'),'native device acceptance runner must ship in mobile bundle');
-  assert.ok(html.includes('device-acceptance.js?v=0.1'),'native device acceptance runner must be loaded after the app bootstrap');
   await assert.rejects(fs.access(path.join(out,'server.js')));
   await assert.rejects(fs.access(path.join(out,'.env')));
   await assert.rejects(fs.access(path.join(out,'test-engine.js')));
   const html=await fs.readFile(path.join(out,'index.html'),'utf8');
+  assert.ok(html.includes('device-acceptance.js?v=0.1'),'native device acceptance runner must be loaded after the app bootstrap');
   assert.match(html,/photo-memory\.js[^"]*"><\/script><script src="image-optimizer\.js/,'photo storage and optimizer must load before app.js');
   // Regression gate: the distributable mobile bundle must not contain server-side credentials.
   const bundleFiles=[];
