@@ -25,7 +25,8 @@ concurrency:
 jobs:
   android:
     name: Android debug APK
-    runs-on: ubuntu-latest
+    # macOS provides hardware virtualization; hosted Linux runners cannot reliably boot this AVD.
+    runs-on: macos-26
     timeout-minutes: 45
     env:
       COLLECTOR_API_BASE_URL: ${{ vars.COLLECTOR_API_BASE_URL }}
@@ -94,11 +95,10 @@ jobs:
         with:
           api-level: 35
           target: google_apis
-          arch: x86_64
-          disable-linux-hw-accel: false
+          arch: arm64-v8a
           emulator-boot-timeout: 900
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          emulator-options: -no-window -gpu auto -noaudio -no-boot-anim -no-snapshot
           script: bash collector-v11/scripts/smoke-android-emulator.sh collector-v11/android/app/build/outputs/apk/debug/app-debug.apk
       - name: Upload Android emulator smoke diagnostics
         if: always()
