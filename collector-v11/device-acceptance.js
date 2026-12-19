@@ -1,0 +1,187 @@
+(function(root){
+ 'use strict';
+ const POINTER_KEY='collector_sqlite_protected_migration_v1';
+ const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+ function assert(condition,message){if(!condition)throw new Error(message)}
+ function makeId(prefix,cryptoImpl=root.crypto){
+  const bytes=new Uint8Array(8);
+  if(!cryptoImpl?.getRandomValues)throw new Error('Generatorul criptografic nu este disponibil.');
+  cryptoImpl.getRandomValues(bytes);
+  return prefix+'_'+Array.from(bytes,value=>value.toString(16).padStart(2,'0')).join('');
+ }
+ async function runDeviceAcceptance({environment=root,delay=wait,onResult=()=>{}}={}){
+  const results=[],startedAt=new Date().toISOString();
+  async function check(name,task){
+   const start=Date.now();
+   try{
+    const detail=await task();
+    const result={name,status:'PASS',durationMs:Date.now()-start,detail:detail||null};
+    results.push(result);onResult(result);return result;
+   }catch(error){
+    const result={name,status:'FAIL',durationMs:Date.now()-start,error:String(error?.message||error).slice(0,500)};
+    results.push(result);onResult(result);return result;
+   }
+  }
+  const cap=environment.Capacitor,plugins=cap?.Plugins||{};
+  await check('Platformă și pluginuri native',async()=>{
+   assert(typeof cap?.isNativePlatform==='function'&&cap.isNativePlatform(),'Aplicația nu rulează în containerul nativ Capacitor.');
+   const platform=cap.getPlatform?.()||'unknown';
+   assert(['android','ios'].includes(platform),'Platformă nesuportată pentru acceptanță: '+platform);
+   for(const name of ['CapacitorSQLite','Filesystem','LocalNotifications','CapacitorAudioRecorder'])assert(!!plugins[name],'Plugin nativ indisponibil: '+name);
+   assert(!!environment.CollectorStorage,'StorageAdapter nu este inițializat.');
+   return {platform,plugins:['CapacitorSQLite','Filesystem','LocalNotifications','CapacitorAudioRecorder']};
+  });
+  await check('SQLite nativ — scriere, citire și ștergere verificată',async()=>{
+   const storage=environment.CollectorStorage;
+   assert(storage&&['writeRaw','readRaw','removeRaw'].every(method=>typeof storage[method]==='function'),'API SQLite StorageAdapter incomplet.');
+   const key=makeId('collector_device_acceptance_sqlite');
+   const value='device-acceptance:'+makeId('value');
+   try{
+    assert(await storage.writeRaw(key,value)===true,'SQLite nu a confirmat scrierea.');
+    assert(await storage.readRaw(key)===value,'SQLite readback nu corespunde.');
+   }finally{
+    assert(await storage.removeRaw(key)===true,'SQLite nu a confirmat ștergerea.');
+   }
+   assert(await storage.readRaw(key)===null,'Cheia de test a rămas în SQLite după ștergere.');
+   return {key,writeReadDelete:true};
+  });
+  await check('Filesystem app-private — scriere, citire și ștergere',async()=>{
+   const fs=plugins.Filesystem;assert(fs,'Filesystem plugin indisponibil.');
+   const directory='collector-device-acceptance',path=directory+'/'+makeId('probe')+'.txt';
+   const message='Collector native filesystem probe '+makeId('payload');
+   const bytes=new TextEncoder().encode(message);
+   let wrote=false;
+   try{
+    await fs.mkdir({path:directory,directory:'DATA',recursive:true});
+    await fs.writeFile({path,data:root.btoa(String.fromCharCode(...bytes)),directory:'DATA',encoding:'base64',recursive:true});wrote=true;
+    const read=await fs.readFile({path,directory:'DATA'});
+    assert(typeof read?.data==='string','Filesystem nu a returnat conținutul fișierului.');
+    const binary=root.atob(read.data),decoded=new TextDecoder().decode(Uint8Array.from(binary,char=>char.charCodeAt(0)));
+    assert(decoded===message,'Conținutul citit din Filesystem diferă de cel scris.');
+   }finally{if(wrote)await fs.deleteFile({path,directory:'DATA'})}
+   let exists=true;try{await fs.stat({path,directory:'DATA'})}catch(error){if(/not.?found|does not exist|no such file/i.test(String(error?.message||error)))exists=false;else throw error}
+   assert(!exists,'Fișierul de test a rămas în Filesystem.');
+   return {directory,readback:true,deleted:true};
+  });
+  await check('SecureStorage — ciclu de viață cheie',async()=>{
+   const secure=environment.CollectorAuthBundle?.createSecureStorageAdapter?.();
+   assert(secure,'SecureStorage adapter indisponibil.');
+   const key=makeId('device-acceptance-key'),value=makeId('secret-probe');
+   await secure.setItem(key,value);
+   assert(await secure.getItem(key)===value,'SecureStorage readback nu corespunde.');
+   await secure.removeItem(key);
+   const remaining=await secure.getItem(key);
+   assert(remaining===null||remaining===undefined,'Cheia SecureStorage persistă după ștergere.');
+   return {keyLifecycle:true,plaintextFallback:false};
+  });
+  await check('Notificări native — programare, listare și anulare',async()=>{
+   const plugin=plugins.LocalNotifications;assert(plugin,'Local Notifications plugin indisponibil.');
+   let permissions=await plugin.checkPermissions();
+   if(permissions?.display!=='granted')permissions=await plugin.requestPermissions();
+   assert(permissions?.display==='granted','Permisiunea pentru notificări nu a fost acordată.');
+   assert(typeof plugin.getPending==='function','Local Notifications nu oferă getPending pentru verificarea programării.');
+   const id=(Date.now()%2147483646)+1;let scheduled=false;
+   try{
+    await plugin.schedule({notifications:[{id,title:'Collector device test',body:'Notificare de test anulată automat.',schedule:{at:new Date(Date.now()+5*60_000)},extra:{collectorDeviceAcceptance:true},isExactNotification:false}]});
+    scheduled=true;
+    const pending=await plugin.getPending();
+    assert(Array.isArray(pending?.notifications)&&pending.notifications.some(item=>Number(item.id)===id),'Notificarea programată nu apare în getPending.');
+   }finally{if(scheduled)await plugin.cancel({notifications:[{id}]})}
+   const after=await plugin.getPending();
+   assert(!after?.notifications?.some(item=>Number(item.id)===id),'Notificarea de test nu a fost eliminată.');
+   return {notificationId:id,scheduledAndCancelled:true};
+  });
+  await check('Recorder AAC — captură, persistență, readback și ștergere',async()=>{
+   const recorder=environment.CollectorNativeAudioRecorder,audio=environment.CollectorAudioStore;
+   assert(recorder?.isAvailable?.(),'Recorderul AAC nativ nu este disponibil.');
+   assert(audio&&typeof audio.saveNative==='function'&&typeof audio.get==='function'&&typeof audio.remove==='function','AudioStore nativ nu este inițializat.');
+   const pending=await recorder.getPending();
+   assert(!pending,'Există o înregistrare întreruptă. Rezolvă recovery-ul existent înainte de testul nou.');
+   const id=makeId('device_acceptance_audio');
+   let started=false,stopped=false,stored=false,completed=false;
+   try{
+    await recorder.start({id});started=true;
+    await delay(1600);
+    const record=await recorder.stop();stopped=true;
+    assert(record?.id===id&&record.size>0&&record.uri,'Recorderul nu a produs o înregistrare AAC validă.');
+    const saved=await audio.saveNative({...record,createdAt:new Date().toISOString(),title:'Collector device acceptance'});
+    stored=true;
+    const readback=await audio.get(id);
+    assert(readback?.id===id&&Number(readback.size)>0&&readback.filePath===saved.filePath,'Metadata audio nu a trecut verificarea readback.');
+    assert(await recorder.complete(id)===true,'Checkpointul audio nu a putut fi închis după persistență.');
+    completed=true;
+    assert(await audio.remove(id)===true,'AudioStore nu a confirmat ștergerea fișierului de test.');
+    const remaining=await audio.get(id);
+    assert(!remaining,'Înregistrarea de test a rămas în index după ștergere.');
+    let exists=true;
+    try{await plugins.Filesystem.stat({path:record.filePath,directory:'DATA'})}
+    catch(error){if(/not.?found|does not exist|no such file/i.test(String(error?.message||error)))exists=false;else throw error}
+    assert(!exists,'Fișierul audio de test persistă după ștergere.');
+   }catch(error){
+    if(started&&!stopped){try{await recorder.cancel()}catch(cancelError){error.message+='; cancel a eșuat, checkpointul trebuie recuperat: '+String(cancelError?.message||cancelError)}}
+    if(stopped&&stored&&!completed)error.message+='; audio este salvat, dar checkpointul a rămas pentru recovery.';
+    throw error;
+   }
+   return {recorded:true,persisted:true,readback:true,deleted:true,durationMs:1600};
+  });
+  await check('Backup SQLite criptat — snapshot sintetic cu readback nativ',async()=>{
+   const factory=environment.CollectorProtectedSQLiteBackup?.createProtectedSQLiteBackupStore;
+   const fs=plugins.Filesystem,secure=environment.CollectorAuthBundle?.createSecureStorageAdapter?.();
+   assert(typeof factory==='function'&&fs&&secure,'Backup SQLite protejat sau pluginurile native lipsesc.');
+   const store=factory({filesystem:fs,secureStorage:secure,cryptoImpl:environment.crypto});
+   const backupId=makeId('device_acceptance_backup');
+   const rows=[
+    {key:'collector_device_acceptance_a',value:makeId('synthetic-a')},
+    {key:'collector_device_acceptance_b',value:makeId('synthetic-b')}
+   ];
+   let committed=false;
+   try{
+    const write=await store.writeSnapshot({backupId,rows});
+    committed=true;
+    assert(write?.verified===true&&write?.encrypted===true&&write.totalRows===rows.length,'Snapshotul nu a fost confirmat criptat și verificat.');
+    const snapshot=await store.readSnapshot({backupId});
+    const actual=[];for await(const row of snapshot.rows)actual.push(row);
+    assert(JSON.stringify(actual)===JSON.stringify(rows),'Conținutul snapshotului criptat diferă de datele sintetice.');
+   }finally{if(committed)await store.removeBackup({backupId})}
+   return {encrypted:true,syntheticRows:rows.length,readback:true,backupRemoved:true};
+  });
+  const finishedAt=new Date().toISOString();
+  return Object.freeze({startedAt,finishedAt,platform:cap?.getPlatform?.()||'unknown',passed:results.filter(item=>item.status==='PASS').length,failed:results.filter(item=>item.status==='FAIL').length,results});
+ }
+ function mount(){
+  const config=root.CollectorConfig,cap=root.Capacitor;
+  if(config?.deviceAcceptanceEnabled!==true||typeof cap?.isNativePlatform!=='function'||!cap.isNativePlatform())return;
+  const audit=root.document?.getElementById('audit');if(!audit||root.document.getElementById('deviceAcceptancePanel'))return;
+  const panel=root.document.createElement('section');panel.id='deviceAcceptancePanel';panel.className='panel';
+  const heading=root.document.createElement('h2');heading.textContent='Acceptanță dispozitiv (build de test)';
+  const description=root.document.createElement('p');description.textContent='Rulează verificări pe serviciile native ale acestui telefon. Testul audio înregistrează aproximativ 2 secunde și șterge fișierul de test; testul de notificări programează și anulează imediat o alarmă; testul de backup folosește numai două rânduri sintetice. Testul SQLite verifică o cheie temporară și nu modifică datele existente.';
+  const warning=root.document.createElement('p');warning.className='note';warning.textContent='Rulează numai când recorderul nu este activ și nu există o sesiune audio întreruptă. Acordă permisiunile solicitate. Migrarea distructivă și restore-ul bazei de date nu sunt executate pe baza live.';
+  const button=root.document.createElement('button');button.type='button';button.className='secondary';button.textContent='Rulează testele native';
+  const status=root.document.createElement('p');status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.textContent='Testele nu au fost rulate încă.';
+  const list=root.document.createElement('ol');
+  const download=root.document.createElement('button');download.type='button';download.className='secondary';download.textContent='Descarcă raport JSON';download.disabled=true;
+  panel.append(heading,description,warning,button,status,list,download);audit.append(panel);
+  let report=null;
+  button.addEventListener('click',async()=>{
+   button.disabled=true;download.disabled=true;list.replaceChildren();status.textContent='Testele rulează…';
+   try{
+    report=await runDeviceAcceptance({environment:root,onResult(result){
+     const item=root.document.createElement('li');item.textContent=result.status+' — '+result.name+(result.error?': '+result.error:result.detail?' — '+JSON.stringify(result.detail):'');list.append(item);
+    }});
+    status.textContent='Rezultat: '+report.passed+' PASS, '+report.failed+' FAIL. Platformă: '+report.platform+'.';
+    download.disabled=false;
+   }catch(error){status.textContent='Rularea testelor a eșuat: '+String(error?.message||error)}
+   finally{button.disabled=false}
+  });
+  download.addEventListener('click',()=>{
+   if(!report)return;
+   const blob=new Blob([JSON.stringify(report,null,2)],{type:'application/json'});
+   const url=URL.createObjectURL(blob),anchor=root.document.createElement('a');
+   anchor.href=url;anchor.download='collector-device-acceptance-'+report.platform+'.json';anchor.click();URL.revokeObjectURL(url);
+  });
+ }
+ if(root.document){if(root.document.readyState==='loading')root.document.addEventListener('DOMContentLoaded',mount,{once:true});else mount()}
+ const api=Object.freeze({runDeviceAcceptance,mount});
+ root.CollectorDeviceAcceptance=api;
+ if(typeof module!=='undefined'&&module.exports)module.exports=api;
+})(typeof window!=='undefined'?window:globalThis);
