@@ -383,7 +383,7 @@ test('native CI installs and launches both mobile apps on platform emulators',as
  assert.ok(workflow.includes('gpu swiftshader_indirect'),'Linux emulator must use software rendering when no host GPU is exposed');
  const imageProvision=workflow.slice(workflow.indexOf('name: Preinstall Android API 35 x86_64 system image with retry'),workflow.indexOf('name: Smoke test Android install and launch on API 35 emulator'));
  assert.match(imageProvision,/for attempt in 1 2 3/,'Android system image install must retry transient/corrupt SDK downloads');
- assert.ok(imageProvision.includes('Pkg.Path=system-images;android-35;google_apis;x86_64'),'Android emulator image must be verified before launch');
+ assert.ok(imageProvision.includes('localPackage path="system-images;android-35;google_apis;x86_64"'),'Android emulator image must be verified through its installed package.xml before launch');
  assert.ok(imageProvision.includes('rm -rf "$image_dir"'),'corrupt partial system images must be removed before retry');
  assert.ok(workflow.includes('bash collector-v11/scripts/smoke-android-emulator.sh'),'Android workflow must install and launch the built APK');
  const androidSmokeSource=await fs.readFile(androidScript,'utf8');
