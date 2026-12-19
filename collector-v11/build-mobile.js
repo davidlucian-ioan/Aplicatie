@@ -99,7 +99,7 @@ async function buildMobile(outDir=path.join(ROOT,'www')){
   }
  }
  const apiBaseUrl=String(process.env.COLLECTOR_API_BASE_URL||'').trim().replace(/\/+$/,'');
- const supabaseUrl=String(process.env.COLLECTOR_SUPABASE_URL||'').trim().replace(/\/+$/,'');
+ const supabaseUrl=String(process.env.COLLECTOR_SUPABASE_URL||DEFAULT_SUPABASE_URL).trim().replace(/\/+$/,'');
  const supabaseAnonKey=String(process.env.COLLECTOR_SUPABASE_ANON_KEY||DEFAULT_SUPABASE_PUBLISHABLE_KEY).trim();
  const revenueCatAppleApiKey=String(process.env.COLLECTOR_REVENUECAT_APPLE_API_KEY||'').trim();
  const revenueCatGoogleApiKey=String(process.env.COLLECTOR_REVENUECAT_GOOGLE_API_KEY||'').trim();
