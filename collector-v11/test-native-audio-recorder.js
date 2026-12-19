@@ -26,7 +26,16 @@ function fixture({permission='granted',request='granted'}={}){
  NativeRecorder.configure({capacitor,plugin,filesystem,storage});
  return {calls,files,capacitor,filesystem,plugin,storageValues,storage};
 }
-test('native recorder accepts an existing app-private audio directory',async()=>{\n const x=fixture();\n x.filesystem.mkdir=async value=>{x.calls.push(['mkdir',value]);throw new Error("Directory at 'collector-audio/' already exists, cannot be overwritten.")};\n const session=await NativeRecorder.start({id:'existing-audio-directory'});\n assert.equal(session.filePath,'collector-audio/existing-audio-directory.aac');\n assert.ok(x.calls.some(call=>call[0]==='startRecording'));\n await NativeRecorder.cancel();\n});\n\ntest('native recorder requests mic permission and starts AAC in app-private storage',async()=>{
+test('native recorder accepts an existing app-private audio directory',async()=>{
+ const x=fixture();
+ x.filesystem.mkdir=async value=>{x.calls.push(['mkdir',value]);throw new Error("Directory at 'collector-audio/' already exists, cannot be overwritten.")};
+ const session=await NativeRecorder.start({id:'existing-audio-directory'});
+ assert.equal(session.filePath,'collector-audio/existing-audio-directory.aac');
+ assert.ok(x.calls.some(call=>call[0]==='startRecording'));
+ await NativeRecorder.cancel();
+});
+
+test('native recorder requests mic permission and starts AAC in app-private storage',async()=>{
  const x=fixture({permission:'prompt'});
  const session=await NativeRecorder.start({id:'note-1'});
  assert.equal(session.filePath,'collector-audio/note-1.aac');
