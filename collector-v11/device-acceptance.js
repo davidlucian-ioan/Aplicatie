@@ -56,7 +56,7 @@
     await fs.writeFile({path,data:message,directory:'DATA',encoding:'utf8',recursive:true});wrote=true;
     const read=await fs.readFile({path,directory:'DATA',encoding:'utf8'});
     assert(typeof read?.data==='string','Filesystem nu a returnat conținutul fișierului.');
-
+    const decoded=read.data;
     assert(decoded===message,'Conținutul citit din Filesystem diferă de cel scris.');
    }finally{if(wrote)await fs.deleteFile({path,directory:'DATA'})}
    let exists=true;try{await fs.stat({path,directory:'DATA'})}catch(error){if(/not.?found|does not exist|no such file/i.test(String(error?.message||error)))exists=false;else throw error}
