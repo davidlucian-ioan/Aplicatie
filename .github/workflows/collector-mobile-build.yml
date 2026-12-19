@@ -117,6 +117,35 @@ jobs:
           ./node_modules/.bin/cap sync android
           cd android
           ./gradlew assembleDebug --no-daemon --max-workers=2 --init-script ../gradle-maven-mirror.init.gradle
+      - name: Preinstall Android API 35 x86_64 system image with retry
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --licenses >/dev/null
+          sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          if [[ -z "$sdk_root" ]]; then
+            echo "ANDROID_SDK_ROOT/ANDROID_HOME is unavailable." >&2
+            exit 1
+          fi
+          package="system-images;android-35;google_apis;x86_64"
+          image_dir="$sdk_root/system-images/android-35/google_apis/x86_64"
+          for attempt in 1 2 3; do
+            echo "Installing $package (attempt ${attempt}/3)"
+            if [[ -f "$image_dir/source.properties" ]] && grep -Fq "Pkg.Path=$package" "$image_dir/source.properties"; then
+              echo "Android API 35 system image is already installed and verified."
+              exit 0
+            fi
+            rm -rf "$image_dir"
+            if sdkmanager --install "$package" --channel=0 && [[ -f "$image_dir/source.properties" ]] && grep -Fq "Pkg.Path=$package" "$image_dir/source.properties"; then
+              echo "Android API 35 system image installed and verified."
+              exit 0
+            fi
+            echo "System image download was incomplete or corrupt; removing partial package before retry." >&2
+            rm -rf "$image_dir"
+            if [[ "$attempt" -lt 3 ]]; then sleep $((attempt * 15)); fi
+          done
+          echo "Unable to install a valid Android API 35 x86_64 system image after three attempts." >&2
+          exit 1
       - name: Smoke test Android install and launch on API 35 emulator
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
