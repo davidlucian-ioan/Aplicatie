@@ -119,7 +119,8 @@
   });
   await check('Recorder AAC — captură, persistență, readback și ștergere',async()=>{
    const recorder=environment.CollectorNativeAudioRecorder,audio=environment.CollectorAudioStore;
-   assert(recorder?.isAvailable?.(),'Recorderul AAC nativ nu este disponibil.');
+   const recorderAvailable=recorder?.isAvailable?.();
+   assert(recorderAvailable,'Recorderul AAC nativ nu este disponibil (native='+String(cap?.isNativePlatform?.())+', recorderPlugin='+String(!!plugins.CapacitorAudioRecorder)+', recorderStart='+String(typeof plugins.CapacitorAudioRecorder?.startRecording)+', filesystem='+String(!!plugins.Filesystem)+', storageReady='+String(!!environment.CollectorStorage)+').');
    assert(audio&&typeof audio.saveNative==='function'&&typeof audio.get==='function'&&typeof audio.remove==='function','AudioStore nativ nu este inițializat.');
    const pending=await recorder.getPending();
    assert(!pending,'Există o înregistrare întreruptă. Rezolvă recovery-ul existent înainte de testul nou.');
