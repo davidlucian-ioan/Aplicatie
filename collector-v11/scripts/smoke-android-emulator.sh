@@ -40,9 +40,10 @@ if [[ -z "$PID" ]]; then
 fi
 
 adb logcat -d --pid="$PID" -v brief > "$LOG_PATH"
-if grep -Eiq 'FATAL EXCEPTION|Fatal signal [0-9]+|am_crash' "$LOG_PATH"; then
-  echo "Fatal Android app error detected. See $LOG_PATH" >&2
+if grep -Eiq 'FATAL EXCEPTION|Fatal signal [0-9]+|am_crash|JavaScript Error:|Uncaught (ReferenceError|TypeError|SyntaxError)|E/Capacitor/Console|Plugin .* is not implemented' "$LOG_PATH"; then
+  echo "Android runtime error detected. See matching lines below and $LOG_PATH." >&2
+  grep -Ein 'FATAL EXCEPTION|Fatal signal [0-9]+|am_crash|JavaScript Error:|Uncaught (ReferenceError|TypeError|SyntaxError)|E/Capacitor/Console|Plugin .* is not implemented' "$LOG_PATH" >&2 || true
   exit 1
 fi
 
-echo "Android emulator smoke test passed (package=$PACKAGE_ID, pid=$PID)."
+echo "Android emulator smoke test passed (package=$PACKAGE_ID, pid=$PID); no native crash or WebView JavaScript error detected."
