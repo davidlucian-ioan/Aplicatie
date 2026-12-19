@@ -16,16 +16,18 @@ test('mobile bundle include doar activele runtime necesare',async()=>{
  const root=await fs.mkdtemp(path.join(__dirname,'.tmp-mobile-'));
  try{
   const out=path.join(root,'www');
-  const previousApiBase=process.env.COLLECTOR_API_BASE_URL,previousSupabaseUrl=process.env.COLLECTOR_SUPABASE_URL,previousAnonKey=process.env.COLLECTOR_SUPABASE_ANON_KEY;
-  process.env.COLLECTOR_API_BASE_URL='https://api.example.test';process.env.COLLECTOR_SUPABASE_URL='https://project.supabase.co';process.env.COLLECTOR_SUPABASE_ANON_KEY='anon-public-test';
+  const previousApiBase=process.env.COLLECTOR_API_BASE_URL,previousSupabaseUrl=process.env.COLLECTOR_SUPABASE_URL,previousAnonKey=process.env.COLLECTOR_SUPABASE_ANON_KEY,previousAcceptance=process.env.COLLECTOR_DEVICE_ACCEPTANCE;
+  process.env.COLLECTOR_API_BASE_URL='https://api.example.test';process.env.COLLECTOR_SUPABASE_URL='https://project.supabase.co';process.env.COLLECTOR_SUPABASE_ANON_KEY='anon-public-test';process.env.COLLECTOR_DEVICE_ACCEPTANCE='false';
   let result;
-  try{result=await buildMobile(out)}finally{if(previousApiBase===undefined)delete process.env.COLLECTOR_API_BASE_URL;else process.env.COLLECTOR_API_BASE_URL=previousApiBase;if(previousSupabaseUrl===undefined)delete process.env.COLLECTOR_SUPABASE_URL;else process.env.COLLECTOR_SUPABASE_URL=previousSupabaseUrl;if(previousAnonKey===undefined)delete process.env.COLLECTOR_SUPABASE_ANON_KEY;else process.env.COLLECTOR_SUPABASE_ANON_KEY=previousAnonKey}
+  try{result=await buildMobile(out)}finally{if(previousApiBase===undefined)delete process.env.COLLECTOR_API_BASE_URL;else process.env.COLLECTOR_API_BASE_URL=previousApiBase;if(previousSupabaseUrl===undefined)delete process.env.COLLECTOR_SUPABASE_URL;else process.env.COLLECTOR_SUPABASE_URL=previousSupabaseUrl;if(previousAnonKey===undefined)delete process.env.COLLECTOR_SUPABASE_ANON_KEY;else process.env.COLLECTOR_SUPABASE_ANON_KEY=previousAnonKey;if(previousAcceptance===undefined)delete process.env.COLLECTOR_DEVICE_ACCEPTANCE;else process.env.COLLECTOR_DEVICE_ACCEPTANCE=previousAcceptance}
   assert.deepEqual(result.files,WEB_FILES);
   for(const relative of WEB_FILES)await fs.access(path.join(out,relative));
   assert.ok(WEB_FILES.includes('image-optimizer.js'),'local image optimizer must ship in mobile bundle');
   assert.ok(WEB_FILES.includes('photo-memory.js'),'photo memory storage must ship in mobile bundle');
   assert.ok(WEB_FILES.includes('ai/photo-chronology.js'),'photo chronology helper must ship in mobile bundle');
   assert.ok(WEB_FILES.includes('proposal-speech.js'),'proposal speech controller must ship in mobile bundle');
+  assert.ok(WEB_FILES.includes('device-acceptance.js'),'native device acceptance runner must ship in mobile bundle');
+  assert.ok(html.includes('device-acceptance.js?v=0.1'),'native device acceptance runner must be loaded after the app bootstrap');
   await assert.rejects(fs.access(path.join(out,'server.js')));
   await assert.rejects(fs.access(path.join(out,'.env')));
   await assert.rejects(fs.access(path.join(out,'test-engine.js')));
@@ -365,5 +367,24 @@ test('AI proposal speech readback stays opt-in, localized, and separate from Cor
   const html=await fs.readFile(path.join(__dirname,file),'utf8');
   assert.match(html,/i18n\.js[^"]*"><\/script><script src="proposal-speech\.js/);
   assert.match(html,/proposal-speech\.js[^"]*"><\/script><script src="app\.js/);
+ }
+});
+
+test('native device acceptance UI is enabled only in explicit mobile test builds',async()=>{
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'collector-device-acceptance-build-'));
+ const previous=process.env.COLLECTOR_DEVICE_ACCEPTANCE;
+ try{
+  process.env.COLLECTOR_DEVICE_ACCEPTANCE='true';
+  await buildMobile(path.join(root,'www'));
+  const config=await fs.readFile(path.join(root,'www','collector-config.js'),'utf8');
+  assert.match(config,/deviceAcceptanceEnabled:true/,'debug CI build must enable the on-device acceptance panel');
+  await fs.access(path.join(root,'www','device-acceptance.js'));
+  process.env.COLLECTOR_DEVICE_ACCEPTANCE='false';
+  await buildMobile(path.join(root,'www-release'));
+  const releaseConfig=await fs.readFile(path.join(root,'www-release','collector-config.js'),'utf8');
+  assert.match(releaseConfig,/deviceAcceptanceEnabled:false/,'normal build must keep the acceptance panel disabled');
+ }finally{
+  if(previous===undefined)delete process.env.COLLECTOR_DEVICE_ACCEPTANCE;else process.env.COLLECTOR_DEVICE_ACCEPTANCE=previous;
+  await fs.rm(root,{recursive:true,force:true});
  }
 });
