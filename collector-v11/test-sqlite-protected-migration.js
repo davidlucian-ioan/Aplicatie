@@ -17,9 +17,9 @@ function makeSecureStorage(){
 }
 function makeSQLite(seed=[],{failInsertKey=null,transactions=true}={}){
  const rows=new Map(seed.map(row=>[row.key,row.value]));let before=null;
- const calls=[];
+ const calls=[],runTransactions=[];
  const sqlite={
-  rows,calls,
+  rows,calls,runTransactions,
   async query({statement,values=[]}){
    calls.push(['query',statement,values]);
    let result=[...rows].map(([key,value])=>({key,value})).sort((a,b)=>a.key<b.key?-1:a.key>b.key?1:0);
@@ -27,8 +27,9 @@ function makeSQLite(seed=[],{failInsertKey=null,transactions=true}={}){
    const limit=values[values.length-1];if(statement.includes('LIMIT ?'))result=result.slice(0,limit);
    return {values:result};
   },
-  async run({statement,values=[]}){
-   calls.push(['run',statement,values]);
+  async run({statement,values=[],transaction=true}){
+   calls.push(['run',statement,values]);runTransactions.push(transaction);
+   if(before&&transaction!==false)throw Error('Failed in beginTransactionAlready in transaction');
    if(statement.startsWith('DELETE')){rows.clear();return {changes:{changes:1}}}
    if(failInsertKey&&values[0]===failInsertKey)throw Error('injected protected restore failure');
    rows.set(values[0],values[1]);return {changes:{changes:1}};
@@ -78,6 +79,7 @@ test('restore is transactional and a failed insert rolls back the original rows'
  const sharedBackup=await sourceCoordinator.writeSnapshot();
  const restoreCoordinator=createSQLiteProtectedMigration({sqlite:target,backupStore:sharedStore,storage,cryptoImpl:webcrypto,pageSize:1});
  await assert.rejects(restoreCoordinator.restoreSnapshot(sharedBackup.backupId),/injected protected restore failure/);
+ assert.deepEqual(target.runTransactions,[false,false],'operations inside a manually opened transaction must pass transaction:false to avoid nested Android transactions');
  assert.deepEqual([...target.rows],[['collector_existing','must-survive']]);
  assert.ok(target.calls.some(call=>call[0]==='rollback'));
  assert.ok(restoreCoordinator.readPointer());
