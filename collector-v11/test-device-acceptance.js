@@ -39,8 +39,9 @@ function fixture(){
    if(/DROP TABLE/i.test(statements))db.rows.clear();
    return {changes:{changes:0}};
   },
-  async run({database,statement,values=[]}){
+  async run({database,statement,values=[],transaction=true}){
    const db=databases.get(database);if(!db)throw new Error('database missing');
+   if(db.transaction&&transaction!==false)throw new Error('Failed in beginTransactionAlready in transaction');
    if(statement.startsWith('DELETE FROM'))db.rows.clear();
    else if(statement.includes('INSERT'))db.rows.set(String(values[0]),String(values[1]));
    return {changes:{changes:1}};
