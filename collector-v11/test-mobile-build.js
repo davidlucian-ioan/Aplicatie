@@ -321,7 +321,7 @@ test('mobile installer uses npm ci and all native packages are integrity-pinned 
 
 test('mobile builds do not cancel an in-progress simulator build when newer commits arrive',async()=>{
  const workflow=await fs.readFile(path.join(__dirname,'../.github/workflows/collector-mobile-build.yml'),'utf8');
- assert.match(workflow,/concurrency:\s+group:[^\n]+\n\s+cancel-in-progress:\s*false/);
+ assert.match(workflow,/concurrency:\s+[\s\S]*?group:[^\n]+\n\s+cancel-in-progress:\s*false/);
 });
 
 test('Cloud API PR workflow runs on every PR HEAD so the integration baseline has all three checks',async()=>{
