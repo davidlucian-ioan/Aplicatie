@@ -18,10 +18,10 @@ test('mobile bundle include doar activele runtime necesare',async()=>{
  const root=await fs.mkdtemp(path.join(__dirname,'.tmp-mobile-'));
  try{
   const out=path.join(root,'www');
-  const previousApiBase=process.env.COLLECTOR_API_BASE_URL,previousSupabaseUrl=process.env.COLLECTOR_SUPABASE_URL,previousAnonKey=process.env.COLLECTOR_SUPABASE_ANON_KEY,previousAcceptance=process.env.COLLECTOR_DEVICE_ACCEPTANCE;
-  process.env.COLLECTOR_API_BASE_URL='https://api.example.test';process.env.COLLECTOR_SUPABASE_URL='https://project.supabase.co';process.env.COLLECTOR_SUPABASE_ANON_KEY='anon-public-test';process.env.COLLECTOR_DEVICE_ACCEPTANCE='false';
+  const previousApiBase=process.env.COLLECTOR_API_BASE_URL,previousSupabaseUrl=process.env.COLLECTOR_SUPABASE_URL,previousAnonKey=process.env.COLLECTOR_SUPABASE_ANON_KEY,previousAcceptance=process.env.COLLECTOR_DEVICE_ACCEPTANCE,previousAcceptanceAutoRun=process.env.COLLECTOR_DEVICE_ACCEPTANCE_AUTORUN;
+  process.env.COLLECTOR_API_BASE_URL='https://api.example.test';process.env.COLLECTOR_SUPABASE_URL='https://project.supabase.co';process.env.COLLECTOR_SUPABASE_ANON_KEY='anon-public-test';process.env.COLLECTOR_DEVICE_ACCEPTANCE='false';process.env.COLLECTOR_DEVICE_ACCEPTANCE_AUTORUN='false';
   let result;
-  try{result=await buildMobile(out)}finally{if(previousApiBase===undefined)delete process.env.COLLECTOR_API_BASE_URL;else process.env.COLLECTOR_API_BASE_URL=previousApiBase;if(previousSupabaseUrl===undefined)delete process.env.COLLECTOR_SUPABASE_URL;else process.env.COLLECTOR_SUPABASE_URL=previousSupabaseUrl;if(previousAnonKey===undefined)delete process.env.COLLECTOR_SUPABASE_ANON_KEY;else process.env.COLLECTOR_SUPABASE_ANON_KEY=previousAnonKey;if(previousAcceptance===undefined)delete process.env.COLLECTOR_DEVICE_ACCEPTANCE;else process.env.COLLECTOR_DEVICE_ACCEPTANCE=previousAcceptance}
+  try{result=await buildMobile(out)}finally{if(previousApiBase===undefined)delete process.env.COLLECTOR_API_BASE_URL;else process.env.COLLECTOR_API_BASE_URL=previousApiBase;if(previousSupabaseUrl===undefined)delete process.env.COLLECTOR_SUPABASE_URL;else process.env.COLLECTOR_SUPABASE_URL=previousSupabaseUrl;if(previousAnonKey===undefined)delete process.env.COLLECTOR_SUPABASE_ANON_KEY;else process.env.COLLECTOR_SUPABASE_ANON_KEY=previousAnonKey;if(previousAcceptance===undefined)delete process.env.COLLECTOR_DEVICE_ACCEPTANCE;else process.env.COLLECTOR_DEVICE_ACCEPTANCE=previousAcceptance;if(previousAcceptanceAutoRun===undefined)delete process.env.COLLECTOR_DEVICE_ACCEPTANCE_AUTORUN;else process.env.COLLECTOR_DEVICE_ACCEPTANCE_AUTORUN=previousAcceptanceAutoRun}
   assert.deepEqual(result.files,WEB_FILES);
   for(const relative of WEB_FILES)await fs.access(path.join(out,relative));
   assert.ok(WEB_FILES.includes('image-optimizer.js'),'local image optimizer must ship in mobile bundle');
@@ -37,6 +37,7 @@ test('mobile bundle include doar activele runtime necesare',async()=>{
   const capacitorCore=await fs.readFile(path.join(out,'vendor','capacitor-core.js'),'utf8');
   assert.match(capacitorCore,/capacitorExports/,'Capacitor core IIFE must define the global expected by plugin.js bridges');
   assert.ok(html.indexOf('vendor/capacitor-core.js')>=0,'Capacitor core runtime must ship in the mobile bundle');
+  assert.match(await fs.readFile(path.join(out,'collector-config.js'),'utf8'),/deviceAcceptanceAutoRunEnabled:false/,'device acceptance must not autorun in the installable tester APK');
   for(const bridge of ['vendor/capacitor-sqlite.js','vendor/capacitor-filesystem.js','vendor/local-notifications.js','vendor/capacitor-audio-recorder.js']){
    const bridgeIndex=html.indexOf(bridge);
    if(bridgeIndex>=0)assert.ok(html.indexOf('vendor/capacitor-core.js')<bridgeIndex,'Capacitor core runtime must load before '+bridge);
@@ -101,7 +102,15 @@ test('mobile bundle include doar activele runtime necesare',async()=>{
   const filesystemSource=path.join(__dirname,'node_modules','@capacitor','filesystem','dist','plugin.js');
   let filesystemInstalled=true;
   try{await fs.access(filesystemSource)}catch{filesystemInstalled=false}
-  if(filesystemInstalled){await fs.access(path.join(out,'vendor','capacitor-filesystem.js'));assert.ok(html.indexOf('vendor/capacitor-filesystem.js')<html.indexOf('audio-store.js'))}
+  if(filesystemInstalled){
+   await fs.access(path.join(out,'vendor','capacitor-filesystem.js'));
+   const synapseSource=path.join(__dirname,'node_modules','@capacitor','synapse','dist','synapse.mjs');
+   await fs.access(synapseSource);
+   const synapseBundle=await fs.readFile(path.join(out,'vendor','capacitor-synapse.js'),'utf8');
+   assert.match(synapseBundle,/exposeSynapse/,'Filesystem UMD dependency must be bundled under the synapse global');
+   assert.ok(html.indexOf('vendor/capacitor-synapse.js')<html.indexOf('vendor/capacitor-filesystem.js'),'Synapse must load before the Filesystem UMD bridge');
+   assert.ok(html.indexOf('vendor/capacitor-filesystem.js')<html.indexOf('audio-store.js'))
+  }
   else await assert.rejects(fs.access(path.join(out,'vendor','capacitor-filesystem.js')));
   const recorderSource=path.join(__dirname,'node_modules','@capgo','capacitor-audio-recorder','dist','plugin.js');
   let recorderInstalled=true;
@@ -385,19 +394,26 @@ test('AI proposal speech readback stays opt-in, localized, and separate from Cor
 
 test('native device acceptance UI is enabled only in explicit mobile test builds',async()=>{
  const root=await fs.mkdtemp(path.join(__dirname,'.tmp-device-acceptance-build-'));
- const previous=process.env.COLLECTOR_DEVICE_ACCEPTANCE;
+ const previous=process.env.COLLECTOR_DEVICE_ACCEPTANCE,previousAutoRun=process.env.COLLECTOR_DEVICE_ACCEPTANCE_AUTORUN;
  try{
-  process.env.COLLECTOR_DEVICE_ACCEPTANCE='true';
+  process.env.COLLECTOR_DEVICE_ACCEPTANCE='true';delete process.env.COLLECTOR_DEVICE_ACCEPTANCE_AUTORUN;
   await buildMobile(path.join(root,'www'));
   const config=await fs.readFile(path.join(root,'www','collector-config.js'),'utf8');
   assert.match(config,/deviceAcceptanceEnabled:true/,'debug CI build must enable the on-device acceptance panel');
+  assert.match(config,/deviceAcceptanceAutoRunEnabled:false/,'manual installable test APK must not start microphone or notifications automatically');
   await fs.access(path.join(root,'www','device-acceptance.js'));
   process.env.COLLECTOR_DEVICE_ACCEPTANCE='false';
   await buildMobile(path.join(root,'www-release'));
   const releaseConfig=await fs.readFile(path.join(root,'www-release','collector-config.js'),'utf8');
   assert.match(releaseConfig,/deviceAcceptanceEnabled:false/,'normal build must keep the acceptance panel disabled');
+  assert.match(releaseConfig,/deviceAcceptanceAutoRunEnabled:false/,'normal build must keep device acceptance autorun disabled');
+  process.env.COLLECTOR_DEVICE_ACCEPTANCE='true';process.env.COLLECTOR_DEVICE_ACCEPTANCE_AUTORUN='true';
+  await buildMobile(path.join(root,'www-ci-acceptance'));
+  const ciAcceptanceConfig=await fs.readFile(path.join(root,'www-ci-acceptance','collector-config.js'),'utf8');
+  assert.match(ciAcceptanceConfig,/deviceAcceptanceAutoRunEnabled:true/,'only the dedicated CI acceptance build may autorun native tests');
  }finally{
   if(previous===undefined)delete process.env.COLLECTOR_DEVICE_ACCEPTANCE;else process.env.COLLECTOR_DEVICE_ACCEPTANCE=previous;
+  if(previousAutoRun===undefined)delete process.env.COLLECTOR_DEVICE_ACCEPTANCE_AUTORUN;else process.env.COLLECTOR_DEVICE_ACCEPTANCE_AUTORUN=previousAutoRun;
   await fs.rm(root,{recursive:true,force:true});
  }
 });
