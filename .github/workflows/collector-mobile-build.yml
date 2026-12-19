@@ -107,6 +107,16 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Build Android native acceptance APK
+        working-directory: collector-v11
+        shell: bash
+        run: |
+          set -euo pipefail
+          COLLECTOR_DEVICE_ACCEPTANCE_AUTORUN=true npm run mobile:build
+          npm run mobile:verify-release-bundle
+          ./node_modules/.bin/cap sync android
+          cd android
+          ./gradlew assembleDebug --no-daemon --max-workers=2 --init-script ../gradle-maven-mirror.init.gradle
       - name: Smoke test Android install and launch on API 35 emulator
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
