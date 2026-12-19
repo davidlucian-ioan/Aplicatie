@@ -29,10 +29,11 @@ test('adapterul nu expune direct obiectul de stocare',()=>{
  const adapter=createWebStorageAdapter(fakeStorage());assert.equal(adapter.storage,undefined);assert.equal(adapter.localStorage,undefined);
 });
 
-function fakeSQLite(){
+function fakeSQLite({isConnectionNotImplemented=false}={}){
  const values=new Map(),calls=[];let open=false,failClear=false;
  const sqlite={
-  async isConnection(){calls.push('isConnection');return {result:open}},
+  async isConnection(){calls.push('isConnection');if(isConnectionNotImplemented)throw new Error('"CapacitorSQLite.isConnection()" is not implemented on android');return {result:open}},
+  async isDBOpen(){calls.push('isDBOpen');return {result:open}},
   async createConnection(options){calls.push(['createConnection',options]);open=true},
   async open(options){calls.push(['open',options]);open=true},
   async execute(options){calls.push(['execute',options]);return {changes:{changes:0}}},
@@ -41,6 +42,16 @@ function fakeSQLite(){
  };
  return {sqlite,values,calls,setFailClear(value){failClear=!!value}};
 }
+test('adapterul SQLite Android folosește fallback-ul isDBOpen când isConnection lipsește din pluginul nativ',async()=>{
+ const native=fakeSQLite({isConnectionNotImplemented:true});
+ const adapter=createSQLiteStorageAdapter({sqlite:native.sqlite,legacyStorage:fakeStorage()});
+ await adapter.initialize();
+ await adapter.writeRaw('android-fallback','verified');
+ assert.equal(await adapter.readRaw('android-fallback'),'verified');
+ assert.ok(native.calls.includes('isConnection'));
+ assert.ok(native.calls.includes('isDBOpen'));
+ assert.equal(native.calls.filter(call=>Array.isArray(call)&&call[0]==='createConnection').length,1);
+});
 test('adapterul SQLite inițializează schema o singură dată și persistă snapshot-uri',async()=>{
  const native=fakeSQLite(),legacy=fakeStorage(),adapter=createSQLiteStorageAdapter({sqlite:native.sqlite,legacyStorage:legacy});
  await Promise.all([adapter.initialize(),adapter.initialize()]);
