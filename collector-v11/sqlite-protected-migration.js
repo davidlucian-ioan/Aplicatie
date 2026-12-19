@@ -40,14 +40,15 @@
   storage.removeItem(POINTER_KEY);
   if(storage.getItem(POINTER_KEY)!==null)throw new Error('Protected migration pointer cleanup could not be verified.');
  }
- function parsePointer(storage){
+ function parsePointer(storage,database=DB){
   const raw=storage?.getItem?.(POINTER_KEY);if(raw===null||raw===undefined)return null;
   let pointer;try{pointer=JSON.parse(raw)}catch(error){throw new Error('Protected migration pointer is unreadable; source data was preserved.')}
   const phases=['writing','prepared','cleanup-legacy','finalizing'];
-  if(!pointer||pointer.version!==1||pointer.database!==DB||!phases.includes(pointer.phase)||!validId(pointer.backupId)||(pointer.legacyBackupId!==null&&!validId(pointer.legacyBackupId))||typeof pointer.createdAt!=='string'||!Number.isFinite(Date.parse(pointer.createdAt)))throw new Error('Protected migration pointer is invalid; source data was preserved.');
+  if(!pointer||pointer.version!==1||pointer.database!==database||!phases.includes(pointer.phase)||!validId(pointer.backupId)||(pointer.legacyBackupId!==null&&!validId(pointer.legacyBackupId))||typeof pointer.createdAt!=='string'||!Number.isFinite(Date.parse(pointer.createdAt)))throw new Error('Protected migration pointer is invalid; source data was preserved.');
   return {raw,pointer};
  }
  function createSQLiteProtectedMigration({sqlite,backupStore,storage,cryptoImpl=root.crypto,database=DB,pageSize=500}={}){
+  if(typeof database!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(database))throw new TypeError('Protected migration database name is invalid.');
   if(!sqlite||typeof sqlite.query!=='function'||typeof sqlite.run!=='function')throw new TypeError('SQLite query/write APIs are required for protected migration.');
   if(!backupStore||typeof backupStore.writeSnapshot!=='function'||typeof backupStore.readSnapshot!=='function'||typeof backupStore.removeBackup!=='function')throw new TypeError('Protected backup store APIs are incomplete.');
   if(!storage||typeof storage.getItem!=='function'||typeof storage.setItem!=='function'||typeof storage.removeItem!=='function')throw new TypeError('Migration pointer storage APIs are incomplete.');
@@ -90,11 +91,11 @@
   function hasLegacyData(){return readLegacy(storage).length>0||storage.getItem(LEGACY_BACKUP_KEY)!==null}
   async function writeSnapshot(){
    if(storage.getItem(LEGACY_BACKUP_KEY)!==null)throw new Error('A legacy plaintext SQLite migration backup exists; recover it before protected conversion. The original backup was preserved.');
-   if(parsePointer(storage))throw new Error('A protected SQLite migration is already pending; recover it before creating another.');
+   if(parsePointer(storage,database))throw new Error('A protected SQLite migration is already pending; recover it before creating another.');
    const legacyRows=readLegacy(storage),backupId=createId(cryptoImpl),legacyBackupId=legacyRows.length?createId(cryptoImpl):null;
    // Persist intent before creating any encrypted files. A restart can now identify and remove
    // partial snapshots/keys even if the process dies before the snapshot manifest is committed.
-   const pointer={version:1,database:DB,phase:'writing',createdAt:new Date().toISOString(),backupId,legacyBackupId};
+   const pointer={version:1,database,phase:'writing',createdAt:new Date().toISOString(),backupId,legacyBackupId};
    writePointer(storage,pointer);
    const result=await backupStore.writeSnapshot({backupId,rows:mergeDatabaseAndLegacy(legacyRows)});
    if(result?.verified!==true||result?.encrypted!==true)throw new Error('Protected SQLite snapshot was not verified; conversion is blocked.');
@@ -130,7 +131,7 @@
    return Object.freeze({restored,verified:true});
   }
   async function recoverPending(){
-   let record=parsePointer(storage);if(!record)return Object.freeze({pending:false,recovered:false});
+   let record=parsePointer(storage,database);if(!record)return Object.freeze({pending:false,recovered:false});
    let pointer=record.pointer;
    if(pointer.phase==='writing'){
     // The database has not been converted: snapshot creation never reached its prepared commit.
@@ -157,7 +158,7 @@
   }
   async function complete({coreValidated=false}={}){
    if(coreValidated!==true)throw new Error('Core validation is required before protected migration cleanup.');
-   let record=parsePointer(storage);if(!record)return false;
+   let record=parsePointer(storage,database);if(!record)return false;
    let pointer=record.pointer;
    if(pointer.phase==='writing')throw new Error('Protected migration snapshot creation is incomplete; recover it before cleanup.');
    if(pointer.phase==='finalizing'){
@@ -194,7 +195,7 @@
    removePointer(storage);
    return true;
   }
-  return Object.freeze({hasLegacyData,writeSnapshot,verifySnapshot,restoreSnapshot,recoverPending,complete,readPointer:()=>parsePointer(storage)?.pointer||null});
+  return Object.freeze({hasLegacyData,writeSnapshot,verifySnapshot,restoreSnapshot,recoverPending,complete,readPointer:()=>parsePointer(storage,database)?.pointer||null});
  }
  const api=Object.freeze({createSQLiteProtectedMigration,POINTER_KEY});
  root.CollectorSQLiteProtectedMigration=api;
