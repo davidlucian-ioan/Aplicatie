@@ -220,6 +220,9 @@ test('Android CI retries only transient Maven throttling and limits Gradle worke
  assert.match(step,/for attempt in 1 2 3/);
  assert.match(step,/HTTP 429|status code 429|Too Many Requests/);
  assert.ok(step.includes('status code 5[0-9][0-9]'));
+ const mirror=await fs.readFile(path.join(__dirname,'gradle-maven-mirror.init.gradle'),'utf8');
+ assert.ok(mirror.includes('prioritizeCentralMirror(project.buildscript.repositories)'),'Maven Central mirror must cover Android Gradle buildscript classpath repositories');
+ assert.ok(mirror.includes('prioritizeCentralMirror(project.repositories)'),'Maven Central mirror must also cover normal project dependencies');
 });
 
 test('all HTML entrypoints expose the same searchable Think and Work-first UI',async()=>{
