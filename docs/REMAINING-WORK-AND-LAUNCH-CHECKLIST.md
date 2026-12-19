@@ -3,7 +3,7 @@
 Last reviewed: 2026-12-19  
 Tracking branch: `feature/openai-provider-integration`  
 Pull request: [#55](https://github.com/davidlucian-ioan/Aplicatie/pull/55)  
-Reviewed HEAD: `551f6b689c5bf0f8fed36e6805df7b9bab857685`
+Reviewed HEAD: `b8d79279911041e0b80a7219cc7845d70693693e`
 
 > This is a delivery checklist, not a claim that the items below are already implemented or validated. Update each item only after inspecting the implementation and recording test evidence. Keep work on the feature branch; do not merge, deploy, publish, or run real billing without explicit approval.
 
@@ -11,9 +11,9 @@ Reviewed HEAD: `551f6b689c5bf0f8fed36e6805df7b9bab857685`
 
 At the reviewed HEAD, the following PR-triggered workflows completed successfully:
 
-- Cloud API + container — run [#50511957162](https://github.com/davidlucian-ioan/Aplicatie/actions/runs/50511957162): PASS.
-- Quality Suite — run [#50511957192](https://github.com/davidlucian-ioan/Aplicatie/actions/runs/50511957192): Node/Core, invariants, Replay benchmark, Chromium, Firefox and WebKit passed; nightly Stryker mutation baseline was skipped by workflow policy.
-- Mobile Build — run [#50511957216](https://github.com/davidlucian-ioan/Aplicatie/actions/runs/50511957216): Android debug APK, Android API 35 emulator install/launch smoke, iOS Simulator build and iOS simulator install/launch smoke all passed.
+- Cloud API + container — run [#50514230910](https://github.com/davidlucian-ioan/Aplicatie/actions/runs/50514230910): PASS.
+- Quality Suite — run [#50514230929](https://github.com/davidlucian-ioan/Aplicatie/actions/runs/50514230929): Node/Core, invariants, Replay benchmark, Chromium, Firefox and WebKit passed; nightly Stryker mutation baseline was skipped by workflow policy.
+- Mobile Build — run [#50514230913](https://github.com/davidlucian-ioan/Aplicatie/actions/runs/50514230913): Android debug APK, Android API 35 emulator install/launch smoke, iOS Simulator build and iOS simulator install/launch smoke all passed.
 
 CI success validates the automated checks represented by those workflows. It does **not** prove production service configuration, physical-device behavior, store transactions, security certification, or launch readiness.
 
@@ -110,13 +110,29 @@ Do not send full audio archives or the entire event journal to the AI provider b
 
 ## 9. Revalidation — 2026-12-19
 
-- Verified PR #55 head: `551f6b689c5bf0f8fed36e6805df7b9bab857685`.
-- Cloud API run `50511957162`: PASS (authenticated API tests + container build).
-- Quality Suite run `50511957192`: PASS (Core/AI, generated invariants, phase-2 regressions, Replay benchmark, Chromium, Firefox, WebKit). Nightly Stryker mutation steps were skipped by workflow policy, not failed.
-- Mobile Build run `50511957216`: PASS. Android debug APK and native acceptance APK built; API 35 emulator install/launch smoke passed. iOS simulator build and install/launch smoke passed.
+- Verified PR #55 head: `b8d79279911041e0b80a7219cc7845d70693693e`.
+- Cloud API run `50514230910`: PASS (authenticated API tests + container build).
+- Quality Suite run `50514230929`: PASS (Core/AI, generated invariants, phase-2 regressions, Replay benchmark, Chromium, Firefox, WebKit). Nightly Stryker mutation steps were skipped by workflow policy, not failed.
+- Mobile Build run `50514230913`: PASS. Android debug APK and native acceptance APK built; API 35 emulator install/launch smoke passed. iOS simulator build and install/launch smoke passed.
 - All job steps completed without failures. This validates CI emulator/simulator acceptance only; it does not replace physical-device testing.
 - PR remains open/draft/unmerged. No production deployment, live billing, physical-device acceptance, or SQLite encryption activation is claimed.
 
 ## 10. Still requiring external access or physical devices
 
 The remaining unchecked items below are not safe to mark complete from repository CI alone: real Android/iPhone acceptance (audio/background, notifications/Doze/Focus, SQLite key lifecycle and recovery), Supabase staging configuration and security tests, OpenAI live Recall/interpret/transcribe acceptance with an authorized budget, RevenueCat Apple/Google sandbox lifecycle, signed AAB/IPA release candidates, privacy/legal review, and production monitoring/backup/rollback. Sync/cloud backup and complete TTS remain product gaps unless separately scoped and implemented.
+
+## 11. Revalidation — 2026-12-19, commit b8d7927
+
+- Current PR head: `b8d79279911041e0b80a7219cc7845d70693693e`.
+- Cloud API run [#50514230910](https://github.com/davidlucian-ioan/Aplicatie/actions/runs/50514230910): **PASS**; authenticated API tests and deployable container build passed.
+- Quality Suite run [#50514230929](https://github.com/davidlucian-ioan/Aplicatie/actions/runs/50514230929): **PASS**; Core/AI tests, generated invariants, phase-2 regressions, Replay benchmark, Chromium, Firefox and WebKit passed. Nightly Stryker mutation steps were skipped by workflow policy.
+- Mobile Build run [#50514230913](https://github.com/davidlucian-ioan/Aplicatie/actions/runs/50514230913): **PASS**; Android debug APK and native acceptance APK built, Android API 35 emulator install/launch smoke passed, and iOS Simulator build/install/launch smoke passed.
+- Every job completed successfully; no failed steps were reported.
+- PR #55 remains open/draft/unmerged. These are CI emulator/simulator results, not physical-device acceptance or production service/billing validation.
+
+## 12. Audit disposition — 2026-12-19
+
+- Rechecked the three named project documents against the current PR head. The older `collector-v11/CONTINUARE-PROIECT.md` contains historical checkpoints and must not be used as the current status source without this dated checklist and the live PR/CI state.
+- Confirmed remaining release gates are external or require hardware/account access: physical Android/iPhone acceptance, Supabase staging and security validation, authorized live OpenAI acceptance, RevenueCat store sandbox lifecycle, signed AAB/IPA, legal/privacy review, and production monitoring/backup/rollback.
+- Confirmed product gaps still requiring explicit scope: multi-device sync/cloud backup, complete TTS, and full localization coverage beyond the current Romanian/English baseline.
+- No source-code change was made in this pass because the reviewed documents did not establish a safe, isolated code defect that could be implemented and validated without external credentials, devices, or a product decision. Do not mark the external gates complete from CI alone.
