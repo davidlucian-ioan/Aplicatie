@@ -46,6 +46,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Enable KVM group permissions
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          ls -l /dev/kvm
       - name: Install project dependencies
         working-directory: collector-v11
         run: npm ci --no-audit --no-fund
@@ -104,9 +111,11 @@ jobs:
           api-level: 35
           target: google_apis
           arch: x86_64
-          emulator-boot-timeout: 900
+          profile: pixel_7_pro
+          force-avd-creation: true
+          emulator-boot-timeout: 1200
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          emulator-options: -no-snapshot-load -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           script: bash collector-v11/scripts/smoke-android-emulator.sh collector-v11/android/app/build/outputs/apk/debug/app-debug.apk
       - name: Capture Android emulator diagnostics
         if: always()
@@ -116,12 +125,16 @@ jobs:
           {
             echo "UTC: $(date -u +%FT%TZ)"
             echo "Runner: $RUNNER_OS"
-            echo "ADB devices:"
-            adb devices -l || true
-            echo "Available AVDs:"
-            emulator -list-avds || true
-            echo "Recent logcat:"
-            adb logcat -d -t 1500 2>/dev/null || true
+            echo "KVM device:"
+            ls -l /dev/kvm 2>&1 || true
+            echo "ADB devices (10s timeout):"
+            timeout 10s adb devices -l 2>&1 || true
+            echo "Available AVDs (10s timeout):"
+            timeout 10s emulator -list-avds 2>&1 || true
+            echo "Recent logcat (15s timeout):"
+            timeout 15s adb logcat -d -t 1500 2>&1 || true
+            echo "Emulator processes:"
+            pgrep -af 'emulator|qemu' || true
           } > collector-v11/test-results/android-emulator-diagnostics.log
       - name: Upload Android emulator smoke diagnostics
         if: always()
