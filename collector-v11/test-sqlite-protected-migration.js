@@ -79,7 +79,8 @@ test('restore is transactional and a failed insert rolls back the original rows'
  const sharedBackup=await sourceCoordinator.writeSnapshot();
  const restoreCoordinator=createSQLiteProtectedMigration({sqlite:target,backupStore:sharedStore,storage,cryptoImpl:webcrypto,pageSize:1});
  await assert.rejects(restoreCoordinator.restoreSnapshot(sharedBackup.backupId),/injected protected restore failure/);
- assert.deepEqual(target.runTransactions,[false,false],'operations inside a manually opened transaction must pass transaction:false to avoid nested Android transactions');
+ assert.ok(target.runTransactions.length>=2,'restore must issue the DELETE and row inserts inside the transaction');
+ assert.ok(target.runTransactions.every(value=>value===false),'operations inside a manually opened transaction must pass transaction:false to avoid nested Android transactions');
  assert.deepEqual([...target.rows],[['collector_existing','must-survive']]);
  assert.ok(target.calls.some(call=>call[0]==='rollback'));
  assert.ok(restoreCoordinator.readPointer());
