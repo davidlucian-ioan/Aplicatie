@@ -38,9 +38,26 @@
  }
  async function linkEmailPassword(email,password){
   if(!client||!configured)throw new Error('Activează mai întâi contul cloud.');
-  const result=await client.auth.updateUser({email:String(email||'').trim(),password:String(password||'')});
-  if(result.error)throw result.error;
-  return {userId:result.data.user?.id||null,email:result.data.user?.email||null,isAnonymous:!!result.data.user?.is_anonymous,emailConfirmedAt:result.data.user?.email_confirmed_at||null};
+  const normalizedEmail=String(email||'').trim().toLowerCase(),normalizedPassword=String(password||'');
+  if(!normalizedEmail||!/^\\S+@\\S+\\.\\S+$/.test(normalizedEmail))throw new Error('Introdu o adresă de email validă.');
+  if(normalizedPassword.length<8)throw new Error('Parola trebuie să aibă cel puțin 8 caractere.');
+  const current=await client.auth.getUser();
+  if(current.error)throw current.error;
+  const user=current.data.user;
+  if(!user?.id)throw new Error('Sesiunea cloud nu conține un utilizator activ.');
+  // Supabase requires the email identity to be verified before setting a password
+  // on an anonymous user. Never send or persist the password during email linking.
+  if(user.email_confirmed_at&&String(user.email||'').toLowerCase()===normalizedEmail){
+   const result=await client.auth.updateUser({password:normalizedPassword});
+   if(result.error)throw result.error;
+   const linked=result.data.user||user;
+   return {userId:linked.id||null,email:linked.email||normalizedEmail,isAnonymous:!!linked.is_anonymous,emailConfirmedAt:linked.email_confirmed_at||user.email_confirmed_at,pendingEmailConfirmation:false};
+  }
+  if(String(user.email||'').toLowerCase()!==normalizedEmail){
+   const result=await client.auth.updateUser({email:normalizedEmail});
+   if(result.error)throw result.error;
+  }
+  return {userId:user.id,email:normalizedEmail,isAnonymous:!!user.is_anonymous,emailConfirmedAt:null,pendingEmailConfirmation:true};
  }
  async function signInWithPassword(email,password){
   if(!client||!configured){
