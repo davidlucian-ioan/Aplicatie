@@ -67,33 +67,31 @@ async function buildMobile(outDir=path.join(ROOT,'www')){
   {source:path.join(ROOT,'node_modules','@capgo','capacitor-audio-recorder','dist','plugin.js'),file:'capacitor-audio-recorder.js',marker:'<script src="native-audio-recorder.js?v=0.1"></script>'}
  ];
  for(const bridge of bridges){
-  try{
-   await fs.access(bridge.source);
-   const vendorDir=path.join(target,'vendor');
-   await fs.mkdir(vendorDir,{recursive:true});
-   await fs.copyFile(bridge.source,path.join(vendorDir,bridge.file));
-   if(!html.includes(bridge.marker))throw new Error('Nu găsesc punctul de încărcare pentru pluginul '+bridge.file+'.');
-   if(bridge.file==='capacitor-filesystem.js'){
-    // Filesystem 8.1.x emits a UMD bridge with an external "synapse" global.
-    // Bundle the exact pinned dependency under that global name before loading the plugin.
-    const synapseEntry=path.join(ROOT,'node_modules','@capacitor','synapse','dist','synapse.mjs');
-    await fs.access(synapseEntry);
-    const esbuild=require('esbuild');
-    await esbuild.build({
-     entryPoints:[synapseEntry],
-     bundle:true,
-     platform:'browser',
-     format:'iife',
-     globalName:'synapse',
-     target:['es2020'],
-     outfile:path.join(vendorDir,'capacitor-synapse.js')
-    });
-    html=html.replace(bridge.marker,'<script src="vendor/capacitor-synapse.js"></script><script src="vendor/'+bridge.file+'"></script>'+bridge.marker);
-   }else{
-    html=html.replace(bridge.marker,'<script src="vendor/'+bridge.file+'"></script>'+bridge.marker);
-   }
-  }catch(error){
-   if(error.code!=='ENOENT')throw error;
+  let installed=true;
+  try{await fs.access(bridge.source)}catch(error){if(error.code==='ENOENT')installed=false;else throw error}
+  if(!installed)continue;
+  const vendorDir=path.join(target,'vendor');
+  await fs.mkdir(vendorDir,{recursive:true});
+  await fs.copyFile(bridge.source,path.join(vendorDir,bridge.file));
+  if(!html.includes(bridge.marker))throw new Error('Nu găsesc punctul de încărcare pentru pluginul '+bridge.file+'.');
+  if(bridge.file==='capacitor-filesystem.js'){
+   // Filesystem 8.1.x emits a UMD bridge with an external "synapse" global.
+   // Bundle the exact pinned dependency under that global name before loading the plugin.
+   const synapseEntry=path.join(ROOT,'node_modules','@capacitor','synapse','dist','synapse.mjs');
+   await fs.access(synapseEntry);
+   const esbuild=require('esbuild');
+   await esbuild.build({
+    entryPoints:[synapseEntry],
+    bundle:true,
+    platform:'browser',
+    format:'iife',
+    globalName:'synapse',
+    target:['es2020'],
+    outfile:path.join(vendorDir,'capacitor-synapse.js')
+   });
+   html=html.replace(bridge.marker,'<script src="vendor/capacitor-synapse.js"></script><script src="vendor/'+bridge.file+'"></script>'+bridge.marker);
+  }else{
+   html=html.replace(bridge.marker,'<script src="vendor/'+bridge.file+'"></script>'+bridge.marker);
   }
  }
  const apiBaseUrl=String(process.env.COLLECTOR_API_BASE_URL||'').trim().replace(/\/+$/,'');
