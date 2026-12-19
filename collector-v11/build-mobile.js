@@ -3,6 +3,10 @@ const fs=require('node:fs/promises');
 const path=require('node:path');
 
 const ROOT=__dirname;
+// Public client configuration for the connected Collector Supabase project.
+// Publishable keys are intended for client use; privileged keys must never be added here.
+const DEFAULT_SUPABASE_URL='https://jmipgihhyqtzxtwgwxqe.supabase.co';
+const DEFAULT_SUPABASE_PUBLISHABLE_KEY='sb_publishable_n0IjWXbLqzby91Ir194AKg_VK1mnRG1';
 const WEB_FILES=[
  'index.html',
  'style.css',
@@ -96,7 +100,7 @@ async function buildMobile(outDir=path.join(ROOT,'www')){
  }
  const apiBaseUrl=String(process.env.COLLECTOR_API_BASE_URL||'').trim().replace(/\/+$/,'');
  const supabaseUrl=String(process.env.COLLECTOR_SUPABASE_URL||'').trim().replace(/\/+$/,'');
- const supabaseAnonKey=String(process.env.COLLECTOR_SUPABASE_ANON_KEY||'').trim();
+ const supabaseAnonKey=String(process.env.COLLECTOR_SUPABASE_ANON_KEY||DEFAULT_SUPABASE_PUBLISHABLE_KEY).trim();
  const revenueCatAppleApiKey=String(process.env.COLLECTOR_REVENUECAT_APPLE_API_KEY||'').trim();
  const revenueCatGoogleApiKey=String(process.env.COLLECTOR_REVENUECAT_GOOGLE_API_KEY||'').trim();
  const deviceAcceptanceEnabled=String(process.env.COLLECTOR_DEVICE_ACCEPTANCE||'').toLowerCase()==='true';
