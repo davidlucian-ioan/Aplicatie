@@ -33,7 +33,7 @@ CI success validates the automated checks represented by those workflows. It doe
 - [ ] **Voice/TTS playback:** define supported languages, playback controls, interruption behavior, accessibility, and offline behavior; implement only after product scope is agreed.
 - [ ] **Offline retry/recovery queue:** durable queue for eligible AI requests, idempotency, retry/backoff, cancellation, expiry, and clear user-visible states. Never silently duplicate billable requests.
 - [ ] **Task Manager extensions:** assess and implement the agreed scope for recurrence, assignment, richer history, and task/reminder editing; preserve stable task identity and event-journal semantics.
-- [ ] **Authoritative subscription tiers and metering:** product decision is confirmed: trial, then Small (€5/month), Medium (€15/month), Large (€30/month); all tiers include AI. Server-side tier mapping, product allowlists, `plan_tier` persistence and atomic per-tier quota selection are implemented on the branch with migration `003_subscription_tiers.sql`. Still open: run migration in staging, configure exact store product IDs, measure and approve per-tier cost allowances, surface tier details consistently in the client, and test trial/upgrade/downgrade/restore/refund lifecycle. Do not invent numerical quotas or activate products before measured usage and store metadata are validated.
+- [ ] **Authoritative subscription tiers and metering:** product decision is confirmed: trial, then Small (€5/month), Medium (€15/month), Large (€30/month); all tiers include AI. Server-side tier mapping, product allowlists, `plan_tier` persistence and atomic per-tier quota selection are implemented on the branch with migration `003_subscription_tiers.sql`. Still open: configure exact store product IDs, measure and approve per-tier cost allowances, surface tier details consistently in the client, and test trial/upgrade/downgrade/restore/refund lifecycle. Migrations 001–005 are now applied and verified on the connected Supabase project `jmipgihhyqtzxtwgwxqe`; this is not yet a separate staging/production split. Do not invent numerical quotas or activate products before measured usage and store metadata are validated.
 - [ ] **Entitlement lifecycle UX:** verify upgrade/downgrade, renewal, grace period, billing issue, expiration, cancellation, restore, and account switching; align UI states with server-authoritative entitlement state.
 - [ ] **Sync and backup decision:** define whether launch is local-first only or includes multi-device cloud sync. If sync is required, specify backup, encryption, conflict resolution, retention, and restore semantics before implementation.
 
@@ -49,7 +49,8 @@ CI success validates the automated checks represented by those workflows. It doe
 ### Supabase / Cloud API
 
 - [ ] Create/configure a dedicated staging project and production project.
-- [ ] Apply and verify migrations, RLS policies, RPC permissions, Auth providers, email confirmation, password/account recovery, and account deletion.
+- [x] Apply and verify billing/AI migrations 001–005, RLS state, table grants, and privileged RPC permissions on Supabase project `jmipgihhyqtzxtwgwxqe`.
+- [ ] Verify Auth provider settings (Anonymous + Email/Password), email confirmation/redirect URLs, password/account recovery, and account deletion with a real test account.
 - [ ] Configure HTTPS hosting, environment-specific server secrets, health checks, logs, backups, and monitoring.
 - [ ] Confirm OpenAI credentials remain server-side; validate model selection, budget limits, rate limits, timeout behavior, and spend alerts.
 - [ ] Run staging security checks against unauthorized access, cross-account data access, replay/idempotency, and deletion.
@@ -136,3 +137,12 @@ The remaining unchecked items below are not safe to mark complete from repositor
 - Confirmed remaining release gates are external or require hardware/account access: physical Android/iPhone acceptance, Supabase staging and security validation, authorized live OpenAI acceptance, RevenueCat store sandbox lifecycle, signed AAB/IPA, legal/privacy review, and production monitoring/backup/rollback.
 - Confirmed product gaps still requiring explicit scope: multi-device sync/cloud backup, complete TTS, and full localization coverage beyond the current Romanian/English baseline.
 - No source-code change was made in this pass because the reviewed documents did not establish a safe, isolated code defect that could be implemented and validated without external credentials, devices, or a product decision. Do not mark the external gates complete from CI alone.
+
+## 13. Supabase client integration — 2026-12-19
+
+- Supabase project `jmipgihhyqtzxtwgwxqe` is active in `eu-west-2`; public project URL and publishable client key are now the defaults in `collector-v11/collector-config.js` and `build-mobile.js`. The publishable key is intentionally client-visible; no service-role or secret key is included.
+- Mobile bundle test now asserts the default Supabase URL/key are present while the API base URL remains empty and SQLite encryption remains disabled.
+- Billing/AI migrations 001–003 plus grants/index corrections 004–005 are applied. RLS is enabled; client roles have no direct access to billing tables; service-role RPC access was checked.
+- Supabase Auth provider toggles and email redirect configuration have not been verified through a real sign-up/confirmation/recovery flow. Enable Anonymous sign-in and confirm Email/Password in the Supabase Dashboard before device testing.
+- `COLLECTOR_API_BASE_URL` remains unset. Cloud API has not been deployed; server-only secrets (service-role key, OpenAI key, RevenueCat webhook secret) are not in Git and must be configured in the chosen HTTPS host secret manager.
+- Current branch checkpoint before CI revalidation: `e443ed18b71b20373b6bfff88f8762b16a34061b`. PR #55 remains draft/open/unmerged. Do not mark live Auth, Cloud API, OpenAI, RevenueCat, or device acceptance complete until tested against the real services.
