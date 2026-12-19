@@ -377,6 +377,7 @@ test('native CI installs and launches both mobile apps on platform emulators',as
  assert.ok(workflow.includes('COLLECTOR_DEVICE_ACCEPTANCE_AUTORUN=true npm run mobile:build'),'Android CI must run native acceptance checks in a separate test-only bundle');
  const smokeSource=await fs.readFile(androidScript,'utf8');
  assert.ok(smokeSource.includes('COLLECTOR_DEVICE_ACCEPTANCE_RESULT'),'Android emulator test must wait for the real native acceptance report');
+ assert.ok(smokeSource.includes('Notificări native — livrare efectivă, verificare și cleanup'),'Android emulator must require the updated delivered-notification acceptance check');
  assert.ok(smokeSource.includes('report.failed !== 0 || report.passed !== required.length'),'Android emulator test must fail unless every native acceptance check passes');
  assert.ok(smokeSource.includes('android.permission.RECORD_AUDIO'),'Android emulator test must grant microphone permission before recording');
  assert.ok(workflow.includes('gpu swiftshader_indirect'),'Linux emulator must use software rendering when no host GPU is exposed');
