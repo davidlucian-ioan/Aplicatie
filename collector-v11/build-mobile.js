@@ -21,6 +21,7 @@ const WEB_FILES=[
  'i18n.js',
  'proposal-speech.js',
  'app.js',
+ 'device-acceptance.js',
  'ai/core-port-browser.js',
  'ai/provider-openai-browser.js',
  'ai/structured-memory-browser.js',
@@ -73,9 +74,10 @@ async function buildMobile(outDir=path.join(ROOT,'www')){
  const supabaseAnonKey=String(process.env.COLLECTOR_SUPABASE_ANON_KEY||'').trim();
  const revenueCatAppleApiKey=String(process.env.COLLECTOR_REVENUECAT_APPLE_API_KEY||'').trim();
  const revenueCatGoogleApiKey=String(process.env.COLLECTOR_REVENUECAT_GOOGLE_API_KEY||'').trim();
+ const deviceAcceptanceEnabled=String(process.env.COLLECTOR_DEVICE_ACCEPTANCE||'').toLowerCase()==='true';
  if(apiBaseUrl&&!/^https:\/\/[a-z0-9.-]+(?::\d+)?(?:\/.*)?$/i.test(apiBaseUrl))throw new Error('COLLECTOR_API_BASE_URL trebuie să fie un URL HTTPS valid.');
  if(supabaseUrl&&!/^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(supabaseUrl))throw new Error('COLLECTOR_SUPABASE_URL trebuie să fie un URL HTTPS valid.');
- await fs.writeFile(path.join(target,'collector-config.js'),"(function(root){'use strict';root.CollectorConfig=Object.freeze({apiBaseUrl:"+JSON.stringify(apiBaseUrl)+",supabaseUrl:"+JSON.stringify(supabaseUrl)+",supabaseAnonKey:"+JSON.stringify(supabaseAnonKey)+",revenueCatAppleApiKey:"+JSON.stringify(revenueCatAppleApiKey)+",revenueCatGoogleApiKey:"+JSON.stringify(revenueCatGoogleApiKey)+",sqliteEncryptionEnabled:false});})(typeof window!=='undefined'?window:globalThis);\n");
+ await fs.writeFile(path.join(target,'collector-config.js'),"(function(root){'use strict';root.CollectorConfig=Object.freeze({apiBaseUrl:"+JSON.stringify(apiBaseUrl)+",supabaseUrl:"+JSON.stringify(supabaseUrl)+",supabaseAnonKey:"+JSON.stringify(supabaseAnonKey)+",revenueCatAppleApiKey:"+JSON.stringify(revenueCatAppleApiKey)+",revenueCatGoogleApiKey:"+JSON.stringify(revenueCatGoogleApiKey)+",deviceAcceptanceEnabled:"+JSON.stringify(deviceAcceptanceEnabled)+",sqliteEncryptionEnabled:false});})(typeof window!=='undefined'?window:globalThis);\n");
  let esbuild=null;
  try{esbuild=require('esbuild');require.resolve('@supabase/supabase-js');require.resolve('@aparajita/capacitor-secure-storage')}catch{}
  if(esbuild){
