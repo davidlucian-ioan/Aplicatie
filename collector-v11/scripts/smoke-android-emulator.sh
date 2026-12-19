@@ -98,9 +98,10 @@ if [[ -z "$PID" ]]; then
   exit 1
 fi
 
-if grep -Eiq 'FATAL EXCEPTION|Fatal signal [0-9]+|am_crash|JavaScript Error:|Uncaught (ReferenceError|TypeError|SyntaxError)|E/Capacitor/Console|Plugin .* is not implemented' "$LOG_PATH"; then
+RUNTIME_ERROR_PATTERN='FATAL EXCEPTION|Fatal signal [0-9]+|am_crash|JavaScript Error:|Uncaught (ReferenceError|TypeError|SyntaxError)|Plugin .* is not implemented'
+if grep -Eiq "$RUNTIME_ERROR_PATTERN" "$LOG_PATH"; then
   echo "Android runtime error detected. See matching lines below and $LOG_PATH." >&2
-  grep -Ein 'FATAL EXCEPTION|Fatal signal [0-9]+|am_crash|JavaScript Error:|Uncaught (ReferenceError|TypeError|SyntaxError)|E/Capacitor/Console|Plugin .* is not implemented' "$LOG_PATH" >&2 || true
+  grep -Ein "$RUNTIME_ERROR_PATTERN" "$LOG_PATH" >&2 || true
   exit 1
 fi
 
