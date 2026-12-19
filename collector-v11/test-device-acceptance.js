@@ -58,11 +58,20 @@ function fixture(){
   async closeConnection(){return {result:true}},
   async deleteDatabase({database}){databases.delete(database);return {result:true}}
  };
+ const deliveredNotifications=new Map(),notificationListeners=new Set();
  const localNotifications={
   async checkPermissions(){return {display:'granted'}},
   async requestPermissions(){return {display:'granted'}},
-  async schedule({notifications:items}){for(const item of items)notifications.set(item.id,item)},
+  async schedule({notifications:items}){
+   for(const item of items){notifications.set(item.id,item);for(const listener of notificationListeners)listener(item)}
+  },
   async getPending(){return {notifications:[...notifications.values()]}},
+  async getDeliveredNotifications(){
+   for(const [id,item] of notifications){deliveredNotifications.set(id,item);notifications.delete(id)}
+   return {notifications:[...deliveredNotifications.values()]}
+  },
+  async removeDeliveredNotifications({notifications:items}){for(const item of items)deliveredNotifications.delete(item.id)},
+  async addListener(_event,listener){notificationListeners.add(listener);return {remove:async()=>notificationListeners.delete(listener)}},
   async cancel({notifications:items}){for(const item of items)notifications.delete(item.id)}
  };
  let recording=false;
@@ -88,7 +97,7 @@ function fixture(){
   CollectorAuthBundle:{createSecureStorageAdapter:()=>secureAdapter},
   CollectorProtectedSQLiteBackup:Backup,CollectorSQLiteProtectedMigration:Migration
  };
- return {root,values,files,secureValues,databases,notifications,audioStore,filesystem,storage,secureStorage,sqlite};
+ return {root,values,files,secureValues,databases,notifications,deliveredNotifications,audioStore,filesystem,storage,secureStorage,sqlite};
 }
 
 test('device acceptance runner exercises native storage, files, secure keys, reminders, audio and SQLite recovery',async()=>{
@@ -107,6 +116,7 @@ test('device acceptance runner exercises native storage, files, secure keys, rem
   'SQLite temporar — migrare și recovery tranzacțional cu date sintetice'
  ]);
  assert.equal(x.notifications.size,0,'test notification must be cancelled');
+ assert.equal(x.deliveredNotifications.size,0,'delivered test notification must be removed from the notification center');
  assert.equal(x.databases.size,0,'scratch SQLite database must be deleted');
  assert.equal(x.secureValues.size,0,'all synthetic SecureStorage values must be removed');
  assert.equal([...x.files.keys()].some(path=>path.startsWith('collector-device-acceptance/')),false,'Filesystem probe file must be deleted');
