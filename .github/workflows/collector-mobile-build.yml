@@ -1,0 +1,272 @@
+name: Collector mobile build
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - collector-v11/**
+      - .github/workflows/collector-mobile-build.yml
+  pull_request:
+    branches:
+      - main
+    paths:
+      - collector-v11/**
+      - .github/workflows/collector-mobile-build.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Isolate each commit so a hung emulator diagnostic on an older SHA cannot block a newer installable APK.
+  group: collector-${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  android:
+    name: Android debug APK
+    # Ubuntu hosted runners provide KVM for the x86_64 Android emulator.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      COLLECTOR_API_BASE_URL: ${{ vars.COLLECTOR_API_BASE_URL }}
+      COLLECTOR_SUPABASE_URL: ${{ vars.COLLECTOR_SUPABASE_URL }}
+      COLLECTOR_SUPABASE_ANON_KEY: ${{ vars.COLLECTOR_SUPABASE_ANON_KEY }}
+      COLLECTOR_REVENUECAT_APPLE_API_KEY: ${{ vars.COLLECTOR_REVENUECAT_APPLE_API_KEY }}
+      COLLECTOR_REVENUECAT_GOOGLE_API_KEY: ${{ vars.COLLECTOR_REVENUECAT_GOOGLE_API_KEY }}
+      COLLECTOR_DEVICE_ACCEPTANCE: 'true'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Enable KVM group permissions
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          ls -l /dev/kvm
+      - name: Install project dependencies
+        working-directory: collector-v11
+        run: npm ci --no-audit --no-fund
+      - name: Verify Capacitor 8 toolchain
+        working-directory: collector-v11
+        run: npm run mobile:verify-toolchain && ./node_modules/.bin/cap --version
+      - name: Verify app and native plugin wiring
+        working-directory: collector-v11
+        run: npm test
+      - name: Build allowlisted web bundle
+        working-directory: collector-v11
+        run: npm run mobile:build && npm run mobile:verify-release-bundle
+      - name: Generate Android native project
+        working-directory: collector-v11
+        run: ./node_modules/.bin/cap add android
+      - name: Configure microphone permission
+        working-directory: collector-v11
+        run: node configure-native-projects.js android
+      - name: Sync Android native project
+        working-directory: collector-v11
+        run: ./node_modules/.bin/cap sync android
+      - name: Build Android debug APK (retry transient Maven throttling)
+        working-directory: collector-v11
+        shell: bash
+        run: |
+          set -uo pipefail
+          log_file="$(mktemp)"
+          trap 'rm -f "$log_file"' EXIT
+          for attempt in 1 2 3; do
+            echo "Android Gradle build attempt ${attempt}/3"
+            if (cd android && ./gradlew assembleDebug --no-daemon --max-workers=2 --init-script ../gradle-maven-mirror.init.gradle) 2>&1 | tee "$log_file"; then
+              exit 0
+            fi
+            if ! grep -Eiq 'HTTP 429|status code 429|Too Many Requests|HTTP 5[0-9][0-9]|status code 5[0-9][0-9]' "$log_file"; then
+              echo "Build failed for a non-transient reason; not retrying."
+              exit 1
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "Maven repository throttling persisted after three attempts."
+              exit 1
+            fi
+            sleep $((attempt * 30))
+            : > "$log_file"
+          done
+      - name: Upload Android debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: collector-android-debug
+          path: collector-v11/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Build Android native acceptance APK
+        working-directory: collector-v11
+        shell: bash
+        run: |
+          set -euo pipefail
+          COLLECTOR_DEVICE_ACCEPTANCE_AUTORUN=true npm run mobile:build
+          npm run mobile:verify-release-bundle
+          ./node_modules/.bin/cap sync android
+          cd android
+          ./gradlew assembleDebug --no-daemon --max-workers=2 --init-script ../gradle-maven-mirror.init.gradle
+      - name: Preinstall Android API 35 x86_64 system image with retry
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          if [[ -z "$sdk_root" || ! -d "$sdk_root" ]]; then
+            echo "ANDROID_SDK_ROOT/ANDROID_HOME does not point to an installed Android SDK." >&2
+            exit 1
+          fi
+          sdkmanager_bin=""
+          for candidate in "$sdk_root/cmdline-tools/latest/bin/sdkmanager" "$sdk_root/cmdline-tools/bin/sdkmanager" "$sdk_root/tools/bin/sdkmanager"; do
+            if [[ -x "$candidate" ]]; then
+              sdkmanager_bin="$candidate"
+              break
+            fi
+          done
+          if [[ -z "$sdkmanager_bin" ]]; then
+            sdkmanager_bin="$(find "$sdk_root/cmdline-tools" -type f -name sdkmanager -perm -u+x -print -quit 2>/dev/null || true)"
+          fi
+          if [[ -z "$sdkmanager_bin" || ! -x "$sdkmanager_bin" ]]; then
+            echo "Could not locate an executable sdkmanager under $sdk_root/cmdline-tools." >&2
+            find "$sdk_root" -maxdepth 4 -type f -name sdkmanager -print >&2 || true
+            exit 1
+          fi
+          echo "Using Android SDK manager: $sdkmanager_bin"
+          "$sdkmanager_bin" --licenses >/dev/null
+          package="system-images;android-35;google_apis;x86_64"
+          image_dir="$sdk_root/system-images/android-35/google_apis/x86_64"
+          for attempt in 1 2 3; do
+            echo "Installing $package (attempt ${attempt}/3)"
+            if [[ -f "$image_dir/package.xml" ]] && grep -Fq 'localPackage path="system-images;android-35;google_apis;x86_64"' "$image_dir/package.xml"; then
+              echo "Android API 35 system image is already installed and verified."
+              exit 0
+            fi
+            rm -rf "$image_dir"
+            if "$sdkmanager_bin" --install "$package" --channel=0 && [[ -f "$image_dir/package.xml" ]] && grep -Fq 'localPackage path="system-images;android-35;google_apis;x86_64"' "$image_dir/package.xml"; then
+              echo "Android API 35 system image installed and verified."
+              exit 0
+            fi
+            echo "System image download was incomplete or corrupt; removing partial package before retry." >&2
+            rm -rf "$image_dir"
+            if [[ "$attempt" -lt 3 ]]; then sleep $((attempt * 15)); fi
+          done
+          echo "Unable to install a valid Android API 35 x86_64 system image after three attempts." >&2
+          exit 1
+      - name: Smoke test Android install and launch on API 35 emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7_pro
+          force-avd-creation: true
+          emulator-boot-timeout: 1200
+          disable-animations: true
+          emulator-options: -no-snapshot-load -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          script: bash collector-v11/scripts/smoke-android-emulator.sh collector-v11/android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Capture Android emulator diagnostics
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p collector-v11/test-results
+          {
+            echo "UTC: $(date -u +%FT%TZ)"
+            echo "Runner: $RUNNER_OS"
+            echo "KVM device:"
+            ls -l /dev/kvm 2>&1 || true
+            echo "ADB devices (10s timeout):"
+            timeout 10s adb devices -l 2>&1 || true
+            echo "Available AVDs (10s timeout):"
+            timeout 10s emulator -list-avds 2>&1 || true
+            echo "Recent logcat (15s timeout):"
+            timeout 15s adb logcat -d -t 1500 2>&1 || true
+            echo "Emulator processes:"
+            pgrep -af 'emulator|qemu' || true
+          } > collector-v11/test-results/android-emulator-diagnostics.log
+      - name: Upload Android emulator smoke diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: collector-android-emulator-smoke
+          path: |
+            collector-v11/test-results/android-emulator-smoke.log
+            collector-v11/test-results/android-emulator-diagnostics.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+  ios:
+    name: iOS simulator build
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      COLLECTOR_API_BASE_URL: ${{ vars.COLLECTOR_API_BASE_URL }}
+      COLLECTOR_SUPABASE_URL: ${{ vars.COLLECTOR_SUPABASE_URL }}
+      COLLECTOR_SUPABASE_ANON_KEY: ${{ vars.COLLECTOR_SUPABASE_ANON_KEY }}
+      COLLECTOR_REVENUECAT_APPLE_API_KEY: ${{ vars.COLLECTOR_REVENUECAT_APPLE_API_KEY }}
+      COLLECTOR_REVENUECAT_GOOGLE_API_KEY: ${{ vars.COLLECTOR_REVENUECAT_GOOGLE_API_KEY }}
+      COLLECTOR_DEVICE_ACCEPTANCE: 'true'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Select Xcode
+        run: xcodebuild -version
+      - name: Install project dependencies
+        working-directory: collector-v11
+        run: npm ci --no-audit --no-fund
+      - name: Verify Capacitor 8 toolchain
+        working-directory: collector-v11
+        run: npm run mobile:verify-toolchain && ./node_modules/.bin/cap --version
+      - name: Verify app and native plugin wiring
+        working-directory: collector-v11
+        run: npm test
+      - name: Build allowlisted web bundle
+        working-directory: collector-v11
+        run: npm run mobile:build && npm run mobile:verify-release-bundle
+      - name: Generate iOS native project
+        working-directory: collector-v11
+        run: ./node_modules/.bin/cap add ios
+      - name: Configure microphone usage description
+        working-directory: collector-v11
+        run: node configure-native-projects.js ios
+      - name: Sync iOS native project
+        working-directory: collector-v11
+        run: ./node_modules/.bin/cap sync ios
+      - name: Build iOS simulator app
+        working-directory: collector-v11
+        run: xcodebuild -project ios/App/App.xcodeproj -scheme App -sdk iphonesimulator -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/build CODE_SIGNING_ALLOWED=NO build
+      - name: Smoke test iOS simulator install and launch
+        run: bash collector-v11/scripts/smoke-ios-simulator.sh collector-v11/ios/build/Build/Products/Debug-iphonesimulator/App.app
+      - name: Upload iOS simulator smoke diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: collector-ios-simulator-smoke
+          path: |
+            collector-v11/test-results/ios-simulator-launch.log
+            collector-v11/test-results/ios-simulator-smoke.png
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Package iOS simulator app
+        working-directory: collector-v11
+        run: ditto -c -k --sequesterRsrc --keepParent ios/build/Build/Products/Debug-iphonesimulator/App.app collector-ios-simulator.zip
+      - name: Upload iOS simulator app
+        uses: actions/upload-artifact@v4
+        with:
+          name: collector-ios-simulator
+          path: collector-v11/collector-ios-simulator.zip
+          if-no-files-found: error
+          retention-days: 14
