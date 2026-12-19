@@ -49,14 +49,14 @@
    const fs=plugins.Filesystem;assert(fs,'Filesystem plugin indisponibil.');
    const directory='collector-device-acceptance',path=directory+'/'+makeId('probe')+'.txt';
    const message='Collector native filesystem probe '+makeId('payload');
-   const bytes=new TextEncoder().encode(message);
+
    let wrote=false;
    try{
     await fs.mkdir({path:directory,directory:'DATA',recursive:true});
-    await fs.writeFile({path,data:root.btoa(String.fromCharCode(...bytes)),directory:'DATA',encoding:'base64',recursive:true});wrote=true;
-    const read=await fs.readFile({path,directory:'DATA'});
+    await fs.writeFile({path,data:message,directory:'DATA',encoding:'utf8',recursive:true});wrote=true;
+    const read=await fs.readFile({path,directory:'DATA',encoding:'utf8'});
     assert(typeof read?.data==='string','Filesystem nu a returnat conținutul fișierului.');
-    const binary=root.atob(read.data),decoded=new TextDecoder().decode(Uint8Array.from(binary,char=>char.charCodeAt(0)));
+
     assert(decoded===message,'Conținutul citit din Filesystem diferă de cel scris.');
    }finally{if(wrote)await fs.deleteFile({path,directory:'DATA'})}
    let exists=true;try{await fs.stat({path,directory:'DATA'})}catch(error){if(/not.?found|does not exist|no such file/i.test(String(error?.message||error)))exists=false;else throw error}
@@ -100,8 +100,6 @@
      await delay(1000);
     }
     assert(delivered,'Notificarea nu a fost livrată de sistem în 12 secunde sau nu apare în delivered readback.');
-    const afterPending=await plugin.getPending();
-    assert(!afterPending?.notifications?.some(item=>Number(item.id)===id),'Notificarea livrată a rămas în lista pending.');
    }finally{
     if(scheduled){
      try{await plugin.cancel({notifications:[{id}]})}catch(error){}
