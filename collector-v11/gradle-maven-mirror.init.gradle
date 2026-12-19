@@ -35,5 +35,8 @@ gradle.settingsEvaluated { settings ->
 }
 
 gradle.beforeProject { project ->
+    // Android Gradle Plugin and other buildscript classpath artifacts are resolved
+    // from a separate repository handler; mirror it as well as project dependencies.
+    prioritizeCentralMirror(project.buildscript.repositories)
     prioritizeCentralMirror(project.repositories)
 }
