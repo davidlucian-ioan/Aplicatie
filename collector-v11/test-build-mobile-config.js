@@ -8,6 +8,11 @@ const vm=require('node:vm');
 const {buildMobile}=require('./build-mobile');
 
 test('mobile bundle include clientul public Supabase conectat și păstrează encryption gate dezactivat',async()=>{
+ const browserConfig=await fs.readFile(path.join(__dirname,'collector-config.js'),'utf8');
+ const browserContext={};
+ vm.runInNewContext(browserConfig,browserContext);
+ assert.equal(browserContext.CollectorConfig.apiBaseUrl,'','web/local config must not call authenticated cloud endpoints without a session');
+
  const outDir=await fs.mkdtemp(path.join(__dirname,'.tmp-mobile-config-'));
  const envKeys=['COLLECTOR_API_BASE_URL','COLLECTOR_SUPABASE_URL','COLLECTOR_SUPABASE_ANON_KEY','COLLECTOR_REVENUECAT_GOOGLE_API_KEY'];
  const previousEnv=Object.fromEntries(envKeys.map(key=>[key,process.env[key]]));
