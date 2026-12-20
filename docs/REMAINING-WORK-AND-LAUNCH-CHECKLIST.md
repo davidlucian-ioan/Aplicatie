@@ -154,3 +154,16 @@ The remaining unchecked items below are not safe to mark complete from repositor
 - Added regression coverage asserting the first Auth update contains only the email and the second update contains only the password after confirmation.
 - UI now tells the user to confirm the email and re-enter the same email/password to finish linking.
 - Supabase Dashboard still requires `Allow anonymous sign-ins` and `Allow manual linking`; the Auth connector available here cannot read or change those hosted Auth provider toggles. Keep email confirmation enabled.
+
+
+## 15. Code-integrity revalidation — 2026-12-20
+
+- Rechecked the latest branch code and PR #55 remains open/draft/unmerged. No production deployment, merge, or live store transaction was performed.
+- Cloud endpoint configuration now fails closed: the browser config and mobile build keep `COLLECTOR_API_BASE_URL` empty unless an explicit HTTPS host is supplied. The previously documented Render URL was not verified as a live deployment and has been removed from the default configuration and deployment claims.
+- The voice-session flow now falls back to the deterministic local parser only for non-audio commands that it can parse unambiguously when the AI provider is unavailable. Audio captures remain on the checkpointed AI path and never use this fallback. The fallback status is localized in English and Romanian.
+- Android Gradle CI now rewrites Maven Central repositories at repository declaration time to avoid the previous late-hook behavior and repeated HTTP 429 responses.
+- Supabase integrity recheck: migrations 001–005 are present; all five Collector billing/AI tables have RLS enabled; `anon` and `authenticated` have no direct table privileges; only the required service-role reads and RPC execution are granted. All reviewed SECURITY DEFINER functions use `search_path=public, pg_temp`; privileged billing RPC execution is denied to client roles. Supabase security/performance/health checks returned no warning-level findings.
+- Native dependency reproducibility was rechecked: the committed npm lockfile is v3 with 177 package entries and contains the pinned Capacitor, RevenueCat and Supabase dependencies. The older checklist notes describing an absent transitive lockfile are superseded by this state.
+- At the latest CI checkpoint (`4fefae9df2418be31450fdc23ac1f229e9877023`), Cloud API tests and container build passed. Quality Suite and Android/iOS builds were still running; do not treat them as passed until their workflow conclusions are complete.
+- Remaining release blockers: no verified Cloud API host/secrets, Supabase Auth toggles and email/deep-link flow not validated on device, Google Play package/product access not validated by RevenueCat, store sandbox lifecycle not exercised, and no physical-device acceptance.
+- SQLite at-rest encryption remains disabled in Capacitor configuration and the feature gate. Do not activate it until migration/recovery is tested on real Android and iOS devices with existing databases.
