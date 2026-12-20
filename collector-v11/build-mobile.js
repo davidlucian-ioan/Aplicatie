@@ -5,7 +5,9 @@ const path=require('node:path');
 const ROOT=__dirname;
 // Public client configuration for the connected Collector Supabase project.
 // Publishable keys are intended for client use; privileged keys must never be added here.
+const DEFAULT_API_BASE_URL='https://aplicatie-9ha2.onrender.com';
 const DEFAULT_SUPABASE_URL='https://jmipgihhyqtzxtwgwxqe.supabase.co';
+const DEFAULT_REVENUECAT_GOOGLE_API_KEY='goog_lwRBVehGdABxIURuISmOrHglRwi';
 const DEFAULT_SUPABASE_PUBLISHABLE_KEY='sb_publishable_n0IjWXbLqzby91Ir194AKg_VK1mnRG1';
 const WEB_FILES=[
  'index.html',
@@ -102,7 +104,7 @@ async function buildMobile(outDir=path.join(ROOT,'www')){
  const supabaseUrl=String(process.env.COLLECTOR_SUPABASE_URL||DEFAULT_SUPABASE_URL).trim().replace(/\/+$/,'');
  const supabaseAnonKey=String(process.env.COLLECTOR_SUPABASE_ANON_KEY||DEFAULT_SUPABASE_PUBLISHABLE_KEY).trim();
  const revenueCatAppleApiKey=String(process.env.COLLECTOR_REVENUECAT_APPLE_API_KEY||'').trim();
- const revenueCatGoogleApiKey=String(process.env.COLLECTOR_REVENUECAT_GOOGLE_API_KEY||'').trim();
+ const revenueCatGoogleApiKey=String(process.env.COLLECTOR_REVENUECAT_GOOGLE_API_KEY||DEFAULT_REVENUECAT_GOOGLE_API_KEY).trim();
  const deviceAcceptanceEnabled=String(process.env.COLLECTOR_DEVICE_ACCEPTANCE||'').toLowerCase()==='true';
  const deviceAcceptanceAutoRunEnabled=String(process.env.COLLECTOR_DEVICE_ACCEPTANCE_AUTORUN||'').toLowerCase()==='true';
  if(apiBaseUrl&&!/^https:\/\/[a-z0-9.-]+(?::\d+)?(?:\/.*)?$/i.test(apiBaseUrl))throw new Error('COLLECTOR_API_BASE_URL trebuie să fie un URL HTTPS valid.');
