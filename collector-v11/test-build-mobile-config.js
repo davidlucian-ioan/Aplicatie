@@ -25,7 +25,7 @@ test('mobile bundle include clientul public Supabase conectat și păstrează en
   vm.runInNewContext(generated,context);
   assert.equal(context.CollectorConfig.supabaseUrl,'https://jmipgihhyqtzxtwgwxqe.supabase.co');
   assert.equal(context.CollectorConfig.supabaseAnonKey,'sb_publishable_n0IjWXbLqzby91Ir194AKg_VK1mnRG1');
-  assert.equal(context.CollectorConfig.apiBaseUrl,'https://aplicatie-9ha2.onrender.com');
+  assert.equal(context.CollectorConfig.apiBaseUrl,'','mobile API host must stay disabled until a verified deployment is configured');
   assert.equal(context.CollectorConfig.revenueCatGoogleApiKey,'goog_lwRBVehGdABxIURuISmOrHglRwi');
   assert.equal(context.CollectorConfig.sqliteEncryptionEnabled,false);
   const native=JSON.parse(await fs.readFile(path.join(__dirname,'capacitor.config.json'),'utf8'));
