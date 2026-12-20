@@ -118,8 +118,7 @@ test('voice session accumulates multiple phrases and previews one note without a
   });
   await expect(page.locator('#commandInput')).toHaveValue('Observație: B3 are pH 6.4 Temperatura este 22 de grade');
   await page.locator('#voiceSessionButton').click();
-  // AI cloud is intentionally unavailable in CI; validate the local Core preview fallback.
-  await page.locator('#parseCommand').click();
+  // AI cloud is intentionally unavailable in CI; the recognized deterministic note falls back to local Core preview.
   await expect(page.locator('#confirmCoreCommand')).toBeVisible();
   await expect(page.locator('#commandResult')).toContainText('Observație');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('collector_mvp_v2')).events.length)).toBe(0);
