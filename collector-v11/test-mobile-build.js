@@ -221,8 +221,12 @@ test('Android CI retries only transient Maven throttling and limits Gradle worke
  assert.match(step,/HTTP 429|status code 429|Too Many Requests/);
  assert.ok(step.includes('status code 5[0-9][0-9]'));
  const mirror=await fs.readFile(path.join(__dirname,'gradle-maven-mirror.init.gradle'),'utf8');
- assert.ok(mirror.includes('prioritizeCentralMirror(project.buildscript.repositories)'),'Maven Central mirror must cover Android Gradle buildscript classpath repositories');
- assert.ok(mirror.includes('prioritizeCentralMirror(project.repositories)'),'Maven Central mirror must also cover normal project dependencies');
+ assert.ok(mirror.includes('gradle.beforeSettings'),'Maven Central mirror must hook settings before settings.gradle is evaluated');
+ assert.ok(mirror.includes('settings.pluginManagement.repositories.whenObjectAdded'),'Maven Central mirror must cover pluginManagement repositories');
+ assert.ok(mirror.includes('project.buildscript.repositories.whenObjectAdded'),'Maven Central mirror must cover Android Gradle buildscript classpath repositories');
+ assert.ok(mirror.includes('project.repositories.whenObjectAdded'),'Maven Central mirror must cover normal project dependencies');
+ assert.ok(mirror.includes('repository.setUrl(mirrorUri)'),'Maven Central repositories must be rewritten to the mirror before resolution');
+ assert.ok(mirror.includes('maven-central.storage-download.googleapis.com/maven2'),'the public Google Maven Central mirror must be configured');
 });
 
 test('all HTML entrypoints expose the same searchable Think and Work-first UI',async()=>{
