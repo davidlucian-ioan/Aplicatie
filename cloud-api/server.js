@@ -115,7 +115,7 @@ function readJson(req,limit=MAX_BODY){
   const url=new URL(req.url,'http://collector-api.local');
   if(!cors(req,res)){send(res,403,{error:'Origine nepermisă.'});return}
   if(req.method==='OPTIONS'){res.writeHead(204,{'Cache-Control':'no-store'}).end();return}
-  if(req.method==='GET'&&url.pathname==='/health'){send(res,200,{ok:true,service:'collector-api'});return}
+  if(req.method==='GET'&&url.pathname==='/'){send(res,200,{ok:true,service:'collector-api',health:'/health'});return}\n  if(req.method==='GET'&&url.pathname==='/health'){send(res,200,{ok:true,service:'collector-api'});return}
   if(req.method==='POST'&&url.pathname==='/api/billing/revenuecat-webhook'){
    const expected=String(env.REVENUECAT_WEBHOOK_AUTHORIZATION||'');
    const supplied=String(req.headers.authorization||'');
