@@ -199,3 +199,127 @@ PR #29 este înlocuit de PR #32 după integrarea PR #30. PR #32 păstrează guar
 **Stryker:** ultimul full-suite rămâne 65,81% (run #45237194442), raport istoric pre-PR #15–#38. Nu există scor complet nou pentru codul curent; testele PR nu rulează full Stryker, care rămâne nocturn. Triage semantic pentru finance, relații, atribute și Replay este în issue #5.
 
 **Următorii pași:** finalizează PR #38 numai după CI complet verde; apoi extinde protecția la redefinirea atributelor deja folosite în proiecțiile entity/relation/event și continuă trierea mutanților pe comportament real. Validarea manuală din issue #4 rămâne restantă; date sintetice, fără provider AI real și fără deploy.
+
+## Continuare checkpoint — 2026-11-25 (PR #55 / Work UX hardening)
+
+**Branch:** `feature/openai-provider-integration` · **PR #55 draft, target main**. Nu se face merge și nu se configurează servicii de producție fără aprobare explicită.
+
+### Modificări recente
+- Draft Work autosave folosește StorageAdapter (web/local, SQLite nativ), fără acces direct din app la localStorage.
+- Restore asincron este protejat de input race: draftul recuperat nu suprascrie textul introdus între timp.
+- Clear draft invalidează restore-ul pending chiar și când textarea este deja goală; eliminarea draftului este confirmată de storage/status.
+- Controls/template quick actions aliniate în toate cele 3 entry points: `index.html`, `index-server.html`, `Deschide-prin-dublu-click.html`.
+- Work draft status este aria-live; clear control și quick templates sunt vizibile, draftul nu este event până la preview/confirm.
+- Test static de wiring adăugat pentru controale și race guard.
+
+### CI
+- Head verificat după modificări: `ea653506ee3b428b5703083a9600822c54601f50` (CI în curs la momentul checkpointului).
+- O rundă quality a detectat o aserțiune regex incorect escapata în testul nou, nu defect în UI; aserțiunea a fost înlocuită cu verificare exactă `includes()` și runda nouă a fost pornită.
+- Cloud API pe head-ul anterior `72975b774e43910016537b5a3eaff415ea91eada` a trecut. Mobile și quality pentru head-ul curent trebuie confirmate complet, non-cancelled.
+- E2E existent acoperă autosave, reload/restore, clear-confirm și templates; trebuie urmărită runda CI nouă pentru rezultate.
+
+### Next actions
+1. Confirmă CI complet pe head curent; dacă runda este anulată de commits noi, verifică ultima rundă completă, nu cea anulată.
+2. Inspectează rapoartele Playwright/cross-browser și repară regresiile.
+3. Continuă Work: teste de draft race, audio/voice lifecycle, notificări și UX pentru confirmarea preview.
+4. Revizuire securitate cloud/billing și checklist de testare sandbox, fără deploy sau tranzacții reale.
+5. Păstrează PR #55 draft până la acceptanța manuală și aprobarea utilizatorului.
+
+## Launch hardening checkpoint — 2026-11-25 (PR #55)
+
+**Branch:** `feature/openai-provider-integration` · **HEAD:** `bef71efdc306f4db13554ba5931af2a53ab45a1b` · **PR #55 remains draft**.
+
+### Work / UI / recorder
+- All three HTML entry points (`index.html`, `index-server.html`, `Deschide-prin-dublu-click.html`) are aligned for Think page headers/filters and Work-first DOM order (recorder → command → reminders); subscriptions client is loaded in all three.
+- Fixed malformed CSS `repeat()` in finance metrics that caused browsers to ignore later Work layout rules. Removed a stray `</div>` from Work markup and normalized escaped line breaks in Work styles.
+- Fixed E2E navigation tests to open the mobile sidebar before selecting a Think page, verify filters only while their page is active, and target the actual Add Attribute action.
+- Browser audio checkpoint chunks are now persisted as ArrayBuffer, with MIME metadata and ordered recovery; recovery can still read the previous Blob row shape. This fixed WebKit IndexedDB rejection seen in the previous cross-browser run.
+- Native AAC checkpoint/recovery remains in place; recovery is best-effort if the OS terminates the recording process before a native URI/private file is available.
+
+### CI evidence on this HEAD
+- Collector Cloud API: **success**, run #402.
+- Collector Quality Suite: **success**, run #1601 — Core/unit/property/Replay/benchmark plus Chromium, Firefox and WebKit Playwright E2E.
+- Collector Mobile Build: Android debug APK job **success**, run #704; iOS simulator job is still queued/pending. Do not describe the whole mobile workflow as fully passed until iOS job succeeds.
+- Android artifact: `collector-android-debug`, APK debug only (not signed Play Store AAB). Artifact was downloaded for manual device testing.
+- Earlier WebKit run #1599 failed only in browser-chunk persistence; ArrayBuffer serialization was the targeted fix validated by the new #1601 E2E pass.
+- Earlier Chromium E2E failures were traced to bad test navigation/selector assumptions, malformed CSS and extra markup close tag; fixes are covered by tests.
+
+### Additional launch risk identified
+- There is no unified in-app “erase all local data” flow in the inspected app. Current capabilities include export/import, individual record deletion, Work draft clearing and separate cloud account deletion, but deleting the cloud account explicitly leaves device-local data. Treat a documented and tested full-local-erasure workflow (Core journal, drafts, audio files/checkpoints, reminder metadata and native notifications) as a **P0 privacy launch gate**. Do not imply the current UI already provides it.
+- SQLite is still configured with `encrypted:false` / `no-encryption`. Do not toggle it without secure-key management and a tested migration path for existing databases.
+- Supabase/RevenueCat production projects, Cloud API HTTPS deployment, production secrets, real webhook configuration, purchase/restore/refund sandbox tests and account lifecycle verification remain unconfigured/unverified.
+- Android artifact is debug. Signed AAB/Play App Signing and signed iOS Archive/IPA/TestFlight are not complete.
+- No real-device acceptance has been performed for Android/iOS audio interruption/background, Bluetooth routing, native notifications/Doze/Focus, upgrade/migration and storage-full cases.
+- Privacy/Terms docs remain internal drafts with operator/contact/vendor/region/retention/legal-review placeholders. Do not publish them.
+- Multi-device sync/cloud backup is not implemented and must not be marketed as available.
+- Mobile dependency versions are directly pinned in the workflow but the full native toolchain/transitive graph is not yet locked in the main package-lock; deterministic mobile installs remain a reproducibility task.
+
+### Next actions
+1. Confirm iOS simulator build for run #704; Android debug passed, but the mobile workflow is not fully green while iOS is queued.
+2. Install the debug APK on a real Android phone and run audio capture/playback/recovery, app restart, notification permissions, Doze/background and upgrade/migration checks with synthetic data.
+3. Implement and test a full local-data erasure flow before public beta; include reminders/native notifications and audio files, with explicit irreversible confirmation and clear cloud-subscription separation.
+4. Design/implement encrypted SQLite storage using secure key storage and non-destructive migration; verify recovery and uninstall/reinstall behavior.
+5. Configure staging Supabase/Cloud API/RevenueCat/OpenAI and complete sandbox purchase/restore/refund/expiry tests before production keys/deploy.
+6. Produce signed Android/iOS store artifacts, publish reviewed privacy/terms/support URLs, and complete store data-safety declarations.
+7. Keep PR #55 draft; no merge, production deployment, real billing or public store release without explicit approval.
+
+
+## Continuation checkpoint — 2026-11-29 (local-erasure verification batch)
+
+**PR #55 HEAD:** `ae71a7cf5add522862e2c61f62b766d76b0f660b` (CI queued/pending at checkpoint; do not mark green yet).
+
+### Audit correction
+- The full local-data erase flow was already implemented before this batch; do not recreate it. `app.js` requires two explicit confirmations, blocks while recording is active, drains mutation/audio queues, aborts voice capture, discards pending native recorder data, clears audio stores/checkpoints, cancels reminders with `discardPendingCoreEvents:true`, clears StorageAdapter data, resets in-memory state and renders the result. The UI explicitly states cloud account/session and store subscription remain unaffected.
+- Existing coverage included reminder cancellation behavior and static UI wiring, but storage/audio erasure did not consistently verify read-after-delete.
+
+### Implemented in this batch
+- StorageAdapter Web and SQLite erasure now verify residual Collector keys and throw rather than report success if data remains.
+- Added `verifyCollectorDataCleared()` to adapters for diagnostic readback.
+- Added regression tests for Web Storage removal failure and SQLite DELETE that leaves residual rows.
+- Native audio erasure now verifies the audio index, legacy recordings, interrupted sessions, and managed audio files are absent after deletion.
+- Added native audio regression test for file deletion failure and successful retry.
+
+### Commits
+- `ff256b21bb18094af202b527dd1b1a1f75258e66` — storage erasure verification.
+- `6c3fdefa064c21109cbf247bb6985311d7ffa7e0` — Web erasure failure regression.
+- `39f074cc14c919ba6deedb82be7b80bfd67e074f` — SQLite residual-row regression.
+- `671acf9ef3f48363d1b464384f8ee0b6eaaee557` — native audio post-delete verification.
+- `ae71a7cf5add522862e2c61f62b766d76b0f660b` — native audio failure/retry regression.
+
+### Validation
+- No local execution is claimed. GitHub Actions for exact HEAD are queued/pending: Quality Suite run #2680, Mobile Build #1780, Cloud API #1030. Recheck all three on the same SHA and inspect failures before proceeding.
+
+### Next tasks
+1. Add end-to-end UI coverage for the full erase flow and verify second confirmation, active-recording refusal, status text, and repeatable retry after partial failure.
+2. Audit audio-processing lifecycle/transcript checkpoints for separate IndexedDB namespaces not covered by StorageAdapter.
+3. Confirm native notification cancellation and erasure on device; the automated plugin tests are not physical-device validation.
+4. Continue SQLite encryption Stage B review, with the gate OFF until backup/recovery and physical Android/iOS validation pass.
+
+
+## Continuation checkpoint — 2026-11-29 (CI failure triage + fail-closed reminder erasure)
+
+**Latest HEAD:** `ffcf94cd0779c4e0a72350fa9ab5695ee93b738` · PR #55 draft.
+
+### CI triage
+- Quality run #2685 on `feceb0e32d00f2012332d0baa689b158366a8dbd` failed with **1/507 tests**; Cloud API run #1035 passed; Mobile Build #1785 was still running when checked.
+- Failure was a stale static assertion in `test-mobile-build.js`: it expected the old optional reminder deletion expression. The production change is intentional fail-closed behavior. Updated assertion to require the new explicit service availability guard and direct awaited `clearAll` call.
+- Fix commit: `ffcf94cd0779c4e0a72350fa9ab5695ee93b738`.
+- CI for this exact SHA must still be confirmed. GitHub API had not returned workflow runs/statuses immediately after push; do not mark green based on absence of runs.
+
+### Implemented since prior checkpoint
+- Reminder cleanup now fails closed if the reminder service is missing; incomplete deletion cannot be reported as success.
+- Added full local-erasure E2E test covering entity + Work draft, two confirmations, status, storage absence and reload persistence.
+- Added transcript-checkpoint erasure integration test; confirms transcript namespace is removed while `collector_cloud_opt_out` is preserved.
+- Lifecycle checkpoint namespace is covered by the same Collector-key sweep and index removal; separate transcript checkpoint namespace likewise.
+
+### Current CI evidence
+- Quality: failure on previous SHA due to stale test assertion, targeted fix committed.
+- Cloud API: success on previous SHA.
+- Mobile Build: in progress on previous SHA at last check.
+- Latest SHA has no workflow run/status returned yet; wait/recheck and inspect the exact commit.
+
+### Next
+1. Verify quality/mobile/cloud workflows on latest SHA; inspect any new failures and repair.
+2. Validate new E2E selectors and dialog behavior in browser CI.
+3. Review erase-flow partial failure behavior: the current sequence is intentionally fail-stop and retryable, but verify that a second attempt is safe after audio succeeds and reminder cleanup/storage deletion partially fails.
+4. Continue lifecycle races, native notification cancellation, and SQLite encryption review; encryption remains gated OFF.
