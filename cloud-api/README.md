@@ -83,7 +83,7 @@ Backend-ul tratează achiziția/reînnoirea, schimbarea produsului, reactivarea,
 
 Status-ul AI expune bugetul lunar, suma consumată, suma rezervată și suma rămasă, plus tier-ul server-side. Pentru Small/Medium/Large, plafoanele trebuie configurate separat și nu există valori comerciale implicite. Defaultul tehnic de 1 USD/utilizator/lună se aplică numai produselor Pro legacy; nu reprezintă o limită aprobată pentru noile planuri. Rezervările cunoscute ca eșuate la provider sunt eliberate imediat; rezervările rămase nefinalizate peste 10 minute sunt contabilizate conservator la valoarea maximă rezervată, deoarece workerul poate fi căzut după un răspuns billable și înainte de settlement.
 
-- Proiectul Supabase și schema de billing/AI sunt conectate și aplicate. Cloud API este publicat în Render la `https://aplicatie-9ha2.onrender.com`; build-ul mobil folosește acest URL implicit și permite suprascrierea prin `COLLECTOR_API_BASE_URL`. Prezența serviciului live nu confirmă configurarea secretelor server-side sau funcționarea tranzacțiilor reale; acestea rămân de validat.
+- Proiectul Supabase și schema de billing/AI sunt conectate și aplicate. Cloud API este implementat și trece testele/container build în CI, dar **nu există un host de producție verificat/configurat**. Build-ul mobil lasă `COLLECTOR_API_BASE_URL` gol în lipsa unei valori explicite; setează numai URL-ul HTTPS al unui deploy verificat.
 - Aplicația mobilă include bridge-ul RevenueCat Capacitor 14.1.2, afișarea ofertelor curente, purchase, restore și asocierea/recuperarea contului prin email/parolă. Codul nu este încă validat cu produse și chei reale în sandbox; funcțiile de achiziție rămân dezactivate până la configurarea variabilelor publice din build și a produselor în magazine/RevenueCat.
 - Trebuie validate transferul între conturi, recuperarea achizițiilor după reinstalare, confirmarea emailului și comportamentul webhook-urilor reale. Android launchMode este configurat pentru fluxul de achiziție, iar iOS In-App Purchase capability este activată de scriptul nativ.
 - Sync multi-device, workspace membership, backup cloud și conflict handling nu sunt implementate.
@@ -93,7 +93,7 @@ Status-ul AI expune bugetul lunar, suma consumată, suma rezervată și suma ră
 
 ## Acceptance Recall cu provider real (billable, opt-in)
 
-Cloud API și testele CI folosesc provider mock; acestea nu dovedesc că Supabase, entitlement-ul, cheia OpenAI și Responses API funcționează într-un deployment real. Repository-ul nu conține secrete administrative. Proiectul Supabase Collector este conectat și schema este aplicată; Cloud API este deployat la `https://aplicatie-9ha2.onrender.com`, dar niciun apel OpenAI live sau tranzacție reală RevenueCat nu a fost executată în acceptance tests.
+Cloud API și testele CI folosesc provider mock; acestea nu dovedesc că Supabase, entitlement-ul, cheia OpenAI și Responses API funcționează într-un deployment real. Repository-ul nu conține secrete administrative. Proiectul Supabase Collector este conectat și schema este aplicată; Cloud API nu este încă deployat pe un host verificat; niciun apel OpenAI live sau tranzacție reală RevenueCat nu a fost executată în acceptance tests.
 
 După configurarea unui Cloud API real, a migrării Supabase, a unui utilizator cu Collector Pro activ și a unui buget AI suficient, smoke testul poate fi pornit manual:
 
