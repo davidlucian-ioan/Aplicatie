@@ -686,7 +686,21 @@ async function runAICommand({audioRecordingId=null}={}){
    context.correctionEvidence=(recall.evidence||[]).filter(row=>['entity','linked_entity','attribute','historical_attribute','temporal_attribute_diagnostic','relation','event'].includes(row.kind)).slice(0,20);
   }
   const turnId=sourceRecordingId?stableAudioCaptureTurnId(sourceRecordingId):E.uid(),sourceId=sourceRecordingId?'audio:'+sourceRecordingId:'work:'+turnId;
-  const response=await CollectorOpenAIProvider.interpret(text,context);
+  let response;
+  try{
+   response=await CollectorOpenAIProvider.interpret(text,context);
+  }catch(providerError){
+   // Deterministic local commands remain usable when cloud auth/network/provider is unavailable.
+   // Audio captures are deliberately excluded: they require structured AI extraction and recovery checkpoints.
+   const localCommand=sourceRecordingId?{error:'audio_requires_ai'}:parseCommand(text);
+   if(!sourceRecordingId&&!localCommand.error){
+    aiInterpretationPending=false;
+    box.textContent=tr('AI cloud indisponibil. Am pregătit o previzualizare locală deterministă; verifică și confirmă înainte de salvare.');
+    await runCommand();
+    return;
+   }
+   throw providerError;
+  }
   void refreshAIProviderStatus();
   const ai=response.interpretation||{};
   if(ai.structuredMemory&&window.CollectorStructuredMemory){
