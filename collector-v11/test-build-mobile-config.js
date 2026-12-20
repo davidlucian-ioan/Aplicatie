@@ -9,7 +9,7 @@ const {buildMobile}=require('./build-mobile');
 
 test('mobile bundle include clientul public Supabase conectat și păstrează encryption gate dezactivat',async()=>{
  const outDir=await fs.mkdtemp(path.join(__dirname,'.tmp-mobile-config-'));
- const envKeys=['COLLECTOR_SUPABASE_URL','COLLECTOR_SUPABASE_ANON_KEY'];
+ const envKeys=['COLLECTOR_API_BASE_URL','COLLECTOR_SUPABASE_URL','COLLECTOR_SUPABASE_ANON_KEY','COLLECTOR_REVENUECAT_GOOGLE_API_KEY'];
  const previousEnv=Object.fromEntries(envKeys.map(key=>[key,process.env[key]]));
  for(const key of envKeys)process.env[key]='';
  try{
@@ -20,7 +20,7 @@ test('mobile bundle include clientul public Supabase conectat și păstrează en
   vm.runInNewContext(generated,context);
   assert.equal(context.CollectorConfig.supabaseUrl,'https://jmipgihhyqtzxtwgwxqe.supabase.co');
   assert.equal(context.CollectorConfig.supabaseAnonKey,'sb_publishable_n0IjWXbLqzby91Ir194AKg_VK1mnRG1');
-  assert.equal(context.CollectorConfig.apiBaseUrl,'');
+  assert.equal(context.CollectorConfig.apiBaseUrl,'https://aplicatie-9ha2.onrender.com');\n  assert.equal(context.CollectorConfig.revenueCatGoogleApiKey,'goog_lwRBVehGdABxIURuISmOrHglRwi');
   assert.equal(context.CollectorConfig.sqliteEncryptionEnabled,false);
   const native=JSON.parse(await fs.readFile(path.join(__dirname,'capacitor.config.json'),'utf8'));
   assert.equal(native.plugins.CapacitorSQLite.androidIsEncryption,false);
