@@ -5,7 +5,7 @@ const path=require('node:path');
 const ROOT=__dirname;
 // Public client configuration for the connected Collector Supabase project.
 // Publishable keys are intended for client use; privileged keys must never be added here.
-const DEFAULT_API_BASE_URL='https://aplicatie-9ha2.onrender.com';
+const DEFAULT_API_BASE_URL='';
 const DEFAULT_SUPABASE_URL='https://jmipgihhyqtzxtwgwxqe.supabase.co';
 const DEFAULT_REVENUECAT_GOOGLE_API_KEY='goog_lwRBVehGdABxIURuISmOrHglRwi';
 const DEFAULT_SUPABASE_PUBLISHABLE_KEY='sb_publishable_n0IjWXbLqzby91Ir194AKg_VK1mnRG1';
