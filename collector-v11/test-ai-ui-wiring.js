@@ -66,6 +66,15 @@ test('UI expune providerul OpenAI separat de interpretarea locală',()=>{
  assert.ok(app.includes('ensureAICorePort().preview(command)'));
  assert.ok(app.includes('confirmCoreCommand'));
 });
+test('AI provider failure falls back only to deterministic non-audio commands',()=>{
+ const app=fs.readFileSync('app.js','utf8');
+ const run=app.slice(app.indexOf('async function runAICommand'),app.indexOf('async function refreshSubscriptionStatus'));
+ assert.ok(run.includes('localCommand=sourceRecordingId?{error:'));
+ assert.ok(run.includes('if(!sourceRecordingId&&!localCommand.error)'));
+ assert.ok(run.includes('aiInterpretationPending=false;'));
+ assert.ok(run.includes('await runCommand();'));
+ assert.ok(run.includes('Audio-ul original'));
+});
 test('contextul trimis providerului conține doar metadate, fără jurnal',()=>{
  const app=fs.readFileSync('app.js','utf8');
  const start=app.indexOf('const context={',app.indexOf('async function runAICommand'));
