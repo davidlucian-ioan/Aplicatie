@@ -22,7 +22,7 @@ const baseEnv={OPENAI_MODEL_PRICING_JSON:JSON.stringify({'test-model':{inputUsdP
 test('health este public, dar endpoint-urile AI cer sesiune autentificată',async()=>{
  await withServer({env:baseEnv,fetchImpl:authFetch(),providerFactory:()=>({model:'test-model',interpret:async()=>({kind:'answer'})})},async base=>{
   const root=await fetch(base+'/');assert.equal(root.status,200);assert.deepEqual(await root.json(),{ok:true,service:'collector-api',health:'/health'});
-  const health=await fetch(base+'/health');assert.equal(health.status,200);assert.equal((await health.json()).ok,true);
+  for(const path of ['/health','/healthz']){const health=await fetch(base+path);assert.equal(health.status,200);assert.equal((await health.json()).ok,true)}
   const status=await fetch(base+'/api/ai/status');assert.equal(status.status,401);
   const authenticated=await fetch(base+'/api/ai/status',{headers:{Authorization:'Bearer valid-token',Origin:'capacitor://localhost'}});
   assert.equal(authenticated.status,200);const statusBody=await authenticated.json();assert.equal(statusBody.configured,true);assert.equal(statusBody.visionConfigured,true);assert.equal(statusBody.visionAvailable,true);assert.equal(statusBody.visionMaxRequestUsd,0.05);assert.equal(statusBody.visionCompareConfigured,true);assert.equal(statusBody.visionCompareAvailable,true);assert.equal(statusBody.visionCompareMaxRequestUsd,0.08);assert.equal(statusBody.accountDeletionEnabled,true);assert.equal(statusBody.aiUsage.usedUsd,0.125);assert.equal(statusBody.aiUsage.remainingUsd,0.85);
