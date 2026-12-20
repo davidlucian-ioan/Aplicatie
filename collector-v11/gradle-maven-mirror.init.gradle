@@ -2,41 +2,45 @@ import org.gradle.api.artifacts.repositories.MavenArtifactRepository
 import java.net.URI
 
 /*
- * Keep Google Maven (Android Gradle Plugin artifacts) untouched.
- * Route only Maven Central through Google's public GCS mirror to reduce
- * transient HTTP 429 responses from repo.maven.apache.org in hosted CI.
- * The original Central repository remains configured as a fallback.
+ * Rewrite Maven Central repositories to Google's public Central mirror before
+ * dependency resolution starts. The previous remove/re-add approach ran too
+ * late for repositories declared in settings.gradle's pluginManagement block,
+ * so Gradle still fetched the same artifacts from repo.maven.apache.org and
+ * received HTTP 429 in hosted Android CI.
+ *
+ * Google Maven repositories are deliberately untouched.
  */
 def centralHost = 'repo.maven.apache.org'
-def mirrorUrl = 'https://maven-central.storage-download.googleapis.com/maven2/'
+def mirrorUri = URI.create('https://maven-central.storage-download.googleapis.com/maven2/')
 
-def prioritizeCentralMirror = { repositories ->
-    def central = repositories.findAll { repository ->
-        repository instanceof MavenArtifactRepository &&
-            repository.url?.host == centralHost
+def routeCentralRepository = { repository ->
+    if (repository instanceof MavenArtifactRepository && repository.url?.host == centralHost) {
+        def originalUrl = repository.url
+        repository.setUrl(mirrorUri)
+        println "[collector-gradle] Maven Central mirror: ${originalUrl} -> ${mirrorUri}"
     }
-    if (central.isEmpty()) return
-
-    central.each { repositories.remove(it) }
-    repositories.maven {
-        name = 'googleMavenCentralMirror'
-        url = URI.create(mirrorUrl)
-    }
-    central.each { repositories.add(it) }
 }
 
-gradle.settingsEvaluated { settings ->
-    prioritizeCentralMirror(settings.pluginManagement.repositories)
+gradle.beforeSettings { settings ->
+    // Hook repositories as the settings script declares them (especially pluginManagement).
+    settings.pluginManagement.repositories.whenObjectAdded { repository ->
+        routeCentralRepository(repository)
+    }
     try {
-        prioritizeCentralMirror(settings.dependencyResolutionManagement.repositories)
+        settings.dependencyResolutionManagement.repositories.whenObjectAdded { repository ->
+            routeCentralRepository(repository)
+        }
     } catch (Exception ignored) {
-        // Older generated Capacitor settings may not configure this handler.
+        // Older settings models may not expose dependencyResolutionManagement.
     }
 }
 
 gradle.beforeProject { project ->
-    // Android Gradle Plugin and other buildscript classpath artifacts are resolved
-    // from a separate repository handler; mirror it as well as project dependencies.
-    prioritizeCentralMirror(project.buildscript.repositories)
-    prioritizeCentralMirror(project.repositories)
+    // Hook both buildscript classpath and project dependency repositories before build scripts run.
+    project.buildscript.repositories.whenObjectAdded { repository ->
+        routeCentralRepository(repository)
+    }
+    project.repositories.whenObjectAdded { repository ->
+        routeCentralRepository(repository)
+    }
 }
