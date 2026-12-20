@@ -31,3 +31,22 @@ test('mobile bundle include clientul public Supabase conectat și păstrează en
   await fs.rm(outDir,{recursive:true,force:true});
  }
 });
+
+test('mobile bundle honors explicit Cloud API and RevenueCat overrides',async()=>{
+ const outDir=await fs.mkdtemp(path.join(__dirname,'.tmp-mobile-config-override-'));
+ const envKeys=['COLLECTOR_API_BASE_URL','COLLECTOR_REVENUECAT_GOOGLE_API_KEY'];
+ const previousEnv=Object.fromEntries(envKeys.map(key=>[key,process.env[key]]));
+ process.env.COLLECTOR_API_BASE_URL='https://api.collector.example/';
+ process.env.COLLECTOR_REVENUECAT_GOOGLE_API_KEY='goog_test_override';
+ try{
+  await buildMobile(outDir);
+  const generated=await fs.readFile(path.join(outDir,'collector-config.js'),'utf8');
+  const context={};
+  vm.runInNewContext(generated,context);
+  assert.equal(context.CollectorConfig.apiBaseUrl,'https://api.collector.example');
+  assert.equal(context.CollectorConfig.revenueCatGoogleApiKey,'goog_test_override');
+ }finally{
+  for(const key of envKeys){if(previousEnv[key]===undefined)delete process.env[key];else process.env[key]=previousEnv[key]}
+  await fs.rm(outDir,{recursive:true,force:true});
+ }
+});
