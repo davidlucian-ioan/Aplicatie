@@ -22,6 +22,7 @@
 
  // Core CRUD, validation and recovery messages emitted by dynamically rendered Work/Think views.
  Object.assign(MESSAGES.en,{
+  'AI cloud indisponibil. Am pregătit o previzualizare locală deterministă; verifică și confirmă înainte de salvare.':'AI cloud is unavailable. I prepared a deterministic local preview; review and confirm before saving.',
   'Completează numele.':'Enter a name.',
   'Nume locație':'Location name',
   'Părinte (opțional)':'Parent (optional)',
