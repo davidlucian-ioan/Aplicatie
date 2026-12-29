@@ -83,7 +83,7 @@ Utilizatorul a clarificat explicit că Collector trebuie să fie o aplicație in
 - Capacitor 8, Android/iOS shell, SQLite adapter și migrare v7 implementate în cod.
 - Notificări locale native implementate.
 - Audio mobil: plugin AAC nativ, fișiere în storage privat, metadate SQLite, migrare IndexedDB; MediaRecorder rămâne fallback web.
-- Permisiuni microfon Android/iOS, UIBackgroundModes audio și PrivacyInfo.xcprivacy incluse în configurarea nativă.
+- Permisiuni microfon și cameră iOS, microfon Android, UIBackgroundModes audio și PrivacyInfo.xcprivacy incluse în configurarea nativă.
 - Client Supabase Auth anonim bundle-uit pentru mobil; Secure Storage pe iOS/Android; AI trimite tokenul bearer doar către Cloud API. Cloud opt-out este respectat după ștergerea contului.
 - Cloud API Node 22/Docker în `cloud-api/`: verifică tokenul prin Supabase Auth, folosește OpenAI server-side, rate-limit per utilizator, CORS allowlist și endpoint de ștergere cont cu service role key.
 - Build mobil injectează `COLLECTOR_API_BASE_URL`, `COLLECTOR_SUPABASE_URL`, `COLLECTOR_SUPABASE_ANON_KEY`; fără configurație cloud AI rămâne dezactivat, dar Core local continuă.

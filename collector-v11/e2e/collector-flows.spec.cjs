@@ -131,6 +131,132 @@ test('mută și vinde stoc, apoi păstrează soldurile după refresh', async ({ 
   ]);
 });
 
+test('creează o colecție cu domeniu informativ și filtrează shop-ul după domeniu, colecție, categorie și locație', async ({ page }) => {
+  await page.locator('.nav[data-page="inventory"]').click();
+  await page.locator('#inventory .toolbar button.secondary').click();
+  await page.locator('#popName').fill('Neocaridina Red Cherry');
+  await page.locator('#popType').fill('Neocaridina davidi');
+  await page.locator('#popDomain').selectOption('aquatic_life');
+  await page.locator('#popQty').fill('2');
+  await page.locator('#modal button.primary').click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('collector_mvp_v2')).entities.find(entity => entity.name === 'Neocaridina Red Cherry')?.attributes?.collection_domain)).toBe('aquatic_life');
+
+  await page.evaluate(() => {
+    window.CollectorMarketplace = {
+      async status() { return { enabled: true, countryCurrencies: [{ country: 'RO', currency: 'RON' }] }; },
+      async browse() { return { listings: [
+        { listing_id: 'a', title: 'Crevete Red Cherry', category: 'Creveți', collection_domain: 'aquatic_life', collection_entity_name_snapshot: 'Neocaridina Red Cherry', collection_location_name_snapshot: 'Acvariu 1', item_condition: 'good', seller_display_name: 'Seller', seller_country: 'RO', description: 'Nota publică', public_history_snapshot: [], price_minor: 1500, shipping_minor: 500, currency: 'RON', quantity: 1, ships_to: ['RO'] },
+        { listing_id: 'b', title: 'Monedă veche', category: 'Monede', collection_domain: 'coins_currency', collection_entity_name_snapshot: 'Monede Europa', collection_location_name_snapshot: 'Seif', item_condition: 'good', seller_display_name: 'Seller', seller_country: 'RO', description: '', public_history_snapshot: [], price_minor: 2500, shipping_minor: 500, currency: 'RON', quantity: 1, ships_to: ['RO'] }
+      ] }; },
+      async orders() { return { orders: [] }; },
+      async myListings() { return { listings: [] }; }
+    };
+  });
+  await page.locator('.nav[data-page="marketplace"]').click();
+  await expect(page.locator('#marketplaceListings article')).toHaveCount(2);
+  await page.locator('#marketplaceDomainFilter').selectOption('aquatic_life');
+  await expect(page.locator('#marketplaceListings article')).toHaveCount(1);
+  await page.locator('#marketplaceCollectionFilter').selectOption('Neocaridina Red Cherry');
+  await page.locator('#marketplaceCategoryFilter').selectOption('Creveți');
+  await page.locator('#marketplaceLocationFilter').selectOption('Acvariu 1');
+  await expect(page.locator('#marketplaceListings article')).toContainText('Crevete Red Cherry');
+  await expect(page.locator('#marketplaceListings article')).not.toContainText('Monedă veche');
+});
+
+test('sellerul setează transport zonal și detalii de specie, iar cumpărătorul vede tariful destinației', async ({ page }) => {
+  await page.locator('.nav[data-page="inventory"]').click();
+  await page.locator('#inventory .toolbar button.secondary').click();
+  await page.locator('#popName').fill('Neocaridina Red Cherry');
+  await page.locator('#popType').fill('Crevete');
+  await page.locator('#popDomain').selectOption('aquatic_life');
+  await page.locator('#popQty').fill('4');
+  await page.locator('#modal button.primary').click();
+  await page.evaluate(() => {
+    window.__submittedMarketplaceListing = null;
+    window.CollectorMarketplace = {
+      async status() { return { enabled: true, countryCurrencies: [{ country: 'RO', currency: 'RON' }, { country: 'DE', currency: 'EUR' }, { country: 'US', currency: 'USD' }, { country: 'CN', currency: 'CNY' }] }; },
+      async browse() { return { listings: [{ listing_id: 'shipping-cost-item', title: 'Crevete Red Cherry', category: 'Creveți', collection_domain: 'aquatic_life', collection_entity_name_snapshot: 'Neocaridina Red Cherry', collection_location_name_snapshot: '', item_condition: 'good', seller_display_name: 'Seller', seller_country: 'RO', description: '', public_history_snapshot: [], sale_characteristics: { species: 'Neocaridina Red Cherry', water_ph: 7.2, water_temperature_c: 24 }, price_minor: 1250, shipping_minor: 1000, shipping_rates: { RO: 1000, DE: 3000, US: 5000, CN: 7000 }, currency: 'RON', quantity: 4, ships_to: ['RO', 'DE', 'US', 'CN'] }] }; },
+      async createListing(listing) { window.__submittedMarketplaceListing = listing; return { listing: { listing_id: 'created-shipping-cost-item' } }; },
+      async confirmLocalReservation() { return { confirmed: true }; },
+      async publishListing() { return { published: true }; },
+      async unpublishListing() { return { unpublished: true }; },
+      async orders() { return { orders: [] }; },
+      async myListings() { return { listings: [] }; },
+      newOrderRequestId() { return '11111111-1111-4111-8111-111111111111'; }
+    };
+  });
+  await page.locator('.nav[data-page="marketplace"]').click();
+  await expect(page.locator('#marketplaceListings article')).toContainText('10,00 RON');
+  await expect(page.locator('#marketplaceListings article')).toContainText('pH de întreținere: 7.2');
+  await expect(page.locator('#marketplaceListings article')).toContainText('Transport per comandă');
+  await page.locator('#marketplaceCreateListing').click();
+  await expect(page.locator('#marketplaceListingForm')).toContainText('Tarif transport pentru destinații');
+  await expect(page.locator('#marketplaceListingForm')).toContainText('Uniunea Europeană');
+  await expect(page.locator('#marketplaceListingForm')).toContainText('Statele Unite');
+  await expect(page.locator('#marketplaceListingForm')).toContainText('China');
+  await expect(page.locator('#marketplaceListingForm')).toContainText('Introdu 0 dacă transportul este gratuit.');
+  await expect(page.locator('#marketplaceListingForm [name="saleCharacteristic_species"]')).toHaveValue('');
+  await page.locator('#marketplaceListingForm [name="saleCharacteristic_species"]').fill('Neocaridina Red Cherry');
+  await page.locator('#marketplaceListingForm [name="saleCharacteristic_water_ph"]').fill('7.2');
+  await page.locator('#marketplaceListingForm [name="saleCharacteristic_water_temperature_c"]').fill('24');
+  await page.locator('#marketplaceListingForm [name="price"]').fill('12,50');
+  await page.locator('#marketplaceListingForm [name="shippingRate_local"]').fill('10,00');
+  await page.locator('#marketplaceListingForm [name="marketplaceShippingZone"][value="eu"]').check();
+  await page.locator('#marketplaceListingForm [name="shippingRate_eu"]').fill('30,00');
+  await page.locator('#marketplaceListingForm [name="marketplaceShippingZone"][value="us"]').check();
+  await page.locator('#marketplaceListingForm [name="shippingRate_us"]').fill('50,00');
+  await page.locator('#marketplaceListingForm [name="marketplaceShippingZone"][value="china"]').check();
+  await page.locator('#marketplaceListingForm [name="shippingRate_china"]').fill('70,00');
+  await expect(page.locator('#marketplaceListingPriceCurrency')).toHaveText('RON');
+  await page.locator('#marketplaceListingForm [name="sellerDisplayName"]').fill('Colecționar');
+  await page.locator('#marketplaceListingForm [name="title"]').fill('Crevete Red Cherry');
+  await page.locator('#marketplaceListingForm [name="category"]').fill('Creveți');
+  await page.locator('#modal button[type="submit"]').click();
+  await expect.poll(() => page.evaluate(() => window.__submittedMarketplaceListing?.saleCharacteristics)).toEqual({ species: 'Neocaridina Red Cherry', water_ph: 7.2, water_temperature_c: 24 });
+  await expect.poll(() => page.evaluate(() => window.__submittedMarketplaceListing?.shippingRates)).toEqual({ RO: 1000, DE: 3000, US: 5000, CN: 7000 });
+
+  await page.locator('[data-marketplace-buy="shipping-cost-item"]').click();
+  const summary = page.locator('.marketplace-order-summary');
+  await expect(summary.locator('#marketplaceItemsTotal')).toContainText('12,50');
+  await expect(summary.locator('#marketplaceShippingTotal')).toContainText('10,00');
+  await expect(summary.locator('#marketplaceOrderTotal')).toContainText('22,50');
+  await page.locator('#marketplaceOrderForm [name="country"]').selectOption('DE');
+  await expect(summary.locator('#marketplaceShippingTotal')).toContainText('30,00');
+  await expect(summary.locator('#marketplaceOrderTotal')).toContainText('42,50');
+  await page.locator('#marketplaceOrderForm [name="quantity"]').fill('5');
+  await expect(page.locator('#marketplaceCheckoutButton')).toBeDisabled();
+  await expect(summary).toContainText('Introdu o cantitate validă.');
+  await page.locator('#marketplaceOrderForm [name="quantity"]').fill('3');
+  await expect(summary.locator('#marketplaceItemsTotal')).toContainText('37,50');
+  await expect(summary.locator('#marketplaceShippingTotal')).toContainText('30,00');
+  await expect(summary.locator('#marketplaceOrderTotal')).toContainText('67,50');
+  await expect(page.locator('#marketplaceCheckoutButton')).toContainText('67,50');
+});
+
+test('formularul pentru plante are câmpuri de substrat și fertilizare distincte', async ({ page }) => {
+  await page.locator('.nav[data-page="inventory"]').click();
+  await page.locator('#inventory .toolbar button.secondary').click();
+  await page.locator('#popName').fill('Anubias nana');
+  await page.locator('#popType').fill('Plantă');
+  await page.locator('#popDomain').selectOption('plants_botanical');
+  await page.locator('#popQty').fill('1');
+  await page.locator('#modal button.primary').click();
+  await page.evaluate(() => {
+    window.CollectorMarketplace = {
+      async status() { return { enabled: true, countryCurrencies: [{ country: 'RO', currency: 'RON' }] }; },
+      async browse() { return { listings: [] }; },
+      async orders() { return { orders: [] }; },
+      async myListings() { return { listings: [] }; }
+    };
+  });
+  await page.locator('.nav[data-page="marketplace"]').click();
+  await page.locator('#marketplaceCreateListing').click();
+  await expect(page.locator('#marketplaceSaleCharacteristics')).toContainText('Substrat');
+  await expect(page.locator('#marketplaceSaleCharacteristics')).toContainText('Fertilizată');
+  await expect(page.locator('#marketplaceSaleCharacteristics')).toContainText('Nefertilizată');
+  await expect(page.locator('#marketplaceSaleCharacteristics')).toContainText('Denumire botanică');
+});
+
 test('înregistrează pH 5.2 în afara intervalului recomandat, cu avertisment', async ({ page }) => {
   await createEntity(page, 'Acvariu E2E', 'aquarium');
 

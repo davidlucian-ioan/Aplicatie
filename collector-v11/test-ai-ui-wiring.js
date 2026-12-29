@@ -108,7 +108,8 @@ test('UI disclose explicit datele trimise cloud înainte de folosirea AI',()=>{
  for(const html of ['index.html','index-server.html','Deschide-prin-dublu-click.html']){
   const source=fs.readFileSync(html,'utf8');
   assert.ok(source.includes('textul și contextul limitat'),html+' trebuie să explice ce trimite AI');
-  assert.ok(source.includes('jurnalul complet și fișierele audio nu sunt trimise'),html+' trebuie să precizeze limitele datelor');
+  assert.ok(source.includes('înregistrarea selectată este încărcată către serverul Collector și procesată de OpenAI după confirmarea ta'),html+' trebuie să dezvăluie încărcarea audio explicită');
+  assert.ok(source.includes('jurnalul complet nu este trimis'),html+' trebuie să precizeze limitele datelor');
   assert.ok(source.includes('salvarea cere confirmarea ta'),html+' trebuie să păstreze confirmarea explicită');
  }
 });
@@ -148,6 +149,15 @@ test('A failed independent readback locks further writes until journal revalidat
  assert.ok(handler.includes('setAppStatus('));
 });
 
+
+test('Cloud account and uploaded audio/photo require explicit user action and disclosure',()=>{
+ const app=fs.readFileSync('app.js','utf8'),auth=fs.readFileSync('auth-client.js','utf8');
+ assert.ok(!app.includes('CollectorAuth?.initialize(window.CollectorConfig||{})'));
+ assert.ok(auth.includes('options.createAnonymous===true'));
+ assert.ok(app.includes('Pentru transcriere, înregistrarea audio selectată va fi încărcată către serverul Collector'));
+ assert.ok(app.includes('Fotografia selectată va fi încărcată către serverul Collector'));
+ assert.ok(app.includes('Apăsarea „Compară cu AI” confirmă trimiterea'));
+});
 
 test('Audio Transcrie + AI continues into AI interpretation and retains source until confirmed Core save',()=>{
  const app=fs.readFileSync('app.js','utf8');

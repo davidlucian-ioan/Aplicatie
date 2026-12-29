@@ -9,7 +9,34 @@ Backend Node.js separat pentru aplicația mobilă. Proiectul Supabase Collector 
 - `POST /api/ai/interpret` — necesită sesiune Supabase validă, entitlement Pro activ și buget lunar disponibil; rezervă bugetul înainte de OpenAI și regularizează consumul după răspuns.
 - `POST /api/ai/transcribe` — necesită sesiune Supabase validă, entitlement Pro și plafon de cost per înregistrare configurat; acceptă formatele audio permise, limitează fișierul la 25 MB, măsoară durata server-side și rezervă costul estimat înainte de apelul OpenAI.
 - `POST /api/billing/revenuecat-webhook` — webhook RevenueCat autentificat cu secret; evenimentele sunt persistate idempotent.
-- `DELETE /api/account` — șterge utilizatorul Supabase autentificat; cere cheia administrativă server-side.
+- `DELETE /api/account` — șterge utilizatorul Supabase autentificat; cere cheia administrativă server-side. Când marketplace-ul este configurat, comenzile nerezolvate blochează ștergerea, iar adresele din comenzile încheiate sunt redactate criptografic înaintea ștergerii.
+- `GET /api/marketplace/status` — anunță dacă feature flag-ul, Stripe, criptarea adreselor și allowlist-ul de piețe sunt configurate.
+- `GET /api/marketplace/listings?country=RO&currency=RON` — returnează anunțurile active pentru o piață explicită.
+- `POST /api/marketplace/seller/onboarding` — creează/reia onboarding-ul Stripe Connect Express pentru țara acceptată.
+- `POST /api/marketplace/listings` — publică un anunț gratuit după onboarding-ul vânzătorului, cu tarife de livrare și caracteristici de vânzare validate server-side.
+- `POST /api/marketplace/orders` — rezervă atomic cantitatea și creează checkout Stripe; comisionul de 2% se calculează pe produse, iar taxa de procesare efectivă se scade separat din plata vânzătorului.
+- `POST /api/marketplace/stripe-webhook` — verifică semnătura Stripe și actualizează plata idempotent.
+- `GET /api/marketplace/orders?role=buyer|seller` — listează comenzile utilizatorului; adresa de livrare este decriptată doar pentru vânzătorul comenzii.
+- `POST /api/marketplace/orders/:id/shipped` — vânzătorul adaugă transportatorul și tracking-ul.
+- `POST /api/marketplace/orders/:id/confirm-delivery` — cumpărătorul confirmă livrarea și declanșează transferul către vânzător.
+
+## Marketplace — stare și limite
+
+Migrarea `006_marketplace.sql` și codul Cloud API aferent sunt implementare locală, **neaplicate în proiectul Supabase și neactivate în producție**. Feature flag-ul este oprit implicit. Nu porni marketplace-ul până când Stripe Connect, țările/monedele, termenii vânzătorului, refund/dispute handling, suportul și regulile legale de reținere/plată sunt aprobate și testate.
+
+Configurație necesară pentru activare:
+- `MARKETPLACE_ENABLED=true` — feature flag explicit.
+- `MARKETPLACE_COUNTRY_CURRENCIES=RO:RON,DE:EUR,...` — allowlist exactă de perechi țară/monedă. Un cumpărător poate plăti moneda listării, iar țara de livrare trebuie să fie allowlisted și acceptată de anunț.
+- `MARKETPLACE_APP_BASE_URL=https://...` — destinații HTTPS generate de server pentru checkout și onboarding.
+- `STRIPE_SECRET_KEY` și `STRIPE_WEBHOOK_SECRET` — secrete numai pe Cloud API. Webhook Stripe: `/api/marketplace/stripe-webhook`.
+- `MARKETPLACE_ADDRESS_ENCRYPTION_KEY` — cheie base64 de 32 bytes pentru AES-256-GCM la adresele de livrare.
+
+Aplică migrările `006_marketplace.sql`, `007_marketplace_account_deletion.sql` și `008_marketplace_shipping_and_characteristics.sql` înainte de activarea marketplace-ului. Migrarea 007 este necesară pentru ștergerea sigură a conturilor; 008 adaugă tarife de transport pe destinație și snapshot-ul caracteristicilor de vânzare.
+- schema Supabase migrarea 006, bucket Storage pentru fotografiile de anunț și politica de ștergere/retention pentru datele de comandă.
+
+Prețurile sunt ținute ca integer în unități minore ale monedei. Comisionul platformei este fix 200 bps (2%) din subtotalul produselor; transportul nu este comisionat. Taxa Stripe efectivă se citește din balance transaction și se scade separat din suma vânzătorului. Dacă suma netă devine negativă, comanda intră în manual review.
+
+Transferul către vânzător este întârziat până la confirmarea livrării de către cumpărător. Acest cod **nu oferă escrow și nu garantează o anumită perioadă de deținere a fondurilor**; eligibilitatea Stripe, limitele de transfer și cadrul legal trebuie confirmate pentru fiecare țară înainte de activare. MVP-ul tehnic încă nu include retururi/rambursări automate, gestionarea disputelor, rezolvarea reclamațiilor, imagini pentru anunțuri sau verificare fizică a tracking-ului.
 
 ## Variabile de mediu
 

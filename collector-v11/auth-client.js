@@ -2,7 +2,7 @@
  'use strict';
  let client=null,initialization=null,configured=false,lastError=null;
  function isOptedOut(){try{return root.localStorage?.getItem('collector_cloud_opt_out')==='1'}catch{return false}}
- async function initialize(config={}){
+ async function initialize(config={},options={}){
   if(isOptedOut()){configured=false;return {configured:false,optedOut:true}}
   if(!config.supabaseUrl||!config.supabaseAnonKey||!root.CollectorAuthBundle?.createClient){configured=false;return {configured:false}}
   if(initialization)return initialization;
@@ -11,13 +11,13 @@
     client=root.CollectorAuthBundle.createClient(config);
     const current=await client.auth.getSession();
     if(current.error)throw current.error;
-    if(!current.data.session){
+    if(!current.data.session&&options.createAnonymous===true){
      const created=await client.auth.signInAnonymously();
      if(created.error)throw created.error;
     }
     configured=true;lastError=null;
     const session=(await client.auth.getSession()).data.session;
-    return {configured:true,userId:session?.user?.id||null,isAnonymous:!!session?.user?.is_anonymous};
+    return {configured:true,authenticated:!!session,userId:session?.user?.id||null,isAnonymous:!!session?.user?.is_anonymous};
    }catch(error){client=null;configured=false;lastError=String(error?.message||error);return {configured:false,error:lastError}}
    finally{initialization=null}
   })();
@@ -28,11 +28,7 @@
   try{
    let result=await client.auth.getSession();
    if(result.error)throw result.error;
-   if(!result.data.session){
-    result=await client.auth.signInAnonymously();
-    if(result.error)throw result.error;
-    return result.data.session?.access_token||null;
-   }
+   if(!result.data.session)return null;
    return result.data.session.access_token||null;
   }catch(error){lastError=String(error?.message||error);return null}
  }
@@ -84,7 +80,7 @@
   try{root.localStorage?.setItem('collector_cloud_opt_out','1')}catch{}
   await signOut();client=null;return true;
  }
- async function enableCloud(){try{root.localStorage?.removeItem('collector_cloud_opt_out')}catch{}return initialize(root.CollectorConfig||{})}
+ async function enableCloud(){try{root.localStorage?.removeItem('collector_cloud_opt_out')}catch{}return initialize(root.CollectorConfig||{},{createAnonymous:true})}
  async function signOut(){
   if(!client)return true;
   const result=await client.auth.signOut({scope:'local'});

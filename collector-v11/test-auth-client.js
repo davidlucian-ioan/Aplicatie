@@ -24,10 +24,13 @@ test.afterEach(()=>{
   if(value===undefined)delete root[key];else root[key]=value;
  }
 });
-test('anonymous Supabase session is created and access token is exposed only on request',async()=>{
+test('startup configures auth without creating an anonymous account; explicit cloud activation creates it',async()=>{
  setup();
  const result=await root.CollectorAuth.initialize(root.CollectorConfig);
- assert.equal(result.configured,true);assert.equal(result.userId,'user-1');assert.equal(result.isAnonymous,true);
+ assert.equal(result.configured,true);assert.equal(result.authenticated,false);assert.equal(result.userId,null);assert.equal(created,1);
+ assert.equal(await root.CollectorAuth.getAccessToken(),null);
+ const enabled=await root.CollectorAuth.enableCloud();
+ assert.equal(enabled.configured,true);assert.equal(enabled.userId,'user-1');assert.equal(enabled.isAnonymous,true);
  assert.equal(await root.CollectorAuth.getAccessToken(),'access-token');
 });
 test('cloud opt-out prevents a new anonymous account until explicit reactivation',async()=>{
@@ -38,7 +41,7 @@ test('cloud opt-out prevents a new anonymous account until explicit reactivation
  assert.equal(enabled.configured,true);assert.equal(created,1);assert.equal(root.CollectorAuth.isOptedOut(),false);
 });
 test('account deletion calls authenticated backend and persists opt-out',async()=>{
- setup();await root.CollectorAuth.initialize(root.CollectorConfig);
+ setup();await root.CollectorAuth.enableCloud();
  let request=null;root.fetch=async(url,options)=>{request={url,options};return {ok:true,status:204}};
  assert.equal(await root.CollectorAuth.deleteAccount(),true);
  assert.equal(request.url,'https://api.example.test/api/account');
@@ -47,7 +50,7 @@ test('account deletion calls authenticated backend and persists opt-out',async()
 });
 
 test('anonymous account verifies email before setting password without changing its user id',async()=>{
- setup();await root.CollectorAuth.initialize(root.CollectorConfig);
+ setup();await root.CollectorAuth.enableCloud();
  const pending=await root.CollectorAuth.linkEmailPassword('person@example.com','strong-password');
  assert.equal(pending.userId,'user-1');assert.equal(pending.email,'person@example.com');assert.equal(pending.pendingEmailConfirmation,true);
  assert.deepEqual(userUpdates,[{email:'person@example.com'}]);

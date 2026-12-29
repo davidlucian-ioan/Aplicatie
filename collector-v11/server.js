@@ -169,6 +169,6 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  process.stdout.write(`Collector server: http://${HOST}:${PORT}/index-server.html\\n`);
-  process.stdout.write(`OpenAI provider: ${process.env.OPENAI_API_KEY ? 'configured' : 'not configured'}\\n`);
+  process.stdout.write(`Collector server: http://${HOST}:${PORT}/index-server.html\n`);
+  process.stdout.write(`OpenAI provider: ${process.env.OPENAI_API_KEY ? 'configured' : 'not configured'}\n`);
 });

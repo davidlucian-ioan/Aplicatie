@@ -28,6 +28,7 @@ test('mobile bundle include doar activele runtime necesare',async()=>{
   assert.ok(WEB_FILES.includes('photo-memory.js'),'photo memory storage must ship in mobile bundle');
   assert.ok(WEB_FILES.includes('ai/photo-chronology.js'),'photo chronology helper must ship in mobile bundle');
   assert.ok(WEB_FILES.includes('proposal-speech.js'),'proposal speech controller must ship in mobile bundle');
+  assert.ok(WEB_FILES.includes('collection-domains.js'),'collection domain catalog must ship in mobile bundle');
   assert.ok(WEB_FILES.includes('device-acceptance.js'),'native device acceptance runner must ship in mobile bundle');
   await assert.rejects(fs.access(path.join(out,'server.js')));
   await assert.rejects(fs.access(path.join(out,'.env')));
@@ -66,6 +67,7 @@ test('mobile bundle include doar activele runtime necesare',async()=>{
   assert.ok(WEB_FILES.includes('sqlite-protected-migration.js'));
   assert.ok(html.includes('sqlite-encryption-bootstrap.js'));
   assert.ok(WEB_FILES.includes('sqlite-encryption-bootstrap.js'));
+  assert.ok(WEB_FILES.includes('marketplace-listing-data.js'),'marketplace shipping and sale characteristics must ship in mobile bundle');
   assert.ok(html.includes('storage-adapter.js?v=0.3'));
   assert.ok(html.includes('reminders.js'));
   assert.ok(html.includes('native-audio-recorder.js'));
@@ -346,7 +348,7 @@ test('mobile installer uses npm ci and all native packages are integrity-pinned 
 });
 
 test('mobile builds do not cancel an in-progress simulator build when newer commits arrive',async()=>{
- const workflow=await fs.readFile(path.join(__dirname,'../.github/workflows/collector-mobile-build.yml'),'utf8');
+ const workflow=(await fs.readFile(path.join(__dirname,'../.github/workflows/collector-mobile-build.yml'),'utf8')).replace(/\r\n/g,'\n');
  assert.match(workflow,/concurrency:\s+[\s\S]*?group:[^\n]+\n\s+cancel-in-progress:\s*false/);
 });
 
@@ -358,7 +360,7 @@ test('Cloud API PR workflow runs on every PR HEAD so the integration baseline ha
 });
 
 test('native CI installs and launches both mobile apps on platform emulators',async()=>{
- const workflow=await fs.readFile(path.join(__dirname,'../.github/workflows/collector-mobile-build.yml'),'utf8');
+ const workflow=(await fs.readFile(path.join(__dirname,'../.github/workflows/collector-mobile-build.yml'),'utf8')).replace(/\r\n/g,'\n');
  const androidScript=path.join(__dirname,'scripts','smoke-android-emulator.sh');
  const iosScript=path.join(__dirname,'scripts','smoke-ios-simulator.sh');
  const {spawnSync}=require('node:child_process');
@@ -409,7 +411,7 @@ test('AI proposal speech readback stays opt-in, localized, and separate from Cor
  for(const file of ['index.html','index-server.html','Deschide-prin-dublu-click.html']){
   const html=await fs.readFile(path.join(__dirname,file),'utf8');
   assert.match(html,/i18n\.js[^"]*"><\/script><script src="proposal-speech\.js/);
-  assert.match(html,/proposal-speech\.js[^"]*"><\/script><script src="app\.js/);
+  assert.match(html,/proposal-speech\.js[^"]*"><\/script><script src="marketplace-client\.js[^"]*"><\/script><script src="marketplace-listing-data\.js[^"]*"><\/script><script src="collection-domains\.js[^"]*"><\/script><script src="app\.js/);
  }
 });
 

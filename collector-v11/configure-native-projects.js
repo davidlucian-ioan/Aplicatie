@@ -66,6 +66,13 @@ async function configureNativeProjects({root=__dirname,platforms=[]}={}){
     const closing=xml.lastIndexOf('</dict>');
     xml=xml.slice(0,closing)+entry+xml.slice(closing);
    }
+   const cameraKey='NSCameraUsageDescription';
+   if(!xml.includes('<key>'+cameraKey+'</key>')){
+    const entry='    <key>'+cameraKey+'</key>\n    <string>Collector folosește camera când alegi să fotografiezi un obiect din colecție.</string>\n';
+    if(!xml.includes('</dict>'))throw new Error('Info.plist nu conține dicționarul principal.');
+    const closing=xml.lastIndexOf('</dict>');
+    xml=xml.slice(0,closing)+entry+xml.slice(closing);
+   }
    if(!xml.includes('<key>UIBackgroundModes</key>')){
     const entry='    <key>UIBackgroundModes</key>\n    <array>\n        <string>audio</string>\n    </array>\n';
     const rootClosing=xml.lastIndexOf('</dict>');

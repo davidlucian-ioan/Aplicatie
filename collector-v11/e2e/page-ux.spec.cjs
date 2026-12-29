@@ -92,10 +92,10 @@ test('relations workspace uses a split desktop layout and stacks on mobile', asy
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/index-server.html');
   await page.locator('.nav[data-page="relations"]').click();
-  const desktop = await page.locator('.relations-grid').evaluate(el => getComputedStyle(el).gridTemplateColumns);
+  const desktop = await page.locator('#relations .relations-grid').evaluate(el => getComputedStyle(el).gridTemplateColumns);
   expect(desktop.trim().split(/\s+/).length).toBe(2);
   await page.setViewportSize({ width: 390, height: 844 });
-  const mobile = await page.locator('.relations-grid').evaluate(el => getComputedStyle(el).gridTemplateColumns);
+  const mobile = await page.locator('#relations .relations-grid').evaluate(el => getComputedStyle(el).gridTemplateColumns);
   expect(mobile.trim().split(/\s+/).length).toBe(1);
 });
 

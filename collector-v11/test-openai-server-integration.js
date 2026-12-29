@@ -37,6 +37,8 @@ test('serverul local expune doar interfața și protejează endpoint-urile AI', 
     await new Promise(resolve => setTimeout(resolve, 100));
   }
   assert.equal(ready, true, `serverul nu a pornit. Output: ${output}`);
+  assert.match(output, /index-server\.html\r?\nOpenAI provider:/);
+  assert.doesNotMatch(output, /index-server\.html\\n/);
 
   const status = await fetch(base + '/api/ai/status').then(response => response.json());
   assert.equal(status.provider, 'openai');

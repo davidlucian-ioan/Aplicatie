@@ -51,6 +51,30 @@ test('English catalog covers core dynamically rendered CRUD and validation messa
  ]) assert.equal(I18n.t(source),expected,source);
  I18n.setLanguage('ro');
 });
+test('English catalog covers marketplace shipping and checkout totals',()=>{
+ I18n.setLanguage('en');
+ for(const [source,expected] of [
+  ['Preț per obiect','Price per item'],
+  ['Țara vânzătorului','Seller country'],
+  ['Uniunea Europeană','European Union'],
+  ['Statele Unite','United States'],
+  ['Alte țări configurate','Other enabled countries'],
+  ['Tarif transport pentru destinații','Shipping rates by destination'],
+  ['Alege zonele unde expediezi și tariful per comandă. Tarifele sunt în moneda anunțului.','Choose where you ship and the per-order rate. Rates use the listing currency.'],
+  ['Cost transport per comandă','Shipping cost per order'],
+  ['Se aplică o singură dată la comandă și la toate țările bifate.','Charged once per order and applies to all selected countries.'],
+  ['Introdu 0 dacă transportul este gratuit.','Enter 0 if shipping is free.'],
+  ['Transport (o singură dată)','Shipping (once per order)'],
+  ['Transport per comandă','Shipping per order'],
+  ['Total de plată','Total due'],
+  ['Transportul este costul stabilit de vânzător și se aplică o singură dată per comandă.','Shipping is set by the seller and charged once per order.'],
+  ['Continuă la plată','Continue to payment'],
+  ['Verifică suma comenzii','Check the order total'],
+  ['Introdu o cantitate validă.','Enter a valid quantity.'],
+  ['CO₂ adăugat','Added CO₂']
+ ]) assert.equal(I18n.t(source),expected,source);
+ I18n.setLanguage('ro');
+});
 test('all Collector HTML entry points load localization before application logic',()=>{
  const fs=require('node:fs');
  for(const path of ['index.html','index-server.html','Deschide-prin-dublu-click.html']){

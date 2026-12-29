@@ -45,6 +45,34 @@ test('utilizatorul autentificat își poate șterge contul cloud',async()=>{
   assert.equal(deletion.options.headers.Authorization,'Bearer service-role-test');
  });
 });
+test('ștergerea contului redacționează adresele și refuză comenzile marketplace active',async()=>{
+ const env={...baseEnv,MARKETPLACE_ENABLED:'true',STRIPE_SECRET_KEY:'sk_test',STRIPE_WEBHOOK_SECRET:'whsec_test',MARKETPLACE_COUNTRY_CURRENCIES:'RO:RON',MARKETPLACE_ADDRESS_ENCRYPTION_KEY:Buffer.alloc(32,9).toString('base64'),MARKETPLACE_APP_BASE_URL:'https://collector.example'};
+ const calls=[];
+ const fetchImpl=async(url,options)=>{
+  calls.push({url,options});
+  if(url.endsWith('/auth/v1/user'))return {ok:true,json:async()=>({id:'user-1'})};
+  if(url.endsWith('/rest/v1/rpc/collector_marketplace_prepare_account_deletion'))return {ok:true,json:async()=>({deletable:false,open_orders:1})};
+  if(url.endsWith('/auth/v1/admin/users/user-1'))return {ok:true};
+  throw new Error('unexpected URL');
+ };
+ await withServer({env,fetchImpl},async base=>{
+  const response=await fetch(base+'/api/account',{method:'DELETE',headers:{Authorization:'Bearer valid-token'}});
+  assert.equal(response.status,409);assert.equal((await response.json()).code,'marketplace_orders_require_action');
+  assert.equal(calls.some(call=>call.options.method==='DELETE'),false);
+  const rpc=calls.find(call=>call.url.endsWith('/collector_marketplace_prepare_account_deletion'));
+  assert.ok(rpc);assert.equal(rpc.options.headers.Authorization,'Bearer service-role-test');
+  const body=JSON.parse(rpc.options.body);assert.equal(body.p_user_id,'user-1');assert.ok(body.p_redacted_address_ciphertext.startsWith('v1.'));
+ });
+});
+test('ștergerea contului eșuează în siguranță dacă pregătirea datelor marketplace nu e disponibilă',async()=>{
+ const env={...baseEnv,MARKETPLACE_ENABLED:'true',STRIPE_SECRET_KEY:'sk_test',STRIPE_WEBHOOK_SECRET:'whsec_test',MARKETPLACE_COUNTRY_CURRENCIES:'RO:RON',MARKETPLACE_ADDRESS_ENCRYPTION_KEY:Buffer.alloc(32,9).toString('base64'),MARKETPLACE_APP_BASE_URL:'https://collector.example'};
+ const calls=[];
+ const fetchImpl=async(url,options)=>{calls.push({url,options});if(url.endsWith('/auth/v1/user'))return {ok:true,json:async()=>({id:'user-1'})};if(url.endsWith('/rest/v1/rpc/collector_marketplace_prepare_account_deletion'))return {ok:false,json:async()=>({message:'migration missing'})};throw new Error('unexpected URL')};
+ await withServer({env,fetchImpl},async base=>{
+  const response=await fetch(base+'/api/account',{method:'DELETE',headers:{Authorization:'Bearer valid-token'}});
+  assert.equal(response.status,503);assert.equal(calls.some(call=>call.options.method==='DELETE'),false);
+ });
+});
 test('ștergerea contului este dezactivată dacă lipsește cheia administrativă',async()=>{
  const env={...baseEnv};delete env.SUPABASE_SERVICE_ROLE_KEY;
  await withServer({env,fetchImpl:authFetch()},async base=>{

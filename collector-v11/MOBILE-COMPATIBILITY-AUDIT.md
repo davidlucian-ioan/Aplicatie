@@ -46,7 +46,7 @@ Scop: inventarierea dependențelor de browser înainte de integrarea Capacitor.
 - `storage-adapter.js` folosește SQLite nativ și păstrează adapterul web pentru browser; Core rămâne comun.
 - `audio-store.js` migrează înregistrările IndexedDB către fișiere private native și index SQLite.
 - `native-audio-recorder.js` folosește pluginul AAC nativ, copiază fișierul final în storage persistent și curăță segmente temporare.
-- `configure-native-projects.js` adaugă permisiunea microfonului, UIBackgroundModes audio și PrivacyInfo.xcprivacy în resursele Xcode.
+- `configure-native-projects.js` adaugă descrierile iOS pentru microfon și cameră, UIBackgroundModes audio și PrivacyInfo.xcprivacy în resursele Xcode.
 - `auth-client-entry.js` bundlează Supabase JS și Secure Storage; sesiunea anonimă este creată numai când URL-ul și anon key sunt configurate.
 - `cloud-api/` verifică tokenuri Supabase, limitează cererile, apelează OpenAI server-side și permite ștergerea contului.
 

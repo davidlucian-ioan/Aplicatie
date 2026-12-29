@@ -20,7 +20,7 @@ test('configurează permisiunea microfonului Android fără duplicate',async()=>
   assert.match(xml,/android:launchMode="standard"/);
  }finally{await fs.rm(root,{recursive:true,force:true})}
 });
-test('configurează descrierea microfonului iOS fără duplicate',async()=>{
+test('configurează descrierile microfonului și camerei iOS fără duplicate',async()=>{
  const root=await fs.mkdtemp(path.join(os.tmpdir(),'collector-ios-'));
  try{
   const dir=path.join(root,'ios','App','App');await fs.mkdir(dir,{recursive:true});
@@ -46,7 +46,9 @@ D00000000000000000000001 = { isa = PBXProject; attributes = { TargetAttributes =
   await configureNativeProjects({root,platforms:['ios']});
   const xml=await fs.readFile(file,'utf8');
   assert.equal((xml.match(/NSMicrophoneUsageDescription/g)||[]).length,1);
+  assert.equal((xml.match(/NSCameraUsageDescription/g)||[]).length,1);
   assert.ok(xml.includes('înregistrări audio'));
+  assert.ok(xml.includes('fotografiezi un obiect din colecție'));
   assert.ok(xml.includes('<key>UIBackgroundModes</key>'));
   assert.ok(xml.includes('<string>audio</string>'));
   const privacy=await fs.readFile(path.join(dir,'PrivacyInfo.xcprivacy'),'utf8');

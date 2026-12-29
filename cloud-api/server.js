@@ -1,6 +1,6 @@
 'use strict';
 const http=require('node:http');
-const {randomUUID,timingSafeEqual}=require('node:crypto');
+const {randomUUID,timingSafeEqual,createHmac}=require('node:crypto');
 const {OpenAIProvider}=require('../collector-v11/ai/provider-openai');
 const {OpenAITranscriptionProvider,AUDIO_FORMATS}=require('../collector-v11/ai/provider-openai-transcription');
 const {safeContext}=require('../collector-v11/ai/context-sanitizer');
@@ -9,6 +9,7 @@ const {resolveRevenueCatProduct,budgetMicrousd:toBudgetMicrousd,configuredTierBu
 const {estimateTextCostMicrousd,estimateTranscriptionCostMicrousd,transcriptionRateForModel,globalBudgetMicrousd,ratesForModel}=require('./pricing');
 const {probeAudioDurationSeconds}=require('./audio-duration');
 const {OpenAIVisionProvider}=require('../collector-v11/ai/provider-openai-vision');
+const {MarketplaceService}=require('./marketplace-service');
 
 const MAX_BODY=128*1024;
 const MAX_AUDIO_BODY=25*1024*1024;
@@ -16,6 +17,7 @@ function configuredAudioBodyLimit(env){const value=Number(env.COLLECTOR_AUDIO_MA
 const MAX_VISION_BODY=12*1024*1024;
 const MAX_VISION_COMPARE_BODY=24*1024*1024;
 const MAX_VISION_IMAGE_BYTES=8*1024*1024;
+const MAX_STRIPE_WEBHOOK_BODY=1024*1024;
 const MAX_OUTPUT_TOKENS=1800;
 const DEFAULT_MAX_CONCURRENT_TRANSCRIPTIONS=4;
 // Covers fixed provider instructions and the strict JSON schema, which are billed input too.
@@ -30,6 +32,7 @@ function monthWindow(now){
  return {periodStart:start.toISOString().slice(0,10),periodEnd:end.toISOString().slice(0,10)};
 }
 function positiveNumber(value,fallback){const n=Number(value);return Number.isFinite(n)&&n>0?n:fallback}
+function marketplaceListingAction(pathname){return pathname.match(/^\/api\/marketplace\/listings\/([0-9a-f-]+)\/(reserve|publish|unpublish)$/i)}
 function timestampToIso(value){
  const timestamp=Number(value);
  if(!Number.isFinite(timestamp)||timestamp<=0||timestamp>8.64e15)return null;
@@ -40,6 +43,7 @@ function createCloudServer({env=process.env,fetchImpl=global.fetch,providerFacto
  const hits=new Map();
  let activeTranscriptions=0;
  const billing=billingService||new SupabaseBillingService({supabaseUrl:env.SUPABASE_URL,serviceRoleKey:env.SUPABASE_SERVICE_ROLE_KEY,fetchImpl});
+ const marketplace=new MarketplaceService({env,fetchImpl});
  const makeTranscriptionProvider=transcriptionProviderFactory||(()=>new OpenAITranscriptionProvider({apiKey:env.OPENAI_API_KEY,model:env.OPENAI_TRANSCRIPTION_MODEL||'gpt-transcribe',fetchImpl}));
  const allowedOrigins=new Set(String(env.COLLECTOR_ALLOWED_ORIGINS||'capacitor://localhost,https://localhost,http://localhost').split(',').map(x=>x.trim()).filter(Boolean));
  function cors(req,res){
@@ -111,6 +115,21 @@ function readJson(req,limit=MAX_BODY){
  function budgetReservationOptions(operation){
   return {globalBudgetMicrousd:globalBudgetMicrousd(env),tierBudgetsMicrousd:configuredTierBudgets(env),operation};
  }
+ function readRaw(req,limit=MAX_STRIPE_WEBHOOK_BODY){
+  return new Promise((resolve,reject)=>{let size=0,tooLarge=false;const chunks=[];
+   req.on('data',chunk=>{size+=chunk.length;if(size>limit){tooLarge=true;return}chunks.push(chunk)});
+   req.on('end',()=>{if(tooLarge){reject(Object.assign(new Error('Webhook prea mare.'),{status:413}));return}resolve(Buffer.concat(chunks,size))});
+   req.on('error',reject);
+  });
+ }
+ function validStripeSignature(rawBody,header,secret){
+  if(!secret||!header)return false;
+  const fields=new Map(String(header).split(',').map(part=>part.trim().split('=',2)));
+  const timestamp=fields.get('t'),signatures=String(header).split(',').map(part=>part.trim()).filter(part=>part.startsWith('v1=')).map(part=>part.slice(3));
+  if(!timestamp||!/^\d+$/.test(timestamp)||!signatures.length||Math.abs(Math.floor(now()/1000)-Number(timestamp))>300)return false;
+  const expected=createHmac('sha256',secret).update(timestamp+'.').update(rawBody).digest();
+  return signatures.some(value=>{if(!/^[a-f0-9]{64}$/i.test(value))return false;const supplied=Buffer.from(value,'hex');return supplied.length===expected.length&&timingSafeEqual(supplied,expected)});
+ }
  const server=http.createServer(async(req,res)=>{
   const url=new URL(req.url,'http://collector-api.local');
   if(!cors(req,res)){send(res,403,{error:'Origine nepermisă.'});return}
@@ -147,17 +166,73 @@ function readJson(req,limit=MAX_BODY){
     send(res,200,{ok:true,processed:Boolean(result?.processed),duplicate:Boolean(result?.duplicate),ignored:Boolean(result?.ignored),stale:Boolean(result?.stale)});return;
    }catch(error){send(res,503,{error:'Evenimentul de billing nu a putut fi procesat.'});return}
   }
-  if(!['GET','POST','DELETE'].includes(req.method)||!['/api/ai/status','/api/ai/interpret','/api/ai/transcribe','/api/ai/vision','/api/ai/vision/compare','/api/account'].includes(url.pathname)){send(res,404,{error:'Endpoint inexistent.'});return}
+  if(req.method==='POST'&&url.pathname==='/api/marketplace/stripe-webhook'){
+   try{
+    const raw=await readRaw(req);
+    if(!validStripeSignature(raw,req.headers['stripe-signature'],env.STRIPE_WEBHOOK_SECRET)){send(res,401,{error:'Webhook Stripe neautorizat.'});return}
+    const event=JSON.parse(raw.toString('utf8'));
+    const result=await marketplace.handleStripeEvent(event);
+    send(res,200,{received:true,processed:Boolean(result?.processed),ignored:Boolean(result?.ignored),manualReview:Boolean(result?.manualReview)});return;
+   }catch(error){send(res,Number(error?.status)||400,{error:'Webhook Stripe invalid sau neprocesabil.'});return}
+  }
+  const marketplacePath=/^\/api\/marketplace\/(?:status|listings|listings\/[0-9a-f-]+\/(?:reserve|publish|unpublish)|seller\/onboarding|orders|orders\/[0-9a-f-]+\/(?:shipped|confirm-delivery))$/i.test(url.pathname);
+  if(req.method==='GET'&&url.pathname==='/api/marketplace/status'){
+   const state=marketplace.readiness;
+   send(res,200,{enabled:marketplace.configured,countryCurrencies:marketplace.configured?[...state.countryCurrencies.entries()].map(([country,currency])=>({country,currency})):[],reason:marketplace.configured?null:state.reason||'marketplace_not_configured'});return;
+  }
+  if(!['GET','POST','DELETE'].includes(req.method)||(!['/api/ai/status','/api/ai/interpret','/api/ai/transcribe','/api/ai/vision','/api/ai/vision/compare','/api/account'].includes(url.pathname)&&!marketplacePath)){send(res,404,{error:'Endpoint inexistent.'});return}
   try{
    const userId=await authenticate(req);
    if(!rateLimit(userId)){send(res,429,{error:'Ai atins limita temporară de cereri. Încearcă din nou peste un minut.'});return}
    if(req.method==='DELETE'&&url.pathname==='/api/account'){
     if(!env.SUPABASE_SERVICE_ROLE_KEY){send(res,503,{error:'Ștergerea contului cloud nu este configurată pe server.'});return}
+    if(marketplace.configured){
+     let prepared;
+     try{
+      const {encryptAddress}=require('./marketplace-address');
+      prepared=await marketplace.rpc('collector_marketplace_prepare_account_deletion',{p_user_id:userId,p_redacted_address_ciphertext:encryptAddress({},env.MARKETPLACE_ADDRESS_ENCRYPTION_KEY)});
+     }catch{send(res,503,{error:'Ștergerea contului nu este disponibilă momentan. Datele marketplace nu au fost modificate.'});return}
+     if(!prepared?.deletable){send(res,409,{error:'Contul are comenzi marketplace încă active. Finalizează sau soluționează comenzile înainte de ștergerea contului.',code:'marketplace_orders_require_action'});return}
+    }
     let deleted;
     try{deleted=await fetchImpl(env.SUPABASE_URL.replace(/\/+$/,'')+'/auth/v1/admin/users/'+encodeURIComponent(userId),{method:'DELETE',headers:{apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:'Bearer '+env.SUPABASE_SERVICE_ROLE_KEY,Accept:'application/json'}})}
     catch{send(res,502,{error:'Nu am putut contacta serviciul de ștergere a contului.'});return}
     if(!deleted.ok){send(res,502,{error:'Serviciul cloud nu a putut șterge contul.'});return}
     res.writeHead(204,{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}).end();return;
+   }
+   if(marketplacePath){
+    try{
+     if(req.method==='GET'&&url.pathname==='/api/marketplace/listings'){
+      const listings=url.searchParams.get('role')==='seller'?await marketplace.getMyListings({userId}):await marketplace.browseListings({country:url.searchParams.get('country'),currency:url.searchParams.get('currency'),limit:url.searchParams.get('limit'),offset:url.searchParams.get('offset')});
+      send(res,200,{listings});return;
+     }
+     if(req.method==='GET'&&url.pathname==='/api/marketplace/orders'){
+      const role=url.searchParams.get('role')||'buyer';
+      const orders=await marketplace.getOrders({userId,role});send(res,200,{orders});return;
+     }
+     if(req.method==='POST'&&url.pathname==='/api/marketplace/seller/onboarding'){
+      const body=await readJson(req);const link=await marketplace.createSellerOnboarding({userId,country:body.country});send(res,200,link);return;
+     }
+     if(req.method==='POST'&&url.pathname==='/api/marketplace/listings'){
+      const body=await readJson(req);const listing=await marketplace.createListing({userId,listing:body.listing});send(res,201,{listing});return;
+     }
+     const listingAction=marketplaceListingAction(url.pathname);
+     if(req.method==='POST'&&listingAction){
+      if(listingAction[2]==='reserve'){const body=await readJson(req);const result=await marketplace.confirmLocalReservation({userId,listingId:listingAction[1],quantity:body.quantity,intentKey:body.intentKey});send(res,200,result);return}
+      const result=listingAction[2]==='publish'?await marketplace.publishListing({userId,listingId:listingAction[1]}):await marketplace.unpublishListing({userId,listingId:listingAction[1]});send(res,200,result);return
+     }
+     if(req.method==='POST'&&url.pathname==='/api/marketplace/orders'){
+      const body=await readJson(req);const order=await marketplace.createOrder({userId,requestId:body.requestId,listingId:body.listingId,quantity:body.quantity,shippingCountry:body.shippingCountry,address:body.address});send(res,201,order);return;
+     }
+     const shipped=url.pathname.match(/^\/api\/marketplace\/orders\/([0-9a-f-]+)\/shipped$/i);
+     if(req.method==='POST'&&shipped){const body=await readJson(req);const result=await marketplace.markShipped({userId,orderId:shipped[1],carrier:body.carrier,trackingReference:body.trackingReference});send(res,200,result);return}
+     const confirmDelivery=url.pathname.match(/^\/api\/marketplace\/orders\/([0-9a-f-]+)\/confirm-delivery$/i);
+     if(req.method==='POST'&&confirmDelivery){const result=await marketplace.releaseAfterBuyerConfirmation({userId,orderId:confirmDelivery[1]});send(res,200,result);return}
+     send(res,405,{error:'Metodă nepermisă.'});return;
+    }catch(error){
+     const status=Number(error?.status)||500;
+     send(res,status,status<500?{error:error.message,code:error.code||'marketplace_request_invalid'}:{error:'Marketplace-ul nu a putut procesa cererea.',code:error.code||'marketplace_unavailable'});return;
+    }
    }
    if(req.method==='POST'&&url.pathname==='/api/ai/transcribe'){
     const contentType=String(req.headers['content-type']||'').split(';')[0].trim().toLowerCase();
@@ -333,4 +408,4 @@ if(require.main===module){
  const port=Number(process.env.PORT||8080);
  server.listen(port,'0.0.0.0',()=>process.stdout.write('Collector cloud API listening on '+port+'\n'));
 }
-module.exports={createCloudServer,MAX_BODY,MAX_AUDIO_BODY,MAX_VISION_BODY,MAX_VISION_COMPARE_BODY,MAX_VISION_IMAGE_BYTES,monthWindow};
+module.exports={createCloudServer,marketplaceListingAction,MAX_BODY,MAX_AUDIO_BODY,MAX_VISION_BODY,MAX_VISION_COMPARE_BODY,MAX_VISION_IMAGE_BYTES,monthWindow};
