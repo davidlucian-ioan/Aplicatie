@@ -9,12 +9,18 @@ const {configureNativeProjects}=require('./configure-native-projects');
 test('configurează permisiunea microfonului Android fără duplicate',async()=>{
  const root=await fs.mkdtemp(path.join(os.tmpdir(),'collector-native-'));
  try{
+  const androidRoot=path.join(root,'android');await fs.mkdir(androidRoot,{recursive:true});
+  const variablesFile=path.join(androidRoot,'variables.gradle');
+  await fs.writeFile(variablesFile,'ext {\n    compileSdkVersion = 35\n    targetSdkVersion = 35\n}\n');
   const dir=path.join(root,'android','app','src','main');await fs.mkdir(dir,{recursive:true});
   const file=path.join(dir,'AndroidManifest.xml');
   await fs.writeFile(file,'<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application><activity android:name=".MainActivity" /></application></manifest>');
   await configureNativeProjects({root,platforms:['android']});
   await configureNativeProjects({root,platforms:['android']});
   const xml=await fs.readFile(file,'utf8');
+  const variables=await fs.readFile(variablesFile,'utf8');
+  assert.match(variables,/compileSdkVersion\s*=\s*36/);
+  assert.match(variables,/targetSdkVersion\s*=\s*36/);
   assert.equal((xml.match(/android\.permission\.RECORD_AUDIO/g)||[]).length,1);
   assert.ok(xml.indexOf('uses-permission')<xml.indexOf('<application'));
   assert.match(xml,/android:launchMode="standard"/);
