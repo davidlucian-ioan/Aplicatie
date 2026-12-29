@@ -63,3 +63,9 @@ test('marketplace migration stores destination rates and copies allowlisted sale
   assert.match(sql, /revoke all[\s\S]*from public, anon, authenticated/i);
   assert.match(sql, /to service_role/i);
 });
+
+test('Render Docker image includes runtime modules imported by marketplace service', () => {
+  const dockerfile = fs.readFileSync(path.join(__dirname, 'Dockerfile'), 'utf8');
+  assert.match(dockerfile, /COPY collector-v11\/collection-domains\.js \.\/collector-v11\/collection-domains\.js/);
+  assert.match(dockerfile, /COPY collector-v11\/marketplace-listing-data\.js \.\/collector-v11\/marketplace-listing-data\.js/);
+});
