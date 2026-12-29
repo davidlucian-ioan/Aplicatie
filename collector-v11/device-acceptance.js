@@ -80,7 +80,7 @@
    if(permissions?.display!=='granted')permissions=await plugin.requestPermissions();
    assert(permissions?.display==='granted','Permisiunea pentru notificări nu a fost acordată.');
    assert(typeof plugin.getPending==='function'&&typeof plugin.getDeliveredNotifications==='function','Local Notifications trebuie să expună pending și delivered readback.');
-   assert(typeof plugin.removeDeliveredNotifications==='function','Local Notifications nu poate curăța notificarea livrată fără a atinge alte notificări.');
+   assert(typeof plugin.removeDeliveredNotificationsById==='function'||typeof plugin.removeDeliveredNotifications==='function','Local Notifications nu poate curăța notificarea livrată fără a atinge alte notificări.');
    const id=(Date.now()%2147483646)+1;
    let scheduled=false,listener=null,receivedEvent=null,delivered=false;
    try{
@@ -106,13 +106,26 @@
      if(typeof plugin.getDeliveredNotifications==='function'){
       const result=await plugin.getDeliveredNotifications();
       const matches=(result?.notifications||[]).filter(item=>Number(item.id)===id);
-      if(matches.length)await plugin.removeDeliveredNotifications({notifications:matches});
+      if(matches.length&&typeof plugin.removeDeliveredNotificationsById==='function')await plugin.removeDeliveredNotificationsById({ids:[id]});
+      else if(matches.length)await plugin.removeDeliveredNotifications({notifications:matches});
      }
     }
     await listener?.remove?.();
    }
-   const finalPending=await plugin.getPending();
-   const finalDelivered=await plugin.getDeliveredNotifications();
+   let finalPending,finalDelivered;
+   for(let attempt=0;attempt<4;attempt++){
+    finalPending=await plugin.getPending();
+    finalDelivered=await plugin.getDeliveredNotifications();
+    const pendingMatch=finalPending?.notifications?.some(item=>Number(item.id)===id);
+    const deliveredMatch=finalDelivered?.notifications?.some(item=>Number(item.id)===id);
+    if(!pendingMatch&&!deliveredMatch)break;
+    if(pendingMatch)await plugin.cancel({notifications:[{id}]});
+    if(deliveredMatch){
+     if(typeof plugin.removeDeliveredNotificationsById==='function')await plugin.removeDeliveredNotificationsById({ids:[id]});
+     else await plugin.removeDeliveredNotifications({notifications:finalDelivered.notifications.filter(item=>Number(item.id)===id)});
+    }
+    if(attempt<3)await delay(250);
+   }
    assert(!finalPending?.notifications?.some(item=>Number(item.id)===id),'Notificarea de test a rămas programată după cleanup.');
    assert(!finalDelivered?.notifications?.some(item=>Number(item.id)===id),'Notificarea de test a rămas în notification center după cleanup.');
    return {notificationId:id,delivered:true,foregroundEventReceived:!!receivedEvent,removedOnlyTestNotification:true};

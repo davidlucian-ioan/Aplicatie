@@ -59,7 +59,7 @@ function fixture(){
   async closeConnection(){return {result:true}},
   async deleteDatabase({database}){databases.delete(database);return {result:true}}
  };
- const deliveredNotifications=new Map(),notificationListeners=new Set();
+ const deliveredNotifications=new Map(),notificationListeners=new Set(),removedDeliveredIds=[];
  const localNotifications={
   async checkPermissions(){return {display:'granted'}},
   async requestPermissions(){return {display:'granted'}},
@@ -71,7 +71,8 @@ function fixture(){
    for(const [id,item] of notifications)deliveredNotifications.set(id,item);
    return {notifications:[...deliveredNotifications.values()]}
   },
-  async removeDeliveredNotifications({notifications:items}){for(const item of items)deliveredNotifications.delete(item.id)},
+  async removeDeliveredNotifications(){throw new Error('Legacy removal requires a notification tag and must not be used by the acceptance check')},
+  async removeDeliveredNotificationsById({ids}){removedDeliveredIds.push(...ids);for(const id of ids)deliveredNotifications.delete(id)},
   async addListener(_event,listener){notificationListeners.add(listener);return {remove:async()=>notificationListeners.delete(listener)}},
   async cancel({notifications:items}){for(const item of items)notifications.delete(item.id)}
  };
@@ -98,7 +99,7 @@ function fixture(){
   CollectorAuthBundle:{createSecureStorageAdapter:()=>secureAdapter},
   CollectorProtectedSQLiteBackup:Backup,CollectorSQLiteProtectedMigration:Migration
  };
- return {root,values,files,secureValues,databases,notifications,deliveredNotifications,notificationListeners,audioStore,filesystem,storage,secureStorage,sqlite};
+ return {root,values,files,secureValues,databases,notifications,deliveredNotifications,removedDeliveredIds,notificationListeners,audioStore,filesystem,storage,secureStorage,sqlite};
 }
 
 test('device acceptance runner exercises native storage, files, secure keys, reminders, audio and SQLite recovery',async()=>{
@@ -110,6 +111,7 @@ test('device acceptance runner exercises native storage, files, secure keys, rem
  const notificationResult=report.results.find(item=>item.name.startsWith('Notificări native'));
  assert.equal(notificationResult?.detail?.delivered,true,'notification test must verify that the synthetic notification was actually delivered');
  assert.equal(notificationResult?.detail?.foregroundEventReceived,true,'notification test must verify foreground event delivery in the native fixture');
+ assert.deepEqual(x.removedDeliveredIds,[notificationResult?.detail?.notificationId],'delivered test notification must be removed by id without relying on an optional Android notification tag');
  assert.deepEqual(report.results.map(item=>item.name),[
   'Platformă și pluginuri native',
   'SQLite nativ — scriere, citire și ștergere verificată',
