@@ -374,11 +374,11 @@ test('native CI installs and launches both mobile apps on platform emulators',as
  assert.ok(workflow.includes('reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d'),'Android smoke test must use the pinned emulator-runner action');
  assert.match(workflow,/  android:\n\s+name: Android debug APK\n\s+# Ubuntu hosted runners provide KVM for the x86_64 Android emulator\.\n\s+runs-on: ubuntu-24\.04/,'Android emulator smoke test must run on an Ubuntu host with KVM support');
  assert.match(workflow,/name: Enable KVM group permissions\n\s+run: \|\n[\s\S]*?udevadm control --reload-rules[\s\S]*?udevadm trigger --name-match=kvm[\s\S]*?test -r \/dev\/kvm && test -w \/dev\/kvm/,'Linux emulator CI must configure readable/writable KVM access before boot');
- assert.match(workflow,/name: Smoke test Android install and launch on API 35 emulator\n\s+uses: reactivecircus\/android-emulator-runner@[a-f0-9]+[^\n]*\n\s+with:\n[\s\S]*?arch: x86_64\n\s+profile: pixel_7_pro\n\s+force-avd-creation: true\n\s+emulator-boot-timeout: 1200/,'Android emulator must use a clean x86_64 Pixel 7 Pro AVD and allow a 20-minute boot');
+ assert.match(workflow,/name: Smoke test Android install and launch on API 36 emulator\n\s+uses: reactivecircus\/android-emulator-runner@[a-f0-9]+[^\n]*\n\s+with:\n\s+api-level: 36\n\s+target: google_apis\n\s+arch: x86_64\n\s+profile: pixel_7_pro\n\s+force-avd-creation: true\n\s+emulator-boot-timeout: 1200/,'Android target-36 app must use a clean API 36 x86_64 Pixel 7 Pro AVD and allow a 20-minute boot');
  assert.match(workflow,/timeout 10s adb devices -l[\s\S]*timeout 15s adb logcat/,'diagnostic collection must be bounded and must not hang when ADB loses the emulator');
  const androidArtifact=workflow.indexOf('name: Upload Android debug APK');
  const androidAcceptance=workflow.indexOf('name: Build Android native acceptance APK');
- const androidSmoke=workflow.indexOf('name: Smoke test Android install and launch on API 35 emulator');
+ const androidSmoke=workflow.indexOf('name: Smoke test Android install and launch on API 36 emulator');
  assert.ok(androidArtifact>=0&&androidAcceptance>androidArtifact&&androidSmoke>androidAcceptance,'manual installable APK must be uploaded before the dedicated CI acceptance build and emulator tests');
  assert.ok(workflow.includes('COLLECTOR_DEVICE_ACCEPTANCE_AUTORUN=true npm run mobile:build'),'Android CI must run native acceptance checks in a separate test-only bundle');
  const smokeSource=await fs.readFile(androidScript,'utf8');
@@ -387,9 +387,9 @@ test('native CI installs and launches both mobile apps on platform emulators',as
  assert.ok(smokeSource.includes('report.failed !== 0 || report.passed !== required.length'),'Android emulator test must fail unless every native acceptance check passes');
  assert.ok(smokeSource.includes('android.permission.RECORD_AUDIO'),'Android emulator test must grant microphone permission before recording');
  assert.ok(workflow.includes('gpu swiftshader_indirect'),'Linux emulator must use software rendering when no host GPU is exposed');
- const imageProvision=workflow.slice(workflow.indexOf('name: Preinstall Android API 35 x86_64 system image with retry'),workflow.indexOf('name: Smoke test Android install and launch on API 35 emulator'));
+ const imageProvision=workflow.slice(workflow.indexOf('name: Preinstall Android API 36 x86_64 system image with retry'),workflow.indexOf('name: Smoke test Android install and launch on API 36 emulator'));
  assert.match(imageProvision,/for attempt in 1 2 3/,'Android system image install must retry transient/corrupt SDK downloads');
- assert.ok(imageProvision.includes('localPackage path="system-images;android-35;google_apis;x86_64"'),'Android emulator image must be verified through its installed package.xml before launch');
+ assert.ok(imageProvision.includes('localPackage path="system-images;android-36;google_apis;x86_64"'),'Android emulator image must be verified through its installed package.xml before launch');
  assert.ok(imageProvision.includes('rm -rf "$image_dir"'),'corrupt partial system images must be removed before retry');
  assert.ok(workflow.includes('bash collector-v11/scripts/smoke-android-emulator.sh'),'Android workflow must install and launch the built APK');
  const androidSmokeSource=await fs.readFile(androidScript,'utf8');
