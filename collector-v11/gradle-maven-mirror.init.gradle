@@ -1,0 +1,46 @@
+import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+import java.net.URI
+
+/*
+ * Rewrite Maven Central repositories to Google's public Central mirror before
+ * dependency resolution starts. The previous remove/re-add approach ran too
+ * late for repositories declared in settings.gradle's pluginManagement block,
+ * so Gradle still fetched the same artifacts from repo.maven.apache.org and
+ * received HTTP 429 in hosted Android CI.
+ *
+ * Google Maven repositories are deliberately untouched.
+ */
+def centralHost = 'repo.maven.apache.org'
+def mirrorUri = URI.create('https://maven-central.storage-download.googleapis.com/maven2/')
+
+def routeCentralRepository = { repository ->
+    if (repository instanceof MavenArtifactRepository && repository.url?.host == centralHost) {
+        def originalUrl = repository.url
+        repository.setUrl(mirrorUri)
+        println "[collector-gradle] Maven Central mirror: ${originalUrl} -> ${mirrorUri}"
+    }
+}
+
+gradle.beforeSettings { settings ->
+    // Hook repositories as the settings script declares them (especially pluginManagement).
+    settings.pluginManagement.repositories.whenObjectAdded { repository ->
+        routeCentralRepository(repository)
+    }
+    try {
+        settings.dependencyResolutionManagement.repositories.whenObjectAdded { repository ->
+            routeCentralRepository(repository)
+        }
+    } catch (Exception ignored) {
+        // Older settings models may not expose dependencyResolutionManagement.
+    }
+}
+
+gradle.beforeProject { project ->
+    // Hook both buildscript classpath and project dependency repositories before build scripts run.
+    project.buildscript.repositories.whenObjectAdded { repository ->
+        routeCentralRepository(repository)
+    }
+    project.repositories.whenObjectAdded { repository ->
+        routeCentralRepository(repository)
+    }
+}

@@ -1,0 +1,1 @@
+(function(root){'use strict';root.CollectorConfig=Object.freeze({apiBaseUrl:'',supabaseUrl:'https://jmipgihhyqtzxtwgwxqe.supabase.co',supabaseAnonKey:'sb_publishable_n0IjWXbLqzby91Ir194AKg_VK1mnRG1',revenueCatAppleApiKey:'',revenueCatGoogleApiKey:'goog_lwRBVehGdABxIURuISmOrHglRwi',sqliteEncryptionEnabled:false});})(typeof window!=='undefined'?window:globalThis);
