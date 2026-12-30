@@ -69,7 +69,11 @@ Putem restricționa accesul în măsura necesară pentru protejarea serviciului,
 
 Acești termeni vor fi interpretați potrivit legislației aplicabile din România și Uniunea Europeană, fără a limita drepturile obligatorii ale consumatorilor. Procedura de reclamații, soluționarea litigiilor și informațiile obligatorii pentru consumatori trebuie revizuite juridic înainte de publicare.
 
-## 13. Contact
+## 13. Ștergerea contului
+
+Utilizatorul poate iniția ștergerea contului cloud din aplicație, din secțiunea „Audit și date” → „Cont cloud”, sau din afara aplicației prin pagina [Solicitare ștergere cont Collector](../legal/delete-account.html) ori prin email la **lucianioandavid90@gmail.com**. Ștergerea contului cloud nu șterge automat datele locale de pe dispozitiv și nu anulează abonamentele administrate de Google Play sau Apple App Store; aceste acțiuni se efectuează separat. Cererile vor fi verificate rezonabil și soluționate potrivit GDPR și obligațiilor legale de păstrare.
+
+## 14. Contact
 
 Pentru întrebări privind acești termeni: **lucianioandavid90@gmail.com**.
 
@@ -84,4 +88,5 @@ Pentru întrebări privind acești termeni: **lucianioandavid90@gmail.com**.
 - limitele AI și momentul resetării;
 - termeni marketplace și reguli de retur/livrare, dacă funcția este lansată;
 - procedura de reclamații și jurisdicție;
+- validarea și testarea efectivă a fluxului de ștergere a contului și a paginii web externe;
 - corelare finală cu Politica de confidențialitate și funcțiile efectiv disponibile.
