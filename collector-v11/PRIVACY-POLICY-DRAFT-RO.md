@@ -83,6 +83,8 @@ Endpoint-ul de ștergere din cod șterge utilizatorul Supabase autentificat. Con
 
 ## 8. Copii minori, modificări și contact
 
-Politica finală trebuie să precizeze publicul/limitele de vârstă și fluxul pentru solicitări privind datele minorilor, după analiza juridică. Versiunea finală va include data intrării în vigoare, istoricul modificărilor și un mecanism de notificare a modificărilor materiale.
+**Vârsta minimă propusă pentru utilizarea Collector este de 16 ani împliniți.** Aceasta este o regulă de acces propusă de operator, nu o afirmație că orice utilizator de 16 ani poate încheia singur orice contract. În România, pragul de 16 ani privește consimțământul propriu al copilului pentru prelucrarea datelor în legătură cu servicii ale societății informaționale oferite direct copilului, atunci când temeiul prelucrării este consimțământul. Pentru alte temeiuri juridice și pentru contracte/achiziții, se aplică analiza și regulile distincte relevante.
+
+Înainte de lansare, operatorul trebuie să valideze juridic limita de vârstă pentru fiecare funcție, să stabilească regulile pentru utilizatorii sub 18 ani (în special abonamente și marketplace, dacă vor fi activate) și să implementeze măsuri proporționale pentru aplicarea limitei. Versiunea finală va include data intrării în vigoare, istoricul modificărilor și un mecanism de notificare a modificărilor materiale.
 
 **Blocante pentru publicare:** completarea identității operatorului și contactului; inventarul complet de date și temeiuri; regiuni și DPA; retenție/loguri/backup; validarea criptării și ștergerii; App Privacy/Data Safety; confirmarea fluxului Stripe și a termenelor de păstrare marketplace; review juridic.
