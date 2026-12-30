@@ -167,3 +167,19 @@ The remaining unchecked items below are not safe to mark complete from repositor
 - At the latest CI checkpoint (`4fefae9df2418be31450fdc23ac1f229e9877023`), Cloud API tests and container build passed. Quality Suite and Android/iOS builds were still running; do not treat them as passed until their workflow conclusions are complete.
 - Remaining release blockers: no verified Cloud API host/secrets, Supabase Auth toggles and email/deep-link flow not validated on device, Google Play package/product access not validated by RevenueCat, store sandbox lifecycle not exercised, and no physical-device acceptance.
 - SQLite at-rest encryption remains disabled in Capacitor configuration and the feature gate. Do not activate it until migration/recovery is tested on real Android and iOS devices with existing databases.
+
+
+## 16. Legal / Google Play privacy readiness — 2026-12-30
+
+- [x] GitHub Pages is enabled from `feature/openai-provider-integration` / root; deployment succeeded earlier for the legal pages.
+- [x] Public legal pages contain the full Romanian working drafts (not only a placeholder): Privacy Policy and Terms.
+- [x] External account-deletion request page created with a support-email pathway, identity-verification guidance, local-data/subscription distinctions, and GDPR response-time information.
+- [x] In-app Audit & Data area now links to Privacy Policy, Terms, and external account-deletion request page.
+- [x] Privacy draft reconciled with audited code: local photos, local audio, explicit upload confirmation for audio/photos, default audio deletion only after verified Core persistence unless user retains it, OpenAI API `store:false` caveat, OpenAI abuse-monitoring retention, Supabase region and subprocessor caveats, Marketplace currently inactive.
+- [x] Internal draft ROPA added at `docs/PRIVACY-ROPA-COLLECTOR-DRAFT-RO.md`.
+- [ ] Do not enter the Privacy Policy URL in Play Console as final until legal bases, provider contracts/DPA, retention periods, and final-build Data Safety are approved.
+- [ ] Do not declare account deletion production-ready: the client points to `/api/account`, but `apiBaseUrl` is empty in the audited repository config and the Supabase project currently reports `INACTIVE`. A public email request path is available; backend deletion still needs HTTPS deployment and end-to-end testing.
+- [ ] Confirm legal/fiscal operating status, DPO requirement assessment, retention schedule, Supabase/OpenAI/RevenueCat contracts and subprocessors, and under-18 contract rules.
+- [ ] Verify the actual release build and the Play Console Data Safety answers. Branch changes are not merged to `main`, and the Android store release is not signed or approved.
+
+The public pages intentionally retain a visible DRAFT notice. This is not a launch approval.
