@@ -5,6 +5,14 @@ Branch de lucru: feature/openai-provider-integration · PR #55 (draft)
 
 Scop: diferențiază codul implementat, CI automat și validarea externă/fizică. Un build verde nu înseamnă aprobarea pentru publicare. Statusurile din checkpoint-urile datate mai vechi sunt istoric și sunt supersedate de verificarea de mai jos.
 
+## Verificare locală — 30 decembrie 2026
+
+Pe branch-ul local `feature/voice-credit-fallback`, `npm run test:all` a trecut: testele Node, proprietățile Core, coverage, benchmark-ul Replay și toate cele 57 teste Chromium. Verificarea a rulat cu permisiuni locale pentru bundler și localhost; rularea în sandbox restrâns eșuase din cauza accesului la directoare și localhost. `git diff --check` nu a găsit erori de whitespace.
+
+- UI tradus integral: română și engleză; alte limbi UI folosesc engleza. Acesta nu este un pachet UI multilingv complet.
+- Preferința pentru recunoașterea vocală este independentă de limba UI și acceptă locale BCP-47 recunoscute de sistem; disponibilitatea recunoașterii depinde în continuare de browser/OS. Nu există recunoaștere locală universală garantată sau fallback nativ local implementat pentru ambele platforme.
+- Acestea sunt rezultate locale pe branch, nu o verificare CI GitHub pe HEAD final și nu schimbă gate-urile P0/P1 de mai jos.
+
 ## Starea actuală — 19 decembrie 2026
 
 **HEAD verificat:** `0c9b8665f33be611edf8ad42c76d04c278cc506b`.

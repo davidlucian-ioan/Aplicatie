@@ -66,14 +66,25 @@ test('UI expune providerul OpenAI separat de interpretarea locală',()=>{
  assert.ok(app.includes('ensureAICorePort().preview(command)'));
  assert.ok(app.includes('confirmCoreCommand'));
 });
-test('AI provider failure falls back only to deterministic non-audio commands',()=>{
+test('speech locale is independent from the Romanian/English UI selector and follows device BCP-47 preferences',()=>{
+ const i18n=fs.readFileSync('i18n.js','utf8');
+ assert.ok(i18n.includes("id='collectorSpeechLanguage'"));
+ assert.ok(i18n.includes('speechLanguageOptions()'),'voice locale options must come from device languages, not a fixed app-language list');
+ assert.ok(i18n.includes('function speechLanguage(){return speechLanguagePreference()||deviceSpeechLocales()[0]||locale()}'));
+});
+test('AI provider failure can fall back to a deterministic command from a saved audio transcript',()=>{
  const app=fs.readFileSync('app.js','utf8');
  const run=app.slice(app.indexOf('async function runAICommand'),app.indexOf('async function refreshSubscriptionStatus'));
- assert.ok(run.includes('localCommand=sourceRecordingId?{error:'));
- assert.ok(run.includes('if(!sourceRecordingId&&!localCommand.error)'));
+ assert.ok(run.includes('const localCommand=parseCommand(text);'));
+ assert.ok(run.includes("localCommand.type!=='note'"),'raw audio transcript must not be stored as an unstructured journal note');
  assert.ok(run.includes('aiInterpretationPending=false;'));
- assert.ok(run.includes('await runCommand();'));
+ assert.ok(run.includes('await runCommand({audioRecordingId:sourceRecordingId});'));
  assert.ok(run.includes('Audio-ul original'));
+ const command=app.slice(app.indexOf('async function runCommand'),app.indexOf('async function runStructuredRecall'));
+ assert.ok(command.includes("source:audioRecordingId?'local-audio-fallback':'text'"));
+ assert.ok(command.includes('stableAudioCaptureIntentKey(audioRecordingId)'),'audio fallback must be idempotent across retries');
+ assert.ok(command.includes("writeAudioLifecycleCheckpoint(audioRecordingId,'validated'"),'preview must be checkpointed before confirmation');
+ assert.ok(command.includes("writeAudioLifecycleCheckpoint(sourceAudioId,'captured')"),'cancel must preserve the transcript for retry');
 });
 test('contextul trimis providerului conține doar metadate, fără jurnal',()=>{
  const app=fs.readFileSync('app.js','utf8');
