@@ -28,7 +28,7 @@ class OpenAITranscriptionProvider {
     this.timeoutMs = timeoutMs;
   }
 
-  async transcribe({ audio, contentType }) {
+  async transcribe({ audio, contentType, locale }) {
     if (!Buffer.isBuffer(audio) || audio.length === 0) {
       throw Object.assign(new TypeError('Înregistrarea audio este goală.'), { status:400 });
     }
@@ -40,6 +40,11 @@ class OpenAITranscriptionProvider {
     form.append('file', new Blob([audio], { type:mime }), 'recording.' + extension);
     form.append('model', this.model);
     form.append('response_format', 'json');
+    const language=typeof locale==='string'?locale.split('-',1)[0].toLowerCase():'';
+    if(/^[a-z]{2}$/.test(language)){
+      if(this.model==='gpt-transcribe')form.append('languages[]',language);
+      else form.append('language',language);
+    }
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);

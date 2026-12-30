@@ -58,8 +58,10 @@ test('transcription sends binary audio with MIME and authenticated endpoint',asy
  root.CollectorAuth={getAccessToken:async()=> 'token'};
  const audio=new Blob(['audio bytes'],{type:'audio/webm'});let options,url;
  globalThis.fetch=async(u,o)=>{url=u;options=o;return {ok:true,json:async()=>({text:'Am udat plantele.',model:'transcribe'})}};
+ root.CollectorI18n={speechLanguage:()=> 'fr-FR'};
  const result=await root.CollectorOpenAIProvider.transcribe(audio);
- assert.equal(url,'/api/ai/transcribe');assert.equal(options.method,'POST');assert.equal(options.headers['Content-Type'],'audio/webm');assert.equal(options.body,audio);assert.equal(result.text,'Am udat plantele.');
+ assert.equal(url,'/api/ai/transcribe');assert.equal(options.method,'POST');assert.equal(options.headers['Content-Type'],'audio/webm');assert.equal(options.headers['X-Collector-Locale'],'fr-FR');assert.equal(options.body,audio);assert.equal(result.text,'Am udat plantele.');
+ delete root.CollectorI18n;
 });
 test('transcription rejects empty and oversized recordings before network request',async()=>{
  delete root.Capacitor;root.CollectorConfig={apiBaseUrl:''};root.CollectorAuth={getAccessToken:async()=> 'token'};

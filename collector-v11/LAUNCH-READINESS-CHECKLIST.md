@@ -11,6 +11,7 @@ Pe branch-ul local `feature/voice-credit-fallback`, `npm run test:all` a trecut:
 
 - UI tradus integral: română și engleză; alte limbi UI folosesc engleza. Acesta nu este un pachet UI multilingv complet.
 - Preferința pentru recunoașterea vocală este independentă de limba UI și acceptă locale BCP-47 recunoscute de sistem; disponibilitatea recunoașterii depinde în continuare de browser/OS. Nu există recunoaștere locală universală garantată sau fallback nativ local implementat pentru ambele platforme.
+- Pentru fallback-ul de transcriere cloud, locale-ul vocal este trimis separat de audio, validat pe server și mapat la câmpul acceptat de modelul de transcriere configurat.
 - Acestea sunt rezultate locale pe branch, nu o verificare CI GitHub pe HEAD final și nu schimbă gate-urile P0/P1 de mai jos.
 
 ## Starea actuală — 19 decembrie 2026

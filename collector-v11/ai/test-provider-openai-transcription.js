@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { OpenAITranscriptionProvider, AUDIO_FORMATS } = require('./provider-openai-transcription');
 
-test('OpenAI transcription provider sends the selected binary using multipart form data', async () => {
+test('OpenAI transcription provider sends the selected binary and model-specific locale hint', async () => {
   let request;
   const provider = new OpenAITranscriptionProvider({
     apiKey:'server-only-test-key',
@@ -14,16 +14,27 @@ test('OpenAI transcription provider sends the selected binary using multipart fo
       return {ok:true,status:200,json:async()=>({text:'Am notat trei plante.'})};
     }
   });
-  const result=await provider.transcribe({audio:Buffer.from('fake-audio'),contentType:'audio/webm'});
+  const result=await provider.transcribe({audio:Buffer.from('fake-audio'),contentType:'audio/webm',locale:'fr-FR'});
   assert.equal(request.url,'https://api.openai.com/v1/audio/transcriptions');
   assert.equal(request.options.method,'POST');
   assert.equal(request.options.headers.Authorization,'Bearer server-only-test-key');
   assert.equal(request.options.body.get('model'),'test-transcription-model');
   assert.equal(request.options.body.get('response_format'),'json');
+  assert.equal(request.options.body.get('language'),'fr');
   const file=request.options.body.get('file');
   assert.equal(file.name,'recording.webm');
   assert.equal(file.type,'audio/webm');
   assert.deepEqual(result,{text:'Am notat trei plante.',model:'test-transcription-model'});
+});
+
+test('gpt-transcribe receives the supported languages array field and invalid hints are omitted',async()=>{
+ let request;
+ const provider=new OpenAITranscriptionProvider({apiKey:'x',model:'gpt-transcribe',fetchImpl:async(_url,options)=>{request=options;return {ok:true,status:200,json:async()=>({text:'Bonjour'})}}});
+ await provider.transcribe({audio:Buffer.from('audio'),contentType:'audio/webm',locale:'fr-FR'});
+ assert.equal(request.body.get('languages[]'),'fr');
+ assert.equal(request.body.get('language'),null);
+ await provider.transcribe({audio:Buffer.from('audio'),contentType:'audio/webm',locale:'invalid-locale'});
+ assert.equal(request.body.get('languages[]'),null);
 });
 
 test('transcription provider recognizes only the explicit audio MIME allowlist', async () => {
