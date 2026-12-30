@@ -1,18 +1,54 @@
 <!doctype html>
-<html lang="ro">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Politica de confidențialitate — Collector</title>
-<style>
-:root{color-scheme:light}*{box-sizing:border-box}body{margin:0;background:#f5f6f8;color:#20242b;font:16px/1.65 system-ui,-apple-system,Segoe UI,sans-serif}
-main{max-width:820px;margin:48px auto;padding:36px;background:#fff;border:1px solid #e5e7eb;border-radius:16px}
-h1{line-height:1.2}a{color:#2457c5}.notice{padding:14px 16px;background:#fff4d6;border-left:4px solid #c58a00;border-radius:6px}
-nav{display:flex;gap:18px;flex-wrap:wrap;margin:24px 0}footer{margin-top:32px;color:#626a75;font-size:14px}
-@media(max-width:600px){main{margin:0;padding:24px 18px;border:0;border-radius:0}}
-</style></head><body><main>
-<p><strong>COLLECTOR</strong></p><h1>Politica de confidențialitate</h1>
-<div class="notice"><strong>VERSIUNE DRAFT — NU ESTE DOCUMENT FINAL.</strong><br>Nu folosi această pagină ca URL oficial în Google Play și nu o prezenta utilizatorilor ca termeni/politică finală. Conținutul necesită completare și verificare juridică.</div>
-<p>Operator: <strong>David Lucian Ioan</strong><br>Adresă: Str. Aviator Ghe. Bănciulescu 17, 550092, Sibiu, România<br>Contact: <a href="mailto:lucianioandavid90@gmail.com">lucianioandavid90@gmail.com</a></p><p>Documentul este încă în curs de completare. Versiunea internă de lucru este disponibilă în <a href="https://github.com/davidlucian-ioan/Aplicatie/blob/feature/openai-provider-integration/collector-v11/PRIVACY-POLICY-DRAFT-RO.md">repository-ul Collector</a>.</p>
-<nav><a href="./privacy.html">Politica de confidențialitate</a><a href="./terms.html">Termeni și condiții</a></nav>
-<footer>Contact: <a href="mailto:lucianioandavid90@gmail.com">lucianioandavid90@gmail.com</a></footer>
-</main></body></html>
+<html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Politica de confidențialitate — Collector</title><style>
+:root{color-scheme:light}*{box-sizing:border-box}body{margin:0;background:#f5f6f8;color:#20242b;font:16px/1.65 system-ui,-apple-system,Segoe UI,sans-serif}main{max-width:860px;margin:36px auto;padding:32px;background:#fff;border:1px solid #e5e7eb;border-radius:16px}h1{line-height:1.2}h2{margin-top:30px;font-size:1.25rem}a{color:#2457c5}.notice{padding:14px 16px;background:#fff4d6;border-left:4px solid #c58a00;border-radius:6px;margin:22px 0}nav{display:flex;gap:18px;flex-wrap:wrap;margin:24px 0}footer{margin-top:32px;color:#626a75;font-size:14px}li{margin:6px 0}@media(max-width:600px){main{margin:0;padding:24px 18px;border:0;border-radius:0}}
+</style></head><body><main><p><strong>COLLECTOR</strong></p><div class="notice"><strong>VERSIUNE DRAFT — NU ESTE DOCUMENT FINAL.</strong><br>Textul integral al documentului de lucru este afișat mai jos. Nu folosi această pagină ca document oficial în Google Play până la completare, validare juridică și confirmarea informațiilor.</div><h1>Politica de confidențialitate Collector — DRAFT INTERN</h1>
+<p><strong>Acest document NU este gata de publicare.</strong> Trebuie completat și verificat de operator și de un jurist înainte de a fi pus în store sau pe un site public. Nu înlocuiește consultanța juridică.</p>
+<p>Data draftului, revizuit tehnic: 29 decembrie 2026 Versiunea aplicației: Collector 0.11.1-ai-foundation.2</p>
+<h2>1. Operatorul datelor</h2>
+<p>Operator: <strong>David Lucian Ioan</strong> Formă juridică: <strong>persoană fizică (fără PFA/SRL)</strong> CUI / număr registru: <strong>Nu se aplică în prezent</strong> Adresă: <strong>Str. Aviator Ghe. Bănciulescu 17, 550092, Sibiu, România</strong> Contact confidențialitate: <strong>lucianioandavid90@gmail.com</strong> Responsabil cu protecția datelor (DPO): <strong>Nu a fost desemnat. Pentru solicitări privind confidențialitatea, contactați operatorul la adresa de mai sus.</strong></p>
+<p>Nu publica această politică până când aceste informații nu sunt completate și rolul de operator/împuterniciți nu este verificat.</p>
+<h2>2. Ce date poate prelucra aplicația</h2>
+<p>### Date păstrate local pe dispozitiv În funcție de utilizarea aplicației, Collector poate păstra: entități și denumiri definite de utilizator, atribute și măsurători, relații și locații, evenimente și note, cantități/stocuri, înregistrări financiare introduse de utilizator, alarme/reminders și înregistrări audio inițiate explicit.</p>
+<p>În build-ul mobil, jurnalul și proiecțiile sunt păstrate în SQLite, iar fișierele audio în spațiul privat al aplicației. În browser sunt folosite Web Storage și IndexedDB. <strong>În configurația de cod inspectată la data draftului, criptarea SQLite at-rest este dezactivată.</strong> Nu declara datele locale ca fiind criptate înainte ca această funcție să fie implementată și validată.</p>
+<p>Audio recorder salvează înregistrările local. La acțiunea explicită „Transcrie + AI”, după confirmarea din aplicație, înregistrarea selectată este trimisă către Cloud API și procesată de OpenAI pentru transcriere. Dictarea live prin SpeechRecognition este o funcție separată a browserului/OS; furnizorul și locul procesării pot depinde de platformă și trebuie descrise conform testelor și documentației platformei.</p>
+<p>### Date pentru cont și servicii cloud (numai după activarea explicită a serviciilor cloud) La pornire, aplicația nu creează cont cloud. După apăsarea „Activează serviciile cloud”, poate crea o sesiune anonimă. Codul poate prelucra identificatorul contului Supabase, adresa de email asociată, datele de autentificare/sesiune și tokenuri de acces. Serverul verifică tokenul și folosește UUID-ul contului pentru autorizare, entitlement și buget AI.</p>
+<p>Când utilizatorul solicită interpretare AI, aplicația trimite textul introdus și un context limitat prin allowlist (identificatori, nume și tipuri de entități, plus definiții de atribute selectate). <strong>Nu se transmite jurnalul complet și nu se încarcă fișierele audio în acest endpoint. Acesta este distinct de fluxul „Transcrie + AI”, care trimite audio-ul selectat după confirmarea utilizatorului.</strong> Furnizorul OpenAI procesează cererea prin API-ul server-side. Codul trimite parametrul store=false; acest parametru nu înlocuiește revizuirea termenilor, politicilor de retenție, setărilor și acordurilor aplicabile furnizorului.</p>
+<p>### Date de abonament RevenueCat și Apple App Store / Google Play pot prelucra identificatori tehnici, produsul/planul, platforma de achiziție, starea entitlement-ului, date de expirare/reînnoire și identificatori de eveniment. Plățile sunt gestionate de store; Collector nu primește direct datele complete ale cardului în implementarea inspectată.</p>
+<p>### Date marketplace, numai dacă funcția este activată Pentru cumpărarea sau vânzarea de obiecte fizice, serviciul poate prelucra identificatorul contului, numele public de vânzător, țara, anunțul și legătura sa cu o colecție/locație, cantitatea, prețul și moneda, tariful de transport pentru destinație, caracteristicile de vânzare selectate de vânzător, comanda și starea ei, adresa de livrare introdusă de cumpărător, datele de tracking introduse de vânzător și identificatori tehnici ai tranzacției. Caracteristicile sunt limitate la câmpurile standard ale domeniului și numai cele completate sunt publicate. Datele de plată complete sunt procesate de Stripe; aplicația nu trebuie să colecteze sau să stocheze numărul complet al cardului.</p>
+<p>Adresa este criptată de aplicația server-side înainte de salvarea în baza marketplace și este disponibilă vânzătorului pentru expediere. Înainte de activarea funcției trebuie confirmate implementarea și migrarea care redactează adresa după închiderea tranzacțiilor; comenzile nerezolvate pot împiedica ștergerea contului. Evidența comenzii și a sumelor poate rămâne după ștergerea contului pentru scopuri de plată și contabilitate, potrivit perioadelor stabilite de operator și consilierii săi.</p>
+<h2>3. De ce folosim datele</h2>
+<p>Scopurile implementate/proiectate în cod sunt:</p>
+<ul>
+<li>funcționarea aplicației și păstrarea evidențelor introduse de utilizator;</li>
+<li>autentificarea și păstrarea unei identități recuperabile pentru servicii cloud;</li>
+<li>interpretarea la cerere a textului prin AI și validarea propunerilor prin Core;</li>
+<li>verificarea abonamentului, restaurarea achizițiilor și măsurarea consumului AI;</li>
+<li>dacă marketplace-ul este activat: procesarea comenzilor, expedierea, calculul comisionului, plata vânzătorului, prevenirea fraudei și evidența tranzacțiilor;</li>
+<li>securitatea API-ului, prevenirea abuzului și funcționarea serviciului.</li>
+</ul>
+<p>Temeiurile juridice GDPR pentru fiecare scop trebuie stabilite și documentate de operator înainte de publicare; nu sunt stabilite definitiv prin acest draft.</p>
+<h2>4. Furnizori și destinatari</h2>
+<p>Furnizorii prevăzuți de arhitectura actuală sunt:</p>
+<ul>
+<li>Supabase — autentificare și baze de date pentru servicii cloud;</li>
+<li>OpenAI — procesarea textului/contextului pentru interpretare, audio-ului selectat pentru transcriere și fotografiilor selectate pentru analiză/comparație;</li>
+<li>RevenueCat — administrarea abonamentelor/entitlement-urilor;</li>
+<li>Stripe — checkout, verificarea plăților, onboarding-ul vânzătorilor și transferul sumelor către aceștia, dacă marketplace-ul este activat;</li>
+<li>cumpărătorul și vânzătorul implicați într-o comandă — primesc datele necesare executării acesteia; cumpărătorul furnizează adresa, iar vânzătorul o folosește pentru expediere. Vânzătorul poate transmite adresa curierului ales de el;</li>
+<li>Apple / Google — distribuție și procesarea plăților prin magazine;</li>
+<li>furnizorul de hosting al Cloud API și furnizorii de infrastructură/monitorizare configurați ulterior.</li>
+</ul>
+<p><strong>Înainte de publicare:</strong> completează denumirile entităților contractante, locațiile/regiunile de hosting, subcontractanții, mecanismele de transfer internațional, acordurile de prelucrare (DPA), retenția și setările de confidențialitate pentru fiecare furnizor. Nu presupune că lista de mai sus certifică un proiect sau un contract live.</p>
+<h2>5. Păstrare și securitate</h2>
+<p>Datele locale rămân pe dispozitiv până când utilizatorul le șterge prin mecanismele aplicației/sistemului sau dezinstalează aplicația, în limitele platformei. Politica finală trebuie să descrie exact exportul, ștergerea locală, backup-ul dispozitivului și retenția cache-urilor.</p>
+<p>Datele cloud sunt păstrate în proiectul Supabase și în sistemele furnizorilor conform configurării și politicilor lor. Perioadele exacte de retenție, backup, loguri și ștergere nu sunt încă stabilite complet; operatorul trebuie să le configureze și să le publice înainte de lansare.</p>
+<p>Măsurile tehnice din cod includ HTTPS ca cerință pentru endpoint-ul cloud mobil, validarea tokenului, chei OpenAI și service-role exclusiv server-side, context AI allowlisted, limite de dimensiune/rate, răspunsuri no-store, entitlement și buget AI verificate server-side. Criptarea SQLite at-rest este dezactivată în configurația curentă și trebuie tratată ca risc deschis.</p>
+<h2>6. Drepturile persoanei vizate</h2>
+<p>În funcție de situație și de legea aplicabilă, persoana poate avea drepturi de acces, rectificare, ștergere, restricționare, opoziție, portabilitate și plângere la autoritatea de supraveghere. Cererile trebuie adresate la lucianioandavid90@gmail.com. Completează procedura, termenele și identificarea responsabilului înainte de publicare.</p>
+<h2>7. Ștergerea contului și a abonamentului</h2>
+<p>Endpoint-ul de ștergere din cod șterge utilizatorul Supabase autentificat. Conform schemei SQL, unele date legate prin FK cu ON DELETE CASCADE pot fi șterse, în timp ce evenimentele de billing pot păstra înregistrarea cu user_id setat la NULL pentru audit/idempotency. Dacă marketplace-ul este activat, comenzile nerezolvate blochează ștergerea; după închiderea lor, adresele sunt redactate, iar evidențele financiare ale comenzilor pot rămâne. Acest flux depinde de aplicarea și verificarea migrării marketplace pentru ștergerea conturilor.</p>
+<p>Ștergerea contului cloud <strong>nu șterge automat jurnalul și fișierele locale de pe dispozitiv</strong> și <strong>nu anulează abonamentul din Apple App Store sau Google Play</strong>. Utilizatorul trebuie să gestioneze separat abonamentul în store. Interfața și mesajele finale trebuie să reflecte aceste diferențe fără ambiguitate.</p>
+<h2>8. Copii minori, modificări și contact</h2>
+<p><strong>Vârsta minimă propusă pentru utilizarea Collector este de 16 ani împliniți.</strong> Aceasta este o regulă de acces propusă de operator, nu o afirmație că orice utilizator de 16 ani poate încheia singur orice contract. În România, pragul de 16 ani privește consimțământul propriu al copilului pentru prelucrarea datelor în legătură cu servicii ale societății informaționale oferite direct copilului, atunci când temeiul prelucrării este consimțământul. Pentru alte temeiuri juridice și pentru contracte/achiziții, se aplică analiza și regulile distincte relevante.</p>
+<p>Înainte de lansare, operatorul trebuie să valideze juridic limita de vârstă pentru fiecare funcție, să stabilească regulile pentru utilizatorii sub 18 ani (în special abonamente și marketplace, dacă vor fi activate) și să implementeze măsuri proporționale pentru aplicarea limitei. Versiunea finală va include data intrării în vigoare, istoricul modificărilor și un mecanism de notificare a modificărilor materiale.</p>
+<p><strong>Blocante pentru publicare:</strong> completarea identității operatorului și contactului; inventarul complet de date și temeiuri; regiuni și DPA; retenție/loguri/backup; validarea criptării și ștergerii; App Privacy/Data Safety; confirmarea fluxului Stripe și a termenelor de păstrare marketplace; review juridic.</p><nav><a href="./privacy.html">Politica de confidențialitate</a><a href="./terms.html">Termeni și condiții</a></nav><footer>Contact: <a href="mailto:lucianioandavid90@gmail.com">lucianioandavid90@gmail.com</a></footer></main></body></html>
