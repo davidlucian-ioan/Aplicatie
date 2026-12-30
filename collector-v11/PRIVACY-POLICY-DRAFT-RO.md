@@ -8,10 +8,11 @@ Versiunea aplicației: Collector 0.11.1-ai-foundation.2
 ## 1. Operatorul datelor
 
 Operator: **David Lucian Ioan**  
-Formă juridică / CUI / număr registru: **[DE COMPLETAT — dacă este aplicabil]**  
-Adresă: **Str. Aviator Ghe. Bănciulescu 17, 550092**  
+Formă juridică: **persoană fizică (fără PFA/SRL)**  
+CUI / număr registru: **Nu se aplică în prezent**  
+Adresă: **Str. Aviator Ghe. Bănciulescu 17, 550092, Sibiu, România**  
 Contact confidențialitate: **lucianioandavid90@gmail.com**  
-Responsabil cu protecția datelor, dacă este desemnat: **[DATE DE CONTACT / NU SE APLICĂ — DE CONFIRMAT]**
+Responsabil cu protecția datelor (DPO): **Nu a fost desemnat. Pentru solicitări privind confidențialitatea, contactați operatorul la adresa de mai sus.**
 
 Nu publica această politică până când aceste informații nu sunt completate și rolul de operator/împuterniciți nu este verificat.
 
@@ -72,7 +73,7 @@ Măsurile tehnice din cod includ HTTPS ca cerință pentru endpoint-ul cloud mob
 
 ## 6. Drepturile persoanei vizate
 
-În funcție de situație și de legea aplicabilă, persoana poate avea drepturi de acces, rectificare, ștergere, restricționare, opoziție, portabilitate și plângere la autoritatea de supraveghere. Cererile trebuie adresate la [EMAIL OFICIAL]. Completează procedura, termenele și identificarea responsabilului înainte de publicare.
+În funcție de situație și de legea aplicabilă, persoana poate avea drepturi de acces, rectificare, ștergere, restricționare, opoziție, portabilitate și plângere la autoritatea de supraveghere. Cererile trebuie adresate la lucianioandavid90@gmail.com. Completează procedura, termenele și identificarea responsabilului înainte de publicare.
 
 ## 7. Ștergerea contului și a abonamentului
 
