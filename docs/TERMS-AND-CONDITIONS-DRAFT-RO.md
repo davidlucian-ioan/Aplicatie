@@ -23,6 +23,8 @@ Unele funcții pot funcționa local pe dispozitiv. Funcțiile cloud pot necesita
 
 Utilizatorul trebuie să furnizeze informații corecte, să folosească aplicația în mod legal și să nu încerce să compromită securitatea, disponibilitatea sau integritatea serviciului.
 
+**Vârsta minimă propusă pentru utilizarea Collector este de 16 ani împliniți.** Această limită nu înseamnă că un utilizator minor are capacitate civilă deplină pentru orice contract sau achiziție. Pentru abonamente, plăți și eventualul marketplace, vor fi stabilite condiții distincte pentru utilizatorii sub 18 ani, în conformitate cu legislația aplicabilă și regulile magazinelor de aplicații.
+
 ## 4. Planuri Free și Premium
 
 Modelul comercial planificat este **Free + Premium**. Funcțiile de bază sunt planificate să rămână disponibile gratuit. Funcțiile AI din planul Free pot avea un buget lunar limitat, verificat de server. Limita exactă, perioada de resetare și funcțiile incluse vor fi afișate în aplicație înainte de aplicare.
@@ -77,7 +79,7 @@ Pentru întrebări privind acești termeni: **lucianioandavid90@gmail.com**.
 
 - verificare juridică și fiscală a formei în care este furnizată aplicația;
 - stabilirea statutului de comerciant și informațiilor obligatorii;
-- vârsta minimă și reguli pentru minori;
+- validarea juridică și implementarea limitei de vârstă de 16 ani; reguli distincte pentru minorii sub 18 ani, în special la abonamente și marketplace;
 - prețuri, perioade, reînnoire, anulare, rambursări și conținut Premium;
 - limitele AI și momentul resetării;
 - termeni marketplace și reguli de retur/livrare, dacă funcția este lansată;
