@@ -269,7 +269,7 @@ function readJson(req,limit=MAX_BODY){
      let transcriptionProvider=null,result=null;
      try{
       transcriptionProvider=await makeTranscriptionProvider();
-      result=await transcriptionProvider.transcribe({audio,contentType});
+      result=await transcriptionProvider.transcribe({audio,contentType,locale:safeLocale(req.headers['x-collector-locale'])});
      }catch(error){
       try{await billing.settle({userId,requestId,actualMicrousd:0,inputTokens:0,outputTokens:0,model:transcriptionProvider?.model||env.OPENAI_TRANSCRIPTION_MODEL||'gpt-transcribe',failed:true})}catch{}
       throw error;

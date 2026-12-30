@@ -600,6 +600,16 @@ test('cloud transcription supports a lower operator-configured upload cap withou
   assert.equal(response.status,413);assert.equal(called,false);
  });
 });
+
+test('cloud transcription forwards only a sanitized locale to the provider',async()=>{
+ let received=null;
+ const billingService={configured:true,reserve:async()=>({allowed:true}),settle:async()=>({used_microusd:0})};
+ await withServer({env:{...baseEnv,OPENAI_TRANSCRIPTION_MAX_REQUEST_USD:'1'},fetchImpl:authFetch(),billingService,audioDurationProbe:async()=>1,
+  transcriptionProviderFactory:()=>({model:'gpt-transcribe',transcribe:async value=>(received=value,{text:'Bonjour'})})},async base=>{
+  const response=await fetch(base+'/api/ai/transcribe',{method:'POST',headers:{Authorization:'Bearer valid-token','Content-Type':'audio/webm','X-Collector-Locale':'fr-FR'},body:Buffer.from('audio')});
+  assert.equal(response.status,200);assert.equal(received.locale,'fr-FR');
+ });
+});
 test('cloud transcription upload cap cannot be configured above the hard 25 MB ceiling',async()=>{
  let called=false;
  await withServer({env:{...baseEnv,OPENAI_TRANSCRIPTION_MAX_REQUEST_USD:'0.05',COLLECTOR_AUDIO_MAX_BYTES:String(30*1024*1024)},fetchImpl:authFetch(),
