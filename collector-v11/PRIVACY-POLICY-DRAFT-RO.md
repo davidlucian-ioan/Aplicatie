@@ -7,10 +7,10 @@ Versiunea aplicației: Collector 0.11.1-ai-foundation.2
 
 ## 1. Operatorul datelor
 
-Operator: **[DENUMIREA LEGALĂ COMPLETĂ]**  
-Formă juridică / CUI / număr registru: **[DE COMPLETAT]**  
-Adresă: **[DE COMPLETAT]**  
-Contact confidențialitate: **[EMAIL OFICIAL]**  
+Operator: **David Lucian Ioan**  
+Formă juridică / CUI / număr registru: **[DE COMPLETAT — dacă este aplicabil]**  
+Adresă: **Str. Aviator Ghe. Bănciulescu 17, 550092**  
+Contact confidențialitate: **lucianioandavid90@gmail.com**  
 Responsabil cu protecția datelor, dacă este desemnat: **[DATE DE CONTACT / NU SE APLICĂ — DE CONFIRMAT]**
 
 Nu publica această politică până când aceste informații nu sunt completate și rolul de operator/împuterniciți nu este verificat.
