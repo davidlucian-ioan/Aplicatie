@@ -38,6 +38,14 @@ async function configureNativeProjects({root=__dirname,platforms=[]}={}){
  const completed=[];
  for(const platform of platforms){
   if(platform==='android'){
+   const variablesFile=path.join(root,'android','variables.gradle');
+   let variables=await fs.readFile(variablesFile,'utf8');
+   for(const [name,value] of [['compileSdkVersion',36],['targetSdkVersion',36]]){
+    const pattern=new RegExp('(^|\\n)(\\s*'+name+'\\s*=\\s*)\\d+(\\s*(?:\\r?\\n|$))');
+    if(!pattern.test(variables))throw new Error('android/variables.gradle nu conține '+name+' numeric.');
+    variables=variables.replace(pattern,'$1$2'+value+'$3');
+   }
+   await fs.writeFile(variablesFile,variables);
    const file=path.join(root,'android','app','src','main','AndroidManifest.xml');
    let xml=await fs.readFile(file,'utf8');
    const permission='android.permission.RECORD_AUDIO';
