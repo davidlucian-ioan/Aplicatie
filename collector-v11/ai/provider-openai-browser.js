@@ -40,7 +40,8 @@
     const auth=await authHeaders();if(!auth)throw new Error('Autentificarea cloud nu este configurată.');
     const type=blob.type||'audio/webm',controller=new AbortController(),timer=setTimeout(()=>controller.abort(),70_000);
     let response;
-    try{response=await fetch(apiUrl('/api/ai/transcribe'),{method:'POST',headers:{'Content-Type':type,Accept:'application/json',...auth},body:blob,signal:controller.signal})}
+    const locale=root.CollectorI18n?.speechLanguage?.();
+    try{response=await fetch(apiUrl('/api/ai/transcribe'),{method:'POST',headers:{'Content-Type':type,Accept:'application/json',...(locale?{'X-Collector-Locale':locale}:{}),...auth},body:blob,signal:controller.signal})}
     catch(error){if(error?.name==='AbortError')throw new Error('Transcrierea a depășit timpul de așteptare. Înregistrarea originală este păstrată; verifică starea înainte de a relua cererea.');throw error}
     finally{clearTimeout(timer)}
     const body=await response.json().catch(()=>({}));

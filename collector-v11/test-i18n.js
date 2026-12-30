@@ -13,18 +13,36 @@ test('localization exposes Romanian and English with Romanian fallback',()=>{
  assert.equal(I18n.t('unknown.key'),'unknown.key');
  I18n.setLanguage('ro');
 });
+test('unsupported device UI locales safely use English while voice locale remains separate',()=>{
+ for(const locale of ['es-ES','fr-FR','de-DE','ja-JP','ar-SA','zh-Hans-CN'])assert.equal(I18n.uiLanguageForLocale(locale),'en',locale);
+ assert.equal(I18n.uiLanguageForLocale('ro-RO'),'ro');
+ assert.equal(I18n.uiLanguageForLocale('ro_MD'),'ro');
+});
 test('language preference uses valid BCP-47 locale and deterministic formatting APIs',()=>{
  I18n.setLanguage('en');
  assert.equal(I18n.locale(),'en-GB');
+ I18n.setSpeechLanguage('en-GB');
  assert.equal(I18n.speechLanguage(),'en-GB');
  assert.equal(I18n.formatNumber(1234.5),'1,234.5');
  I18n.setLanguage('ro');
  assert.equal(I18n.locale(),'ro-RO');
+ I18n.setSpeechLanguage('ro-RO');
  assert.equal(I18n.speechLanguage(),'ro-RO');
  assert.throws(()=>I18n.setLanguage('xx'),/Unsupported Collector language/);
+ I18n.setSpeechLanguage(null);
 });
-test('server context preserves only a validated locale and defaults safely',()=>{
- assert.equal(safeContext({locale:'de-DE'}).locale,'ro-RO');
+test('speech locale is independent from UI translations and accepts user locales worldwide',()=>{
+ I18n.setLanguage('en');
+ assert.equal(I18n.setSpeechLanguage('fr-FR'),'fr-FR');
+ assert.equal(I18n.speechLanguage(),'fr-FR');
+ assert.ok(I18n.speechLanguageOptions().includes('fr-FR'));
+ assert.equal(I18n.setSpeechLanguage(null),I18n.speechLanguage());
+ assert.throws(()=>I18n.setSpeechLanguage('<script>'),/Invalid speech language locale/);
+ I18n.setLanguage('ro');
+});
+test('server context preserves any valid BCP-47 speech locale and defaults safely',()=>{
+ assert.equal(safeContext({locale:'de-DE'}).locale,'de-DE');
+ assert.equal(safeContext({locale:'zh-Hant-TW'}).locale,'zh-Hant-TW');
  assert.equal(safeContext({locale:'en-GB'}).locale,'en-GB');
  assert.equal(safeContext({locale:'<script>'}).locale,'ro-RO');
  assert.equal(safeContext({}).locale,'ro-RO');

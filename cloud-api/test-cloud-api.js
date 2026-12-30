@@ -83,9 +83,9 @@ test('ștergerea contului este dezactivată dacă lipsește cheia administrativ�
 test('interpretarea folosește providerul și contextul sanitizat',async()=>{
  let received=null;
  await withServer({env:baseEnv,fetchImpl:authFetch(),providerFactory:()=>({model:'test-model',interpret:async value=>{received=value;return {kind:'answer'}}})},async base=>{
-  const response=await fetch(base+'/api/ai/interpret',{method:'POST',headers:{Authorization:'Bearer valid-token','Content-Type':'application/json',Origin:'https://app.example.test'},body:JSON.stringify({text:'Notează pH 6.2',context:{entities:[{id:'e1',name:'B3',secret:'do-not-send'}],privateField:'remove'}})});
+  const response=await fetch(base+'/api/ai/interpret',{method:'POST',headers:{Authorization:'Bearer valid-token','Content-Type':'application/json',Origin:'https://app.example.test'},body:JSON.stringify({text:'Notează pH 6.2',context:{locale:'fr-FR',entities:[{id:'e1',name:'B3',secret:'do-not-send'}],privateField:'remove'}})});
   assert.equal(response.status,200);assert.equal((await response.json()).interpretation.kind,'answer');
-  assert.equal(received.text,'Notează pH 6.2');assert.deepEqual(received.context,{locale:'ro-RO',entities:[{id:'e1',name:'B3',type:'generic'}],attributes:[]});
+  assert.equal(received.text,'Notează pH 6.2');assert.deepEqual(received.context,{locale:'fr-FR',entities:[{id:'e1',name:'B3',type:'generic'}],attributes:[]});
  });
 });
 test('originea nepermisă este respinsă înainte de autentificare',async()=>{
@@ -598,6 +598,16 @@ test('cloud transcription supports a lower operator-configured upload cap withou
   transcriptionProviderFactory:()=>({transcribe:async()=>{called=true;return {text:'x'}}})},async base=>{
   const response=await fetch(base+'/api/ai/transcribe',{method:'POST',headers:{Authorization:'Bearer valid-token','Content-Type':'audio/webm'},body:Buffer.alloc(4097,1)});
   assert.equal(response.status,413);assert.equal(called,false);
+ });
+});
+
+test('cloud transcription forwards only a sanitized locale to the provider',async()=>{
+ let received=null;
+ const billingService={configured:true,reserve:async()=>({allowed:true}),settle:async()=>({used_microusd:0})};
+ await withServer({env:{...baseEnv,OPENAI_TRANSCRIPTION_MAX_REQUEST_USD:'1'},fetchImpl:authFetch(),billingService,audioDurationProbe:async()=>1,
+  transcriptionProviderFactory:()=>({model:'gpt-transcribe',transcribe:async value=>(received=value,{text:'Bonjour'})})},async base=>{
+  const response=await fetch(base+'/api/ai/transcribe',{method:'POST',headers:{Authorization:'Bearer valid-token','Content-Type':'audio/webm','X-Collector-Locale':'fr-FR'},body:Buffer.from('audio')});
+  assert.equal(response.status,200);assert.equal(received.locale,'fr-FR');
  });
 });
 test('cloud transcription upload cap cannot be configured above the hard 25 MB ceiling',async()=>{
