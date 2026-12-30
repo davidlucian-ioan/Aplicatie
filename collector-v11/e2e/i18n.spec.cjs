@@ -26,6 +26,27 @@ test('language selector switches the complete UI between Romanian and English', 
   await expect(page.locator('#appSidebar nav')).toHaveAttribute('aria-label', 'Secțiuni Collector');
 });
 
+test('voice language follows a worldwide device locale independently from UI language', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'languages', { configurable: true, get: () => ['fr-FR', 'en-US'] });
+    Object.defineProperty(navigator, 'language', { configurable: true, get: () => 'fr-FR' });
+  });
+  await page.goto('/index-server.html');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.locator('#collectorLanguage')).toHaveValue('en');
+  const speechLanguage = page.locator('#collectorSpeechLanguage');
+  await expect(speechLanguage.locator('option[value="fr-FR"]')).toHaveCount(1);
+  await expect(speechLanguage).toHaveValue('');
+  expect(await page.evaluate(() => window.CollectorI18n.speechLanguage())).toBe('fr-FR');
+
+  await speechLanguage.selectOption('en-GB');
+  await page.locator('#collectorLanguage').selectOption('ro');
+  expect(await page.evaluate(() => window.CollectorI18n.speechLanguage())).toBe('en-GB');
+  await page.reload();
+  await expect(page.locator('#collectorSpeechLanguage')).toHaveValue('en-GB');
+  expect(await page.evaluate(() => window.CollectorI18n.speechLanguage())).toBe('en-GB');
+});
+
 test('English localization covers every primary workspace and keeps core controls readable', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/index-server.html');

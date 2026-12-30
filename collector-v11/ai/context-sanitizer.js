@@ -11,6 +11,10 @@ function safeScalar(value,max=500){
   if(typeof value==='boolean')return value;
   return null;
 }
+function safeLocale(value,fallback='ro-RO'){
+  if(typeof value!=='string'||value.length>35)return fallback;
+  try{return Intl.getCanonicalLocales(value)[0]||fallback}catch{return fallback}
+}
 function safeRecallEvidence(input){
   if(!Array.isArray(input)) return [];
   return input.slice(0,60).filter(isRecord).flatMap(row=>{
@@ -46,7 +50,7 @@ function safeContext(input) {
   const entities = Array.isArray(source.entities) ? source.entities.slice(0, 150) : [];
   const attributes = Array.isArray(source.attributes) ? source.attributes.slice(0, 100) : [];
   const safe = {
-    locale: ['ro-RO','en-GB'].includes(source.locale) ? source.locale : 'ro-RO',
+    locale: safeLocale(source.locale),
     entities: entities.filter(isRecord).map(entity => ({
       id: String(entity.id || '').slice(0, 128),
       name: String(entity.name || '').slice(0, 160),
@@ -68,4 +72,4 @@ function safeContext(input) {
   return safe;
 }
 
-module.exports = { safeContext, safeRecallEvidence };
+module.exports = { safeContext, safeRecallEvidence, safeLocale };

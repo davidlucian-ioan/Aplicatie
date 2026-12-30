@@ -425,18 +425,22 @@ function parseCommand(text){
  if(!s)return {error:'Scrie o comandă.'};
  let m;
  // Acceptă atât forma scurtă, cât și formularea completă afișată în exemplele UI.
- if((m=s.match(/^(?:observație|observatie|notează|noteaza|înregistrează observație|inregistreaza observatie)\s*:?\s*(.+)$/iu)))return {type:'note',description:m[1].trim()};
- if((m=s.match(/^(?:setează|seteaza|înregistrează|inregistreaza)\s+(?:atributul\s+)?(.+?)\s+pentru\s+(.+?)\s*(?:=|este|la)\s*(.+)$/iu))){return {type:'attribute',attribute:m[1].trim(),entityName:m[2].trim(),value:m[3].trim()}}
- if((m=s.match(/^(?:înregistrează observație|inregistreaza observatie):?\s*(.+?)\s+are\s+(.+?)\s+([0-9]+(?:[.,][0-9]+)?)$/iu)))return {type:'attribute',entityName:m[1].trim(),attribute:m[2].trim(),value:m[3].replace(',','.')};
- if((m=s.match(/^(?:am vândut|am vandut|vinde)\s+(\d+)\s+(.+?)(?:\s+din\s+(.+))?$/iu)))return {type:'sale',quantity:Number(m[1]),populationName:m[2].trim(),locationName:m[3]?.trim()||null};
+ if((m=s.match(/^(?:observație|observatie|notează|noteaza|înregistrează observație|inregistreaza observatie|note|write down|record note|record observation)\s*:?\s*(.+)$/iu)))return {type:'note',description:m[1].trim()};
+ if((m=s.match(/^(?:înregistrează observație|inregistreaza observatie|record observation):?\s*(.+?)\s+(?:are|has)\s+(.+?)\s+([0-9]+(?:[.,][0-9]+)?)$/iu)))return {type:'attribute',entityName:m[1].trim(),attribute:m[2].trim(),value:m[3].replace(',','.')};
+ if((m=s.match(/^(?:setează|seteaza|înregistrează|inregistreaza|set|record|log)\s+(?:atributul\s+)?(.+?)\s+(?:pentru|for)\s+(.+?)\s*(?:=|este|la|is|to)\s*(.+)$/iu))){return {type:'attribute',attribute:m[1].trim(),entityName:m[2].trim(),value:m[3].trim()}}
+ if((m=s.match(/^(?:am vândut|am vandut|vinde|i sold|sell)\s+(\d+)\s+(.+?)(?:\s+(?:din|from)\s+(.+))?$/iu)))return {type:'sale',quantity:Number(m[1]),populationName:m[2].trim(),locationName:m[3]?.trim()||null};
  return {error:'Nu pot interpreta această comandă fără să ghicesc. Folosește „Observație: ...” sau „Înregistrează [atribut] pentru [entitate] = [valoare]”.'};
 }
-async function runCommand(){
+async function runCommand({audioRecordingId=null}={}){
  const text=document.getElementById('commandInput').value,parsed=parseCommand(text),box=document.getElementById('commandResult');
  if(aiInterpretationPending||pendingCoreCommand||coreCommitPending){box.textContent='Există deja o interpretare sau o propunere în așteptare. Confirmă ori anulează propunerea curentă înainte de a începe alta.';return}
  if(parsed.error){box.textContent=parsed.error;return}
+ if(audioRecordingId&&parsed.type==='note'){
+  box.textContent=tr('Transcriptul vocal nu este suficient de structurat pentru salvare locală. Înregistrarea și transcriptul sunt păstrate; reîncearcă interpretarea AI sau formulează o comandă structurată.');
+  return;
+ }
  // A deterministic/local command must never inherit audio cleanup metadata from a prior AI turn.
- pendingAIEnhancements=null;
+ pendingAIEnhancements=audioRecordingId?{ai:{intent:'propose'},sourceText:text,sourceId:'audio:'+audioRecordingId,turnId:stableAudioCaptureTurnId(audioRecordingId),audioRecordingId}:null;
  let operations=[],payload={},summary='';
  if(parsed.type==='note'){
   operations=[{operation:'event.note',data:{description:parsed.description}}];payload={description:parsed.description,summary:parsed.description};summary=`Observație: „${parsed.description}”`;
@@ -455,15 +459,23 @@ async function runCommand(){
   const locationId=locations[0]?.id||null;
   operations=[{operation:'stock.change',data:{populationId:populations[0].id,action:'sell',locationId,quantity:parsed.quantity,disposition:'sold'}}];payload={populationId:populations[0].id,quantity:parsed.quantity,locationId};summary=`Vânzare ${parsed.quantity} × ${populations[0].name}${locations[0]?' din '+locations[0].name:''}`;
  }
- const command={contractVersion:'collector.command.v1',turnId:E.uid(),intent:parsed.type,idempotencyKey:commandIntentKey(),source:'text',certainty:'certain',payload,operations};
+ const turnId=audioRecordingId?stableAudioCaptureTurnId(audioRecordingId):E.uid(),sourceId=audioRecordingId?'audio:'+audioRecordingId:null;
+ const command={contractVersion:'collector.command.v1',turnId,intent:parsed.type,idempotencyKey:audioRecordingId?stableAudioCaptureIntentKey(audioRecordingId):commandIntentKey(),source:audioRecordingId?'local-audio-fallback':'text',certainty:'certain',payload:{...payload,...(sourceId?{sourceId}:{})},operations};
  try{
   const result=await ensureAICorePort().preview(command);
-  if(result.status!=='preview_ok'){ensureAICorePort().discardPreview?.(command);box.textContent=result.status==='duplicate'?'Această comandă a fost deja procesată.':'Preview respins: '+result.status;return}
+  if(result.status!=='preview_ok'){
+   ensureAICorePort().discardPreview?.(command);
+   if(result.status==='duplicate'&&audioRecordingId){pendingCoreCommand=command;await confirmCoreCommand();return}
+   pendingAIEnhancements=null;
+   if(audioRecordingId)try{await writeAudioLifecycleCheckpoint(audioRecordingId,'failed',{error:tr('Core preview: ')+result.status})}catch(_){}
+   box.textContent=result.status==='duplicate'?'Această comandă a fost deja procesată.':'Preview respins: '+result.status;return
+  }
   pendingCoreCommand=command;
+  if(audioRecordingId)try{await writeAudioLifecycleCheckpoint(audioRecordingId,'validated',{captureId:turnId,previewEventId:result.eventId})}catch(checkpointError){setAudioUi('idle',tr('Preview-ul local este pregătit, dar checkpoint-ul audio nu a putut fi scris. Înregistrarea originală rămâne păstrată: ')+checkpointError.message)}
   box.innerHTML=`<b>Preview Core Port</b><p>${esc(summary)}</p><p>Modificări estimate — entități: ${result.projectionChanges.entities}, relații: ${result.projectionChanges.relations}, stoc: ${result.projectionChanges.stock}, financiar: ${result.projectionChanges.finance}.</p><p class="note">Nicio modificare nu a fost salvată încă. Confirmarea de mai jos execută atomic comanda și salvează în localStorage.</p><button class="primary" id="confirmCoreCommand">Confirmă și salvează</button> <button class="secondary" id="cancelCoreCommand">Anulează</button>`;
   document.getElementById('confirmCoreCommand').onclick=confirmCoreCommand;
-  document.getElementById('cancelCoreCommand').onclick=()=>{stopProposalSpeech();const cancelled=pendingCoreCommand;pendingCoreCommand=null;pendingAIEnhancements=null;ensureAICorePort().discardPreview?.(cancelled);box.textContent='Comandă anulată. Nu s-au modificat date.'};
- }catch(err){box.textContent='Preview eșuat: '+err.message}
+  document.getElementById('cancelCoreCommand').onclick=async()=>{stopProposalSpeech();const cancelled=pendingCoreCommand,sourceAudioId=pendingAIEnhancements?.audioRecordingId;pendingCoreCommand=null;pendingAIEnhancements=null;ensureAICorePort().discardPreview?.(cancelled);if(sourceAudioId)try{await writeAudioLifecycleCheckpoint(sourceAudioId,'captured')}catch(_){}box.textContent='Comandă anulată. Nu s-au modificat date.'};
+ }catch(err){pendingAIEnhancements=null;if(audioRecordingId)try{await writeAudioLifecycleCheckpoint(audioRecordingId,'failed',{error:err.message})}catch(_){}box.textContent='Preview eșuat: '+err.message}
 }
 async function runStructuredRecall(query){
  const box=document.getElementById('memoryRecallResults'),status=document.getElementById('memoryRecallStatus');
@@ -679,7 +691,7 @@ async function runAICommand({audioRecordingId=null}={}){
   }
   if(!window.CollectorOpenAIProvider)throw Error(tr('Modulul OpenAI nu este încărcat. Pornește Collector prin serverul local.'));
   const context={
-   locale:window.CollectorI18n?.locale()||'ro-RO',
+   locale:window.CollectorI18n?.speechLanguage()||window.CollectorI18n?.locale()||'ro-RO',
    entities:db.entities.slice(0,150).map(e=>({id:e.id,name:e.name,type:e.type})),
    attributes:db.attributes.slice(0,100).map(a=>({id:a.id,name:a.name,type:a.type,required:Boolean(a.required),identifying:Boolean(a.identifying),temporal:Boolean(a.temporal),min:a.min??null,max:a.max??null}))
   };
@@ -692,13 +704,13 @@ async function runAICommand({audioRecordingId=null}={}){
   try{
    response=await CollectorOpenAIProvider.interpret(text,context);
   }catch(providerError){
-   // Deterministic local commands remain usable when cloud auth/network/provider is unavailable.
-   // Audio captures are deliberately excluded: they require structured AI extraction and recovery checkpoints.
-   const localCommand=sourceRecordingId?{error:'audio_requires_ai'}:parseCommand(text);
-   if(!sourceRecordingId&&!localCommand.error){
+   // A saved transcript can use the deterministic local parser when cloud AI is unavailable or over budget.
+   // Raw audio and unstructured note transcripts are never written to the journal by this fallback.
+   const localCommand=parseCommand(text);
+   if(!localCommand.error&&(!sourceRecordingId||localCommand.type!=='note')){
     aiInterpretationPending=false;
     box.textContent=tr('AI cloud indisponibil. Am pregătit o previzualizare locală deterministă; verifică și confirmă înainte de salvare.');
-    await runCommand();
+    await runCommand({audioRecordingId:sourceRecordingId});
     return;
    }
    throw providerError;

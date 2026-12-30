@@ -83,9 +83,9 @@ test('ștergerea contului este dezactivată dacă lipsește cheia administrativ�
 test('interpretarea folosește providerul și contextul sanitizat',async()=>{
  let received=null;
  await withServer({env:baseEnv,fetchImpl:authFetch(),providerFactory:()=>({model:'test-model',interpret:async value=>{received=value;return {kind:'answer'}}})},async base=>{
-  const response=await fetch(base+'/api/ai/interpret',{method:'POST',headers:{Authorization:'Bearer valid-token','Content-Type':'application/json',Origin:'https://app.example.test'},body:JSON.stringify({text:'Notează pH 6.2',context:{entities:[{id:'e1',name:'B3',secret:'do-not-send'}],privateField:'remove'}})});
+  const response=await fetch(base+'/api/ai/interpret',{method:'POST',headers:{Authorization:'Bearer valid-token','Content-Type':'application/json',Origin:'https://app.example.test'},body:JSON.stringify({text:'Notează pH 6.2',context:{locale:'fr-FR',entities:[{id:'e1',name:'B3',secret:'do-not-send'}],privateField:'remove'}})});
   assert.equal(response.status,200);assert.equal((await response.json()).interpretation.kind,'answer');
-  assert.equal(received.text,'Notează pH 6.2');assert.deepEqual(received.context,{locale:'ro-RO',entities:[{id:'e1',name:'B3',type:'generic'}],attributes:[]});
+  assert.equal(received.text,'Notează pH 6.2');assert.deepEqual(received.context,{locale:'fr-FR',entities:[{id:'e1',name:'B3',type:'generic'}],attributes:[]});
  });
 });
 test('originea nepermisă este respinsă înainte de autentificare',async()=>{
