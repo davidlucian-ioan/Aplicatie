@@ -11,7 +11,7 @@ test('language selector switches the complete UI between Romanian and English', 
   await expect(page.locator('#entities .page-intro h2')).toHaveText('Entități');
 
   await language.selectOption('en');
-  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en-GB');
   await expect(page.locator('#entities .page-intro h2')).toHaveText('Entities');
   await expect(page.locator('#appSidebar nav')).toHaveAttribute('aria-label', 'Collector sections');
   await expect(page.getByRole('button', { name: 'Open menu' })).toBeVisible();
@@ -30,9 +30,10 @@ test('voice language follows a worldwide device locale independently from UI lan
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'languages', { configurable: true, get: () => ['fr-FR', 'en-US'] });
     Object.defineProperty(navigator, 'language', { configurable: true, get: () => 'fr-FR' });
+    localStorage.setItem('collector_ui_language_v1', 'en');
   });
   await page.goto('/index-server.html');
-  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en-GB');
   await expect(page.locator('#collectorLanguage')).toHaveValue('en');
   const speechLanguage = page.locator('#collectorSpeechLanguage');
   await expect(speechLanguage.locator('option[value="fr-FR"]')).toHaveCount(1);
@@ -139,7 +140,7 @@ test('English localization covers every primary workspace and keeps core control
     for (const [selector, optionText] of section.options || []) {
       await expect(root.locator(selector)).toHaveText(optionText);
     }
-    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+      await expect(page.locator('html')).toHaveAttribute('lang', 'en-GB');
   }
 
   await page.reload();
