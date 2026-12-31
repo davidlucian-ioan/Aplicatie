@@ -4,8 +4,8 @@ const assert=require('node:assert/strict');
 const I18n=require('./i18n');
 const {safeContext}=require('./ai/context-sanitizer');
 
-test('localization exposes Romanian and English with Romanian fallback',()=>{
- assert.deepEqual(I18n.supportedLanguages,['ro','en']);
+test('localization exposes Romanian, English and the first translated UI locales',()=>{
+ assert.deepEqual(I18n.supportedLanguages,['ro','en','es','fr','de','it','pt']);
  I18n.setLanguage('ro');
  assert.equal(I18n.t('Entități'),'Entități');
  I18n.setLanguage('en');
@@ -13,8 +13,32 @@ test('localization exposes Romanian and English with Romanian fallback',()=>{
  assert.equal(I18n.t('unknown.key'),'unknown.key');
  I18n.setLanguage('ro');
 });
+test('first additional UI locales translate navigation and overview controls',()=>{
+ const expected={es:'Resumen',fr:'Vue d’ensemble',de:'Übersicht',it:'Panoramica',pt:'Visão geral'};
+ for(const [language,label] of Object.entries(expected)){
+  I18n.setLanguage(language);
+  assert.equal(I18n.t('Privire de ansamblu'),label,language);
+  assert.notEqual(I18n.t('language'),'Limbă',language);
+  assert.notEqual(I18n.t('Șterge toate datele locale'),'Șterge toate datele locale',language);
+  assert.notEqual(I18n.t('Completează numele.'),'Completează numele.',language);
+  assert.notEqual(I18n.t('Cantitatea trebuie să fie pozitivă.'),'Cantitatea trebuie să fie pozitivă.',language);
+  assert.notEqual(I18n.t('Nu ai alarme programate.'),'Nu ai alarme programate.',language);
+  assert.notEqual(I18n.t('Permisiunea pentru notificări nu a fost acordată.'),'Permisiunea pentru notificări nu a fost acordată.',language);
+  assert.notEqual(I18n.t('Scrie o întrebare pentru a căuta în memorie.'),'Scrie o întrebare pentru a căuta în memorie.',language);
+ }
+ I18n.setLanguage('ro');
+});
+test('translation coverage reports every catalog entry and remaining fallback keys',()=>{
+ for(const language of ['es','fr','de','it','pt']){
+  const report=I18n.translationCoverage(language);
+  assert.equal(report.total>800,true);
+  assert.equal(report.translated+report.missing.length,report.total);
+  assert.ok(report.translated>90,language);
+ }
+});
 test('unsupported device UI locales safely use English while voice locale remains separate',()=>{
- for(const locale of ['es-ES','fr-FR','de-DE','ja-JP','ar-SA','zh-Hans-CN'])assert.equal(I18n.uiLanguageForLocale(locale),'en',locale);
+ for(const locale of ['ja-JP','ar-SA','zh-Hans-CN'])assert.equal(I18n.uiLanguageForLocale(locale),'en',locale);
+ for(const locale of ['es-MX','fr-CA','de-AT','it-CH','pt-BR'])assert.equal(I18n.uiLanguageForLocale(locale),locale.slice(0,2),locale);
  assert.equal(I18n.uiLanguageForLocale('ro-RO'),'ro');
  assert.equal(I18n.uiLanguageForLocale('ro_MD'),'ro');
 });

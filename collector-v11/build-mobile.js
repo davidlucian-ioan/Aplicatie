@@ -28,6 +28,7 @@ const WEB_FILES=[
  'collector-auth-bundle.js',
  'subscriptions.js',
  'i18n.js',
+ 'translated-catalogs.js',
  'proposal-speech.js',
  'app.js',
  'device-acceptance.js',

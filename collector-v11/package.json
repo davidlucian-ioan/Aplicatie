@@ -18,7 +18,8 @@
     "mobile:configure": "node configure-native-projects.js",
     "mobile:install-toolchain": "npm ci --no-audit --no-fund && npm run mobile:verify-toolchain",
     "mobile:verify-toolchain": "node verify-mobile-toolchain.js",
-    "mobile:verify-release-bundle": "node verify-release-bundle.js"
+    "mobile:verify-release-bundle": "node verify-release-bundle.js",
+    "i18n:translate": "node scripts/translate-catalog.js"
   },
   "engines": {
     "node": ">=22"
