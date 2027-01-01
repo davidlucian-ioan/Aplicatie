@@ -153,7 +153,11 @@ test('creează o colecție cu domeniu informativ și filtrează shop-ul după do
     };
   });
   await page.locator('.nav[data-page="marketplace"]').click();
+  await expect(page.locator('#marketplaceStatus')).toContainText('disponibil pentru vizualizare');
+  await expect(page.locator('#marketplaceBecomeSeller')).toBeDisabled();
+  await expect(page.locator('#marketplaceCreateListing')).toBeDisabled();
   await expect(page.locator('#marketplaceListings article')).toHaveCount(2);
+  await expect(page.locator('#marketplaceListings article button:disabled')).toHaveCount(2);
   await page.locator('#marketplaceDomainFilter').selectOption('aquatic_life');
   await expect(page.locator('#marketplaceListings article')).toHaveCount(1);
   await page.locator('#marketplaceCollectionFilter').selectOption('Neocaridina Red Cherry');
@@ -174,7 +178,7 @@ test('sellerul setează transport zonal și detalii de specie, iar cumpărătoru
   await page.evaluate(() => {
     window.__submittedMarketplaceListing = null;
     window.CollectorMarketplace = {
-      async status() { return { enabled: true, countryCurrencies: [{ country: 'RO', currency: 'RON' }, { country: 'DE', currency: 'EUR' }, { country: 'US', currency: 'USD' }, { country: 'CN', currency: 'CNY' }] }; },
+      async status() { return { enabled: true, countryCurrencies: [{ country: 'RO', currency: 'RON' }, { country: 'DE', currency: 'EUR' }, { country: 'US', currency: 'USD' }, { country: 'CN', currency: 'CNY' }], paymentCapabilities: { checkout: true, sellerOnboarding: true, payouts: true, webhooks: true, refunds: true, disputes: true } }; },
       async browse() { return { listings: [{ listing_id: 'shipping-cost-item', title: 'Crevete Red Cherry', category: 'Creveți', collection_domain: 'aquatic_life', collection_entity_name_snapshot: 'Neocaridina Red Cherry', collection_location_name_snapshot: '', item_condition: 'good', seller_display_name: 'Seller', seller_country: 'RO', description: '', public_history_snapshot: [], sale_characteristics: { species: 'Neocaridina Red Cherry', water_ph: 7.2, water_temperature_c: 24 }, price_minor: 1250, shipping_minor: 1000, shipping_rates: { RO: 1000, DE: 3000, US: 5000, CN: 7000 }, currency: 'RON', quantity: 4, ships_to: ['RO', 'DE', 'US', 'CN'] }] }; },
       async createListing(listing) { window.__submittedMarketplaceListing = listing; return { listing: { listing_id: 'created-shipping-cost-item' } }; },
       async confirmLocalReservation() { return { confirmed: true }; },
@@ -243,7 +247,7 @@ test('formularul pentru plante are câmpuri de substrat și fertilizare distinct
   await page.locator('#modal button.primary').click();
   await page.evaluate(() => {
     window.CollectorMarketplace = {
-      async status() { return { enabled: true, countryCurrencies: [{ country: 'RO', currency: 'RON' }] }; },
+      async status() { return { enabled: true, countryCurrencies: [{ country: 'RO', currency: 'RON' }], paymentCapabilities: { checkout: true, sellerOnboarding: true, payouts: true, webhooks: true, refunds: true, disputes: true } }; },
       async browse() { return { listings: [] }; },
       async orders() { return { orders: [] }; },
       async myListings() { return { listings: [] }; }
